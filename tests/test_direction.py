@@ -1,3 +1,6 @@
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from marketintel_direction import build_direction
 
 def test_fail_closed_when_evidence_not_verified():
