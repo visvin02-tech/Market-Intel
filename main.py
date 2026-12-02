@@ -1,4 +1,4 @@
-"""MarketIntel V12.2 secure platform-wide direction service."""
+"""MarketIntel V12.3 IPO Apply-vs-Wait and Listing Trade API."""
 import os, sqlite3, json, secrets
 from datetime import datetime, timezone
 from fastapi import FastAPI, Request
@@ -6,9 +6,11 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from marketintel_direction import build_direction
 
-app = FastAPI(title="MarketIntel V12.2", version="12.2.1")
+app = FastAPI(title="MarketIntel V12.3", version="12.3.0")
 from consumer_voc import router as consumer_voc_router
+from ipo_decision import router as ipo_router
 app.include_router(consumer_voc_router)
+app.include_router(ipo_router)
 DB_PATH = os.getenv("MARKETINTEL_DB", "marketintel_v12.db")
 
 @app.middleware("http")
@@ -67,11 +69,11 @@ class DirectionRequest(BaseModel):
 
 @app.get("/")
 def root():
-    return {"service":"MarketIntel","version":"12.2.1","status":"running","docs":"/docs","health":"/api/health","consumer_voc":["/api/consumer/testimony","/api/consumer/reviews/run","/api/consumer/problem-statements","/api/consumer/research-queue"]}
+    return {"service":"MarketIntel","version":"12.3.0","status":"running","docs":"/docs","health":"/api/health","consumer_voc":["/api/consumer/testimony","/api/consumer/reviews/run","/api/consumer/problem-statements","/api/consumer/research-queue"],"ipo":["/api/ipo/health","/api/ipo/apply-vs-wait","/api/ipo/rank"]}
 
 @app.get("/api/health")
 def health():
-    return {"status":"ok","service":"MarketIntel","version":"12.2.1","direction_api":"ready","consumer_voc":"testimony review API ready","database":"postgres" if os.getenv("DATABASE_URL") else "sqlite_ephemeral","market_data":"NOT CONNECTED — no prices or live signals fabricated"}
+    return {"status":"ok","service":"MarketIntel","version":"12.3.0","direction_api":"ready","consumer_voc":"testimony review API ready","ipo_decision_engine":"ready — evidence-gated candidate comparison; no live IPO feed configured","database":"postgres" if os.getenv("DATABASE_URL") else "sqlite_ephemeral","market_data":"NOT CONNECTED — no prices or live signals fabricated"}
 
 @app.get("/api/intelligence/directions")
 def list_directions(domain: str|None=None, limit: int=50):
