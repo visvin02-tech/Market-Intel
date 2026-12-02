@@ -17,6 +17,6 @@ services:
 databases:
   - name: marketintel-v12-db
     plan: free
-    region: singapore
+    region: oregon
     databaseName: marketintel_v12_db
     user: marketintel_v12_db_user
