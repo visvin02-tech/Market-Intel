@@ -22,14 +22,31 @@ async def secure_mutations(request: Request, call_next):
             return JSONResponse(status_code=401, content={"detail":"Bearer token required."})
     return await call_next(request)
 
+class PgCompat:
+    def __init__(self,url):
+        import psycopg
+        from psycopg.rows import dict_row
+        self.conn=psycopg.connect(url,sslmode="require",row_factory=dict_row)
+    def execute(self,sql,params=()):
+        return self.conn.execute(sql.replace("?","%s"),params)
+    def commit(self): self.conn.commit()
+    def close(self): self.conn.close()
+    def __enter__(self): return self
+    def __exit__(self,typ,val,tb):
+        if typ is None:self.conn.commit()
+        else:self.conn.rollback()
+        self.conn.close()
+
 def connect():
-    c=sqlite3.connect(DB_PATH)
-    c.row_factory=sqlite3.Row
-    c.execute("""CREATE TABLE IF NOT EXISTS direction_ledger(
-      id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, domain TEXT NOT NULL,
-      subject TEXT NOT NULL, direction TEXT NOT NULL, payload TEXT NOT NULL)""")
-    c.execute("""CREATE TABLE IF NOT EXISTS audit(
-      id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, event TEXT NOT NULL, payload TEXT NOT NULL)""")
+    url=os.getenv("DATABASE_URL","").strip()
+    if url:
+        c=PgCompat(url)
+        c.execute("CREATE TABLE IF NOT EXISTS direction_ledger(id BIGSERIAL PRIMARY KEY,created_at TEXT NOT NULL,domain TEXT NOT NULL,subject TEXT NOT NULL,direction TEXT NOT NULL,payload TEXT NOT NULL)")
+        c.execute("CREATE TABLE IF NOT EXISTS audit(id BIGSERIAL PRIMARY KEY,created_at TEXT NOT NULL,event TEXT NOT NULL,payload TEXT NOT NULL)")
+        return c
+    c=sqlite3.connect(DB_PATH);c.row_factory=sqlite3.Row
+    c.execute("""CREATE TABLE IF NOT EXISTS direction_ledger(id INTEGER PRIMARY KEY,created_at TEXT NOT NULL,domain TEXT NOT NULL,subject TEXT NOT NULL,direction TEXT NOT NULL,payload TEXT NOT NULL)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,created_at TEXT NOT NULL,event TEXT NOT NULL,payload TEXT NOT NULL)""")
     return c
 
 class DirectionRequest(BaseModel):
@@ -50,7 +67,7 @@ class DirectionRequest(BaseModel):
 
 @app.get("/api/health")
 def health():
-    return {"status":"ok","service":"MarketIntel","version":"12.2.1","direction_api":"ready","consumer_voc":"scheduled testimony-only review enabled","market_data":"NOT CONNECTED — no prices or live signals fabricated","persistence":"VOC PostgreSQL module configured when DATABASE_URL is present"}
+    return {"status":"ok","service":"MarketIntel","version":"12.2.1","direction_api":"ready","consumer_voc":"testimony review API ready","database":"postgres" if os.getenv("DATABASE_URL") else "sqlite_ephemeral","market_data":"NOT CONNECTED — no prices or live signals fabricated"}
 
 @app.get("/api/intelligence/directions")
 def list_directions(domain: str|None=None, limit: int=50):
