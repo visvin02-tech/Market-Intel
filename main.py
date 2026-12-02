@@ -6,7 +6,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from marketintel_direction import build_direction
 
-app = FastAPI(title="MarketIntel V12.2", version="12.2")
+app = FastAPI(title="MarketIntel V12.2", version="12.2.1")
+from consumer_voc import router as consumer_voc_router
+app.include_router(consumer_voc_router)
 DB_PATH = os.getenv("MARKETINTEL_DB", "marketintel_v12.db")
 
 @app.middleware("http")
@@ -48,8 +50,7 @@ class DirectionRequest(BaseModel):
 
 @app.get("/api/health")
 def health():
-    return {"status":"ok","service":"MarketIntel","version":"12.2","direction_api":"ready",
-            "market_data":"NOT CONNECTED — no prices or live signals fabricated"}
+    return {"status":"ok","service":"MarketIntel","version":"12.2.1","direction_api":"ready","consumer_voc":"scheduled testimony-only review enabled","market_data":"NOT CONNECTED — no prices or live signals fabricated","persistence":"VOC PostgreSQL module configured when DATABASE_URL is present"}
 
 @app.get("/api/intelligence/directions")
 def list_directions(domain: str|None=None, limit: int=50):
