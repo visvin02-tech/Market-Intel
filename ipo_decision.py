@@ -42,7 +42,6 @@ def score(c):
     coverage=weight
     total=raw/(weight or 1)*100
     verified=bool(c.evidence_verified and c.filing_verified and c.source_references and c.evidence_as_of and not c.critical_gaps and coverage==100)
-    eligible_capital=(c.min_lot_inr is not None and c.min_lot_inr<=0.25*0+c.min_lot_inr) # explicitly replaced below by request capital
     return {"score":round(total,1),"coverage_pct":coverage,"evidence_complete":verified,"score_dimensions":present}
 def rank_candidates(candidates, capital):
     rows=[]
