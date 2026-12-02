@@ -1,0 +1,73 @@
+"""MarketIntel V12.2 secure platform-wide direction service."""
+import os, sqlite3, json, secrets
+from datetime import datetime, timezone
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+from marketintel_direction import build_direction
+
+app = FastAPI(title="MarketIntel V12.2", version="12.2")
+DB_PATH = os.getenv("MARKETINTEL_DB", "marketintel_v12.db")
+
+@app.middleware("http")
+async def secure_mutations(request: Request, call_next):
+    if request.method in {"POST","PUT","PATCH","DELETE"}:
+        token = os.getenv("MARKETINTEL_API_TOKEN", "")
+        if not token:
+            return JSONResponse(status_code=503, content={"detail":"Write API disabled until MARKETINTEL_API_TOKEN is configured."})
+        header = request.headers.get("authorization","")
+        if not header.startswith("Bearer ") or not secrets.compare_digest(header[7:],token):
+            return JSONResponse(status_code=401, content={"detail":"Bearer token required."})
+    return await call_next(request)
+
+def connect():
+    c=sqlite3.connect(DB_PATH)
+    c.row_factory=sqlite3.Row
+    c.execute("""CREATE TABLE IF NOT EXISTS direction_ledger(
+      id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, domain TEXT NOT NULL,
+      subject TEXT NOT NULL, direction TEXT NOT NULL, payload TEXT NOT NULL)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS audit(
+      id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, event TEXT NOT NULL, payload TEXT NOT NULL)""")
+    return c
+
+class DirectionRequest(BaseModel):
+    domain: str
+    subject: str
+    verified: bool = False
+    critical_gaps: list[str] = Field(default_factory=list)
+    source_references: list[str] = Field(default_factory=list)
+    insight: str = ""
+    direction: str = "NO RECOMMENDATION"
+    action_now: str = ""
+    rationale: str = ""
+    risk_controls: list[str] = Field(default_factory=list)
+    invalidation: str = ""
+    horizon: str = ""
+    confidence: str = "UNRATED"
+    internal_tasks: list[dict] = Field(default_factory=list)
+
+@app.get("/api/health")
+def health():
+    return {"status":"ok","service":"MarketIntel","version":"12.2","direction_api":"ready",
+            "market_data":"NOT CONNECTED — no prices or live signals fabricated"}
+
+@app.get("/api/intelligence/directions")
+def list_directions(domain: str|None=None, limit: int=50):
+    limit=max(1,min(limit,200))
+    with connect() as c:
+        if domain:
+            rows=c.execute("SELECT * FROM direction_ledger WHERE domain=? ORDER BY id DESC LIMIT ?",(domain.upper(),limit)).fetchall()
+        else:
+            rows=c.execute("SELECT * FROM direction_ledger ORDER BY id DESC LIMIT ?",(limit,)).fetchall()
+    return {"items":[{"id":r["id"],"created_at":r["created_at"],"direction":json.loads(r["payload"])} for r in rows]}
+
+@app.post("/api/intelligence/direction")
+def publish_direction(req: DirectionRequest):
+    report=build_direction(**req.model_dump())
+    now=datetime.now(timezone.utc).isoformat()
+    with connect() as c:
+        c.execute("INSERT INTO direction_ledger(created_at,domain,subject,direction,payload) VALUES(?,?,?,?,?)",
+          (now,report["domain"],report["subject"],report["direction"],json.dumps(report,ensure_ascii=False)))
+        c.execute("INSERT INTO audit(created_at,event,payload) VALUES(?,?,?)",
+          (now,"direction_published",json.dumps({"domain":report["domain"],"subject":report["subject"],"status":report["internal_status"]})))
+    return {"published_at":now,"direction":report}
