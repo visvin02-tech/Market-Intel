@@ -65,6 +65,10 @@ class DirectionRequest(BaseModel):
     confidence: str = "UNRATED"
     internal_tasks: list[dict] = Field(default_factory=list)
 
+@app.get("/")
+def root():
+    return {"service":"MarketIntel","version":"12.2.1","status":"running","docs":"/docs","health":"/api/health","consumer_voc":["/api/consumer/testimony","/api/consumer/reviews/run","/api/consumer/problem-statements","/api/consumer/research-queue"]}
+
 @app.get("/api/health")
 def health():
     return {"status":"ok","service":"MarketIntel","version":"12.2.1","direction_api":"ready","consumer_voc":"testimony review API ready","database":"postgres" if os.getenv("DATABASE_URL") else "sqlite_ephemeral","market_data":"NOT CONNECTED — no prices or live signals fabricated"}
