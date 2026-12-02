@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: marketintel-v12-o4qc
+    name: marketintel-v12
     runtime: python
     plan: free
     region: singapore
