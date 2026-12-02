@@ -14,22 +14,6 @@ services:
         fromDatabase:
           name: marketintel-v12-db
           property: connectionString
-  - type: cron
-    name: marketintel-consumer-review
-    runtime: python
-    plan: free
-    region: singapore
-    schedule: "0 */6 * * *"
-    buildCommand: pip install -r requirements.txt
-    startCommand: python consumer_review_runner.py
-    envVars:
-      - key: MARKETINTEL_API_URL
-        value: https://marketintel-v12-o4qc.onrender.com
-      - key: MARKETINTEL_API_TOKEN
-        fromService:
-          type: web
-          name: marketintel-v12-o4qc
-          envVar: MARKETINTEL_API_TOKEN
 databases:
   - name: marketintel-v12-db
     plan: free
