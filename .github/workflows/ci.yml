@@ -45,8 +45,8 @@ jobs:
           run_check "syntax_compile" python -m compileall -q .
           run_check "module_imports" python -c "import main, market_data_sources, ipo_decision"
           run_check "unit_and_regression_tests" pytest -q
-          run_check "market_data_source_tests" pytest -q tests/test_market_data_sources.py
-          run_check "API_route_contract" python -c "from main import app; paths={r.path for r in app.routes}; required={'/api/market-data/status','/api/market-data/snapshot','/api/market-data/news','/api/market-data/refresh'}; missing=required-paths; print('Routes:', sorted(required & paths)); assert not missing, f'Missing routes: {missing}'"
+          run_check "market_data_source_tests" env PYTHONPATH=. pytest -q tests/test_market_data_sources.py
+          run_check "API_route_contract" python -c "from main import app; paths=set(app.openapi()['paths']); required={'/api/market-data/status','/api/market-data/snapshot','/api/market-data/news','/api/market-data/refresh'}; missing=required-paths; print('Routes:', sorted(required & paths)); assert not missing, f'Missing routes: {missing}'"
           echo "===== Validation summary ====="
           cat validation-results/summary.txt
           if [ "$failed" -ne 0 ]; then
