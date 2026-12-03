@@ -1,0 +1,25 @@
+name: MarketIntel source refresh
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+jobs:
+  refresh-sources:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check configuration
+        env:
+          API_TOKEN: ${{ secrets.MARKETINTEL_API_TOKEN }}
+        run: |
+          if [ -z "$API_TOKEN" ]; then
+            echo "::warning::MARKETINTEL_API_TOKEN missing; source refresh skipped. Configure repository secret using the Render service token."
+            exit 0
+          fi
+      - name: Refresh configured market/news adapters
+        env:
+          API_TOKEN: ${{ secrets.MARKETINTEL_API_TOKEN }}
+        run: |
+          response=$(curl --fail-with-body --silent --show-error --max-time 30 \
+            -X POST "https://marketintel-v12-o4qc.onrender.com/api/market-data/refresh" \
+            -H "Authorization: Bearer $API_TOKEN" -H "Accept: application/json")
+          echo "$response" | python -m json.tool
