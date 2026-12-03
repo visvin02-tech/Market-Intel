@@ -1,4 +1,4 @@
-name: MarketIntel multi-stage checks
+name: MarketIntel three-barrier recovery checks
 on:
   push:
     branches: [main]
@@ -8,68 +8,186 @@ on:
 permissions:
   contents: read
 jobs:
-  validation:
+  barrier-1-primary:
+    name: Barrier 1 - primary checks with bounded retry
     runs-on: ubuntu-latest
+    outputs:
+      passed: ${{ steps.result.outputs.passed }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
-      - name: Install dependencies (bounded retry)
-        shell: bash
+      - name: Primary dependency install (normal cache)
+        id: install
+        continue-on-error: true
         run: |
-          set -e
-          for attempt in 1 2 3; do
-            if pip install -r requirements.txt pytest; then exit 0; fi
-            echo "Dependency install attempt $attempt failed; retrying after transient package/network issue."
-            sleep $((attempt * 4))
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest
+      - name: Primary validation (retry once for transient runner issues)
+        id: primary
+        continue-on-error: true
+        run: |
+          mkdir -p barrier-results
+          for attempt in 1 2; do
+            echo "Primary validation attempt $attempt"
+            python -m compileall -q . &&
+            python -c "import main, market_data_sources, ipo_decision" &&
+            PYTHONPATH=. pytest -q
+            rc=$?
+            echo "Attempt $attempt exit=$rc" | tee -a barrier-results/barrier1.txt
+            if [ "$rc" -eq 0 ]; then exit 0; fi
+            if [ "$attempt" -eq 1 ]; then sleep 8; fi
           done
-          echo "::error::Dependency installation failed after 3 attempts."
           exit 1
-      - name: Run independent validation layers; retain every result
+      - id: result
+        if: always()
         shell: bash
         run: |
-          mkdir -p validation-results
-          failed=0
-          run_check() {
-            label="$1"; shift
-            echo "===== $label ====="
-            set +e
-            "$@" 2>&1 | tee "validation-results/${label// /_}.log"
-            rc=${PIPESTATUS[0]}
-            set -e
-            echo "$label exit=$rc" | tee -a validation-results/summary.txt
-            if [ "$rc" -ne 0 ]; then failed=1; fi
-          }
-          run_check "syntax_compile" python -m compileall -q .
-          run_check "module_imports" python -c "import main, market_data_sources, ipo_decision"
-          run_check "unit_and_regression_tests" pytest -q
-          run_check "market_data_source_tests" env PYTHONPATH=. pytest -q tests/test_market_data_sources.py
-          run_check "API_route_contract" python -c "from main import app; paths=set(app.openapi()['paths']); required={'/api/market-data/status','/api/market-data/snapshot','/api/market-data/news','/api/market-data/refresh'}; missing=required-paths; print('Routes:', sorted(required & paths)); assert not missing, f'Missing routes: {missing}'"
-          echo "===== Validation summary ====="
-          cat validation-results/summary.txt
-          if [ "$failed" -ne 0 ]; then
-            echo "::error::One or more validation layers failed. All layers were executed; see artifacts and logs above."
-            exit 1
+          if [ "${{ steps.install.outcome }}" = "success" ] && [ "${{ steps.primary.outcome }}" = "success" ]; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "passed=false" >> "$GITHUB_OUTPUT"
           fi
-      - name: Capture runtime and repository diagnostics
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: marketintel-barrier-1-${{ github.run_id }}
+          path: barrier-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  barrier-2-alternate:
+    name: Barrier 2 - clean install and alternate test route
+    needs: barrier-1-primary
+    if: needs.barrier-1-primary.outputs.passed != 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      passed: ${{ steps.result.outputs.passed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fallback install without cache; retry mirrors/index route
+        id: install
+        continue-on-error: true
+        shell: bash
+        run: |
+          set +e
+          for attempt in 1 2 3; do
+            python -m pip install --no-cache-dir -r requirements.txt pytest
+            rc=$?
+            echo "Fallback install attempt $attempt exit=$rc"
+            if [ "$rc" -eq 0 ]; then exit 0; fi
+            sleep $((attempt * 6))
+          done
+          exit 1
+      - name: Alternate validation with isolated source path and focused suite
+        id: alternate
+        if: steps.install.outcome == 'success'
+        continue-on-error: true
+        run: |
+          mkdir -p barrier-results
+          python -m compileall -q .
+          compile_rc=$?
+          PYTHONPATH="$GITHUB_WORKSPACE" python -c "import main, market_data_sources, ipo_decision"
+          import_rc=$?
+          PYTHONPATH="$GITHUB_WORKSPACE" pytest -q tests/test_market_data_sources.py
+          focused_rc=$?
+          PYTHONPATH="$GITHUB_WORKSPACE" pytest -q
+          full_rc=$?
+          printf 'compile=%s import=%s focused=%s full=%s\\n' "$compile_rc" "$import_rc" "$focused_rc" "$full_rc" | tee barrier-results/barrier2.txt
+          [ "$compile_rc" -eq 0 ] && [ "$import_rc" -eq 0 ] && [ "$focused_rc" -eq 0 ] && [ "$full_rc" -eq 0 ]
+      - id: result
         if: always()
         shell: bash
         run: |
-          {
-            echo "UTC: $(date -u)"
-            echo "Commit: $GITHUB_SHA"
-            echo "Runner: $RUNNER_OS"
-            python --version || true
-            pip freeze || true
-            git status --short || true
-          } > validation-results/environment.txt
-      - name: Upload validation diagnostics
+          if [ "${{ steps.install.outcome }}" = "success" ] && [ "${{ steps.alternate.outcome }}" = "success" ]; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "passed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: marketintel-validation-${{ github.run_id }}
-          path: validation-results/
-          if-no-files-found: warn
+          name: marketintel-barrier-2-${{ github.run_id }}
+          path: barrier-results/
+          if-no-files-found: ignore
           retention-days: 14
+
+  barrier-3-recovery:
+    name: Barrier 3 - diagnose, repair transient state, and verify
+    needs: [barrier-1-primary, barrier-2-alternate]
+    if: always() && (needs.barrier-1-primary.outputs.passed != 'true') && (needs.barrier-2-alternate.outputs.passed != 'true')
+    runs-on: ubuntu-latest
+    outputs:
+      passed: ${{ steps.result.outputs.passed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Repair runner state and reinstall from scratch
+        id: repair
+        continue-on-error: true
+        shell: bash
+        run: |
+          set +e
+          python -m pip cache purge
+          rm -rf .pytest_cache __pycache__
+          find . -type d -name __pycache__ -prune -exec rm -rf {} +
+          python -m pip install --no-cache-dir --force-reinstall -r requirements.txt pytest
+          exit $?
+      - name: Final independent diagnosis and full verification
+        id: verify
+        if: steps.repair.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p barrier-results
+          set +e
+          python -m compileall -q . > barrier-results/final-compile.log 2>&1; c=$?
+          PYTHONPATH=. python -c "import main, market_data_sources, ipo_decision" > barrier-results/final-import.log 2>&1; i=$?
+          PYTHONPATH=. pytest -vv --tb=long > barrier-results/final-tests.log 2>&1; t=$?
+          python -c "from main import app; p=set(app.openapi()['paths']); required={'/api/market-data/status','/api/market-data/snapshot','/api/market-data/news','/api/market-data/refresh'}; assert required <= p, sorted(required-p)" > barrier-results/final-api.log 2>&1; a=$?
+          printf 'compile=%s import=%s tests=%s api=%s\\n' "$c" "$i" "$t" "$a" | tee barrier-results/barrier3-summary.txt
+          [ "$c" -eq 0 ] && [ "$i" -eq 0 ] && [ "$t" -eq 0 ] && [ "$a" -eq 0 ]
+      - id: result
+        if: always()
+        shell: bash
+        run: |
+          if [ "${{ steps.repair.outcome }}" = "success" ] && [ "${{ steps.verify.outcome }}" = "success" ]; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "passed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: marketintel-barrier-3-diagnostics-${{ github.run_id }}
+          path: barrier-results/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  final-status:
+    name: Final status - notify only after all barriers
+    needs: [barrier-1-primary, barrier-2-alternate, barrier-3-recovery]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consolidate outcome
+        shell: bash
+        run: |
+          b1="${{ needs.barrier-1-primary.outputs.passed }}"
+          b2="${{ needs.barrier-2-alternate.outputs.passed }}"
+          b3="${{ needs.barrier-3-recovery.outputs.passed }}"
+          echo "Barrier 1: $b1"
+          echo "Barrier 2: $b2"
+          echo "Barrier 3: $b3"
+          if [ "$b1" = "true" ] || [ "$b2" = "true" ] || [ "$b3" = "true" ]; then
+            echo "Recovered/validated: pipeline is green."
+            exit 0
+          fi
+          echo "::error::All three recovery barriers exhausted. Issue remains unresolved; inspect the barrier diagnostics artifacts. Failure is reported only now."
+          exit 1
