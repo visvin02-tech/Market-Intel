@@ -1,18 +1,75 @@
-name: MarketIntel checks
+name: MarketIntel multi-stage checks
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
-  python-checks:
+  validation:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m compileall -q .
-      - run: pip install -r requirements.txt pytest
-      - run: pytest -q
+          cache: pip
+      - name: Install dependencies (bounded retry)
+        shell: bash
+        run: |
+          set -e
+          for attempt in 1 2 3; do
+            if pip install -r requirements.txt pytest; then exit 0; fi
+            echo "Dependency install attempt $attempt failed; retrying after transient package/network issue."
+            sleep $((attempt * 4))
+          done
+          echo "::error::Dependency installation failed after 3 attempts."
+          exit 1
+      - name: Run independent validation layers; retain every result
+        shell: bash
+        run: |
+          mkdir -p validation-results
+          failed=0
+          run_check() {
+            label="$1"; shift
+            echo "===== $label ====="
+            set +e
+            "$@" 2>&1 | tee "validation-results/${label// /_}.log"
+            rc=${PIPESTATUS[0]}
+            set -e
+            echo "$label exit=$rc" | tee -a validation-results/summary.txt
+            if [ "$rc" -ne 0 ]; then failed=1; fi
+          }
+          run_check "syntax_compile" python -m compileall -q .
+          run_check "module_imports" python -c "import main, market_data_sources, ipo_decision"
+          run_check "unit_and_regression_tests" pytest -q
+          run_check "market_data_source_tests" pytest -q tests/test_market_data_sources.py
+          run_check "API_route_contract" python -c "from main import app; paths={r.path for r in app.routes}; required={'/api/market-data/status','/api/market-data/snapshot','/api/market-data/news','/api/market-data/refresh'}; missing=required-paths; print('Routes:', sorted(required & paths)); assert not missing, f'Missing routes: {missing}'"
+          echo "===== Validation summary ====="
+          cat validation-results/summary.txt
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::One or more validation layers failed. All layers were executed; see artifacts and logs above."
+            exit 1
+          fi
+      - name: Capture runtime and repository diagnostics
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "UTC: $(date -u)"
+            echo "Commit: $GITHUB_SHA"
+            echo "Runner: $RUNNER_OS"
+            python --version || true
+            pip freeze || true
+            git status --short || true
+          } > validation-results/environment.txt
+      - name: Upload validation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marketintel-validation-${{ github.run_id }}
+          path: validation-results/
+          if-no-files-found: warn
+          retention-days: 14
