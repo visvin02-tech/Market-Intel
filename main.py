@@ -75,7 +75,7 @@ def root():
 
 @app.get("/api/health")
 def health():
-    return {"status":"ok","service":"MarketIntel","version":"12.3.0","direction_api":"ready","consumer_voc":"testimony review API ready","ipo_decision_engine":"ready — evidence-gated candidate comparison; no live IPO feed configured","database":"postgres" if os.getenv("DATABASE_URL") else "sqlite_ephemeral","market_data":"source adapter ready; provider credentials/configuration required"}
+    return {"status":"ok","service":"MarketIntel","version":"12.3.0","direction_api":"ready","consumer_voc":"testimony review API ready","ipo_decision_engine":"ready — evidence-gated candidate comparison; no live IPO feed configured","database":"postgres" if os.getenv("DATABASE_URL") else "sqlite_ephemeral","market_data":"NOT CONNECTED — source adapter ready; provider credentials/configuration required" if not os.getenv("MARKET_DATA_JSON_URL") else "PROVIDER CONFIGURED — refresh validation pending"}
 
 @app.get("/api/intelligence/directions")
 def list_directions(domain: str|None=None, limit: int=50):
