@@ -9,8 +9,10 @@ from marketintel_direction import build_direction
 app = FastAPI(title="MarketIntel V12.3", version="12.3.0")
 from consumer_voc import router as consumer_voc_router
 from ipo_decision import router as ipo_router
+from market_data_sources import router as market_data_router
 app.include_router(consumer_voc_router)
 app.include_router(ipo_router)
+app.include_router(market_data_router)
 DB_PATH = os.getenv("MARKETINTEL_DB", "marketintel_v12.db")
 
 @app.middleware("http")
@@ -73,7 +75,7 @@ def root():
 
 @app.get("/api/health")
 def health():
-    return {"status":"ok","service":"MarketIntel","version":"12.3.0","direction_api":"ready","consumer_voc":"testimony review API ready","ipo_decision_engine":"ready — evidence-gated candidate comparison; no live IPO feed configured","database":"postgres" if os.getenv("DATABASE_URL") else "sqlite_ephemeral","market_data":"NOT CONNECTED — no prices or live signals fabricated"}
+    return {"status":"ok","service":"MarketIntel","version":"12.3.0","direction_api":"ready","consumer_voc":"testimony review API ready","ipo_decision_engine":"ready — evidence-gated candidate comparison; no live IPO feed configured","database":"postgres" if os.getenv("DATABASE_URL") else "sqlite_ephemeral","market_data":"source adapter ready; provider credentials/configuration required"}
 
 @app.get("/api/intelligence/directions")
 def list_directions(domain: str|None=None, limit: int=50):
