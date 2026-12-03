@@ -69,7 +69,7 @@ def validate_batch(batch):
             raise ValueError(f"Conflicting duplicate prices for {p.symbol}; fail closed.")
         seen[p.symbol] = p.price
         pt = parse_time(p.timestamp)
-        if pt is None or (utcnow() - pt).total_seconds() > max_age or pt > utcnow().replace(microsecond=0):
+        if pt is None or (utcnow() - pt).total_seconds() > max_age or (utcnow() - pt).total_seconds() < -60:
             raise ValueError(f"Price timestamp invalid or stale for {p.symbol}.")
         if p.source != batch.source:
             raise ValueError("Per-price source does not match batch source.")
