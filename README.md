@@ -31,3 +31,19 @@ The free Render PostgreSQL trial expires 30 days after provisioning. For durable
 - Enforces the caller's capital ceiling against minimum lot; SMEs beyond budget are capital-ineligible.
 - GMP is excluded; expected gains are not promises or standalone evidence. Listing trades remain a separate verified price/volume/trigger process.
 - No live IPO feed or automatic source ingestion is connected yet; this API evaluates candidate evidence supplied by MarketIntel's research pipeline. It does not fabricate current IPO facts.
+
+## Market data and source monitoring (V12.4 adapter layer)
+- `GET /api/market-data/status`: configured provider/feed state and freshness threshold.
+- `GET /api/market-data/snapshot`: fetches the configured HTTPS JSON market-data adapter and returns a freshness-gated snapshot.
+- `GET /api/market-data/news`: ingests permitted RSS feeds; news is contextual, never trade evidence by itself.
+- Authenticated `POST /api/market-data/refresh`: refreshes price and news adapters; protected by the existing bearer-token middleware.
+- GitHub Actions `.github/workflows/market-data-refresh.yml` invokes refresh every 15 minutes when `MARKETINTEL_API_TOKEN` is configured.
+
+### Configure provider and permitted sources in Render
+Set these environment variables on the MarketIntel web service:
+- `MARKET_DATA_JSON_URL`: HTTPS endpoint from a licensed/authorized market-data provider. Expected JSON: `{"source":"provider-name","source_url":"https://provider-endpoint","as_of":"ISO-8601 UTC","prices":[{"symbol":"NIFTY","price":123.45,"timestamp":"ISO-8601 UTC","source":"provider-name","source_url":"https://provider-endpoint","currency":"INR"}]}`
+- `MARKET_DATA_PROVIDER_TOKEN`: provider credential, if required (never put in GitHub source or chat).
+- `MARKET_DATA_MAX_AGE_SECONDS`: freshness ceiling; default 900 seconds.
+- `MARKETINTEL_NEWS_RSS_URLS`: comma-separated permitted HTTPS RSS feed URLs (up to 10 feeds).
+
+This layer deliberately does not scrape NSE, ET Markets, or Moneycontrol pages. Use their licensed/authorized APIs, permitted RSS feeds, or an approved vendor feed. Fresh price data is a prerequisite—not sufficient by itself—for a trade; stale, malformed, missing, or conflicting data returns a NO TRADE gate. Provider credentials/rights and Render environment configuration remain operator-controlled.
