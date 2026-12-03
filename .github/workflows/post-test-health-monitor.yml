@@ -1,0 +1,47 @@
+name: MarketIntel post-test health monitor
+on:
+  workflow_run:
+    workflows: ["MarketIntel checks"]
+    types: [completed]
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  post-test-health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify API health and report actionable status
+        env:
+          API_URL: https://marketintel-v12-o4qc.onrender.com
+          API_TOKEN: ${{ secrets.MARKETINTEL_API_TOKEN }}
+        run: |
+          set +e
+          STATUS=$(curl -sS -L --max-time 35 -o /tmp/health.json -w "%{http_code}" "$API_URL/api/health")
+          CURL_EXIT=$?
+          echo "HTTP status: $STATUS (curl exit $CURL_EXIT)"
+          echo "Health response:"
+          cat /tmp/health.json 2>/dev/null || true
+          if [ "$CURL_EXIT" -ne 0 ] || [ "$STATUS" != "200" ]; then
+            echo "::warning::MarketIntel API health check failed or timed out. Check Render service logs/events."
+            HEALTH="UNHEALTHY"
+          else
+            HEALTH="HEALTHY"
+          fi
+          if [ -z "$API_TOKEN" ]; then
+            echo "::warning::MARKETINTEL_API_TOKEN is missing; authenticated MarketIntel workflows remain blocked."
+            TOKEN="MISSING"
+          else
+            TOKEN="PRESENT (value masked)"
+          fi
+          {
+            echo "### MarketIntel post-test monitor"
+            echo "- API health: $HEALTH (HTTP $STATUS)"
+            echo "- GitHub API secret: $TOKEN"
+            echo "- Check time: $(date -u '+%Y-%m-%d %H:%M UTC')"
+            if [ "$HEALTH" != "HEALTHY" ]; then echo "- Action: inspect Render logs and deployment status."; fi
+            if [ "$TOKEN" = "MISSING" ]; then echo "- Action: configure repository secret MARKETINTEL_API_TOKEN using the matching Render token."; fi
+            echo "- This monitor reports findings as warnings to avoid repeated failure-email noise; the CI test workflow remains the authoritative pass/fail gate."
+          } >> "$GITHUB_STEP_SUMMARY"
