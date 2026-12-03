@@ -11,7 +11,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Report missing API token without generating repeated failure emails
+        if: ${{ secrets.MARKETINTEL_API_TOKEN == '' }}
+        run: |
+          echo "::warning::VOC review is BLOCKED: GitHub Actions secret MARKETINTEL_API_TOKEN is missing."
+          {
+            echo "### MarketIntel VOC review — BLOCKED"
+            echo "Required repository secret `MARKETINTEL_API_TOKEN` is not configured."
+            echo "The API runner was not executed. Add the matching Render token in GitHub Settings > Secrets and variables > Actions."
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Run internal testimony-grounded review
+        if: ${{ secrets.MARKETINTEL_API_TOKEN != '' }}
         env:
           MARKETINTEL_API_URL: https://marketintel-v12-o4qc.onrender.com
           MARKETINTEL_API_TOKEN: ${{ secrets.MARKETINTEL_API_TOKEN }}
