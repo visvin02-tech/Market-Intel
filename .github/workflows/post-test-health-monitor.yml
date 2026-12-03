@@ -1,7 +1,7 @@
 name: MarketIntel post-test health monitor
 on:
   workflow_run:
-    workflows: ["MarketIntel checks"]
+    workflows: ["MarketIntel three-barrier recovery checks"]
     types: [completed]
   schedule:
     - cron: "*/10 * * * *"
