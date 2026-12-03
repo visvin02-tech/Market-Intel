@@ -8,14 +8,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check configuration
+        id: config
         env:
           API_TOKEN: ${{ secrets.MARKETINTEL_API_TOKEN }}
         run: |
           if [ -z "$API_TOKEN" ]; then
-            echo "::warning::MARKETINTEL_API_TOKEN missing; source refresh skipped. Configure repository secret using the Render service token."
-            exit 0
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::MARKETINTEL_API_TOKEN missing; source refresh skipped."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Refresh configured market/news adapters
+        if: steps.config.outputs.configured == 'true'
         env:
           API_TOKEN: ${{ secrets.MARKETINTEL_API_TOKEN }}
         run: |
