@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MarketIntel • Production Readiness</title>
+<style>
+:root{font-family:Inter,system-ui,-apple-system,sans-serif;color:#e9eef8;background:#101722}body{margin:0;padding:24px;max-width:1080px;margin:auto}h1{font-size:28px;margin:4px 0}p{color:#aab8cc}.top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.btn{background:#26364b;color:#fff;border:1px solid #42546d;padding:10px 14px;border-radius:9px;text-decoration:none;cursor:pointer}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:22px 0}.card{background:#192332;border:1px solid #2b3b50;border-radius:14px;padding:16px}.card h3{margin:0 0 8px;font-size:16px}.state{font-weight:700;font-size:13px;letter-spacing:.4px}.ok{color:#73d7a3}.bad{color:#ffbd72}.meta{font-size:13px;color:#9eb0c8;line-height:1.5}.foot{font-size:12px;color:#71839b;margin-top:28px}
+</style></head><body>
+<div class="top"><div><p>MARKET INTELLIGENCE PLATFORM</p><h1>Production readiness</h1><p>Live connection checks • evidence gates • NO TRADE safety</p></div><div><button class="btn" onclick="load()">Refresh checks</button> <a class="btn" href="/docs">API docs</a></div></div>
+<div id="overall" class="card">Loading readiness…</div><div id="grid" class="grid"></div>
+<p class="foot">This dashboard reports configuration and readiness. It does not issue financial advice or place orders. Missing or conflicting verification means NO TRADE.</p>
+<script>
+async function load(){document.getElementById('overall').textContent='Checking service…';try{const r=await fetch('/api/system/readiness',{cache:'no-store'});const d=await r.json();document.getElementById('overall').innerHTML='<h3>Overall: '+d.overall+'</h3><div class="meta">Service: '+d.service+' • policy: fail closed</div>';const entries=Object.entries(d.checks);document.getElementById('grid').innerHTML=entries.map(([k,v])=>{const s=v.status||'UNKNOWN';const good=['CONNECTED','CONFIGURED','AVAILABLE'].includes(s);return '<div class="card"><h3>'+k.replaceAll('_',' ')+'</h3><div class="state '+(good?'ok':'bad')+'">'+s+'</div><div class="meta">'+(v.note||v.missing?.join(' • ')||v.details?.warning||v.details?.error_class||v.path||'Status returned by live service')+'</div></div>'}).join('')}catch(e){document.getElementById('overall').textContent='Readiness endpoint unavailable: '+e.message}}
+load();
+</script></body></html>
