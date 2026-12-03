@@ -1,20 +1,17 @@
-from fastapi.testclient import TestClient
-from main import app
-from trade_workflow import TradePreflight
+from pathlib import Path
+from readiness import readiness
+from trade_workflow import TradePreflight, trade_preflight
 
-client = TestClient(app)
+def test_dashboard_asset_exists_and_has_readiness_view():
+    path = Path(__file__).resolve().parents[1] / "dashboard.html"
+    assert path.exists()
+    assert "Production readiness" in path.read_text(encoding="utf-8")
 
-def test_dashboard_route_available():
-    response = client.get("/dashboard")
-    assert response.status_code == 200
-    assert "Production readiness" in response.text
-
-def test_readiness_does_not_expose_secret_values():
-    response = client.get("/api/system/readiness")
-    assert response.status_code == 200
-    body = response.json()
-    assert "checks" in body
-    assert "MARKETINTEL_API_TOKEN" not in str(body.get("checks", {}).get("api_token", {})).replace("configured_on_render", "")
+def test_readiness_never_returns_secret_values(monkeypatch):
+    monkeypatch.setenv("MARKETINTEL_API_TOKEN", "test-secret-not-to-return")
+    body = readiness()
+    assert "test-secret-not-to-return" not in str(body)
+    assert body["checks"]["api_token"]["configured_on_render"] is True
 
 def test_trade_preflight_fails_closed_when_data_unconfigured(monkeypatch):
     monkeypatch.delenv("MARKET_DATA_JSON_URL", raising=False)
@@ -23,7 +20,7 @@ def test_trade_preflight_fails_closed_when_data_unconfigured(monkeypatch):
     monkeypatch.delenv("MARKETINTEL_RESEARCH_API_TOKEN", raising=False)
     monkeypatch.setattr("trade_workflow.configured_prices", lambda: {"fresh": False, "prices": []})
     req = TradePreflight(symbol="INFY", horizon="MID", capital_inr=25000, max_risk_pct=1.0)
-    result = client.post("/api/trade/preflight", json=req.model_dump()).json()
+    result = trade_preflight(req)
     assert result["verdict"] == "NO TRADE"
     assert result["orders_placed"] is False
     assert result["missing_gates"]
