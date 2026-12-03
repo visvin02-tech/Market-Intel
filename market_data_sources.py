@@ -50,6 +50,8 @@ class PriceBatch(BaseModel):
     prices: list[MarketPrice]
 
 def validate_batch(batch):
+    if not batch.source_url.startswith("https://"):
+        raise ValueError("Source URL must be HTTPS and traceable.")
     ts = parse_time(batch.as_of)
     if ts is None:
         raise ValueError("Provider as_of timestamp is missing or invalid.")
@@ -61,7 +63,11 @@ def validate_batch(batch):
         raise ValueError(f"Provider batch is stale ({int(age)} seconds; limit {max_age}).")
     if not batch.prices:
         raise ValueError("Provider returned no prices.")
+    seen = {}
     for p in batch.prices:
+        if p.symbol in seen and seen[p.symbol] != p.price:
+            raise ValueError(f"Conflicting duplicate prices for {p.symbol}; fail closed.")
+        seen[p.symbol] = p.price
         pt = parse_time(p.timestamp)
         if pt is None or (utcnow() - pt).total_seconds() > max_age or pt > utcnow().replace(microsecond=0):
             raise ValueError(f"Price timestamp invalid or stale for {p.symbol}.")
