@@ -10,6 +10,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from fastapi import APIRouter
 from datetime import datetime, timezone
 from typing import Any
 
@@ -18,6 +19,7 @@ NSE_CURRENT = "https://www.nseindia.com/api/ipo-current-issues"
 NSE_UPCOMING = "https://www.nseindia.com/api/ipo-upcoming-issues"
 BSE_PUBLIC_ISSUES = "https://www.bseindia.com/markets/PublicIssues/IPOIssues_new.aspx?id=1&Type=p"
 SEBI_SOURCE_DIRECTORY = "https://www.sebi.gov.in/Curation_Links_for_Securities_Market_Data.html"
+router = APIRouter(prefix="/api/ipo/feed", tags=["IPO public exchange feed"])
 CACHE_SECONDS = 300
 _MAX_BYTES = 4_000_000
 _cache: dict[str, Any] = {"at": 0.0, "payload": None}
@@ -201,3 +203,19 @@ def fetch_exchange_feed(force: bool = False):
 
 def get_feed_health():
     return fetch_exchange_feed(force=False)
+
+
+@router.get("")
+def public_ipo_feed():
+    """Read and cache exchange-published IPO calendar records."""
+    return get_feed_health()
+
+@router.get("/health")
+def public_ipo_feed_health():
+    result = get_feed_health()
+    return {"status": result["status"], "record_count": result["record_count"], "as_of": result["as_of"], "source_health": result["source_health"], "source_directory": result["source_directory"]}
+
+@router.post("/refresh")
+def refresh_public_ipo_feed():
+    """Force a fresh public-source pull; protected by the app write middleware."""
+    return fetch_exchange_feed(force=True)
