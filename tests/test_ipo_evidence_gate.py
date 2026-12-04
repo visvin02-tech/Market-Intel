@@ -42,7 +42,7 @@ class IpoEvidenceGateTests(unittest.TestCase):
         partial.pop("valuation")
         assessment = score(candidate(scores=partial))
         self.assertFalse(assessment["evidence_complete"])
-        self.assertIsNone(assessment["quality_rank_score"])
+        self.assertNotIn("quality_rank_score", assessment)  # score() exposes evidence status, not ranking output
 
     def test_non_url_source_reference_fails_closed(self):
         self.assertFalse(score(candidate(source_references=["NSE filing"]))["evidence_complete"])
