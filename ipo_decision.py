@@ -41,7 +41,19 @@ def score(c):
     raw=sum((v/5)*WEIGHTS[k] for k,v in present.items())
     coverage=weight
     total=raw/(weight or 1)*100
-    verified=bool(c.evidence_verified and c.filing_verified and c.source_references and c.evidence_as_of and not c.critical_gaps and coverage==100)
+    # Evidence is fail-closed: every weighted dimension must be scored, references must be real HTTPS URLs,
+    # and the as-of value must parse as an ISO date/time. This validates structure, not the truth of sources.
+    from urllib.parse import urlparse
+    from datetime import date
+    valid_refs = bool(c.source_references) and all(
+        urlparse(ref).scheme == "https" and bool(urlparse(ref).netloc) for ref in c.source_references
+    )
+    try:
+        date.fromisoformat(c.evidence_as_of[:10])
+        valid_as_of = len(c.evidence_as_of) >= 10
+    except (ValueError, TypeError):
+        valid_as_of = False
+    verified=bool(c.evidence_verified and c.filing_verified and valid_refs and valid_as_of and not c.critical_gaps and coverage==100)
     return {"score":round(total,1),"coverage_pct":coverage,"evidence_complete":verified,"score_dimensions":present}
 def rank_candidates(candidates, capital):
     rows=[]
