@@ -10,14 +10,26 @@ Readiness: /api/system/readiness
 - Authenticated direction ledger, evidence-gated IPO Apply-vs-Wait and consumer VOC APIs.
 - Market-data adapter with freshness/provenance checks and contextual RSS support.
 - Readiness API checks PostgreSQL reachability without exposing credentials.
-- Built-in status dashboard.
-- Trade preflight that enforces fail-closed gates; does not place orders.
+- Built-in dashboard with readiness status and Decision Scenario Lab.
+- Probability-weighted BEAR/BASE/BULL scenario engine comparing immediate Apply/Buy with Wait/Re-enter and Avoid.
+- Calculates expected returns, probability of loss, worst-case scenario loss, allotment-adjusted expected rupee outcome, annualized expected return for longer horizons, and evidence-gated recommendation.
+- Scenario probabilities must be supplied with a dated methodology and evidence references; the engine never fabricates probabilities or guarantees outcomes.
+- Trade preflight enforces fail-closed gates; it does not place orders.
+
+## Scenario Decision API
+- GET /api/decision/health
+- POST /api/decision/scenarios (Bearer token required)
+- GET /api/system/readiness (shows implementation and remaining data/calibration gaps)
+
+Request requires three cases (BEAR, BASE, BULL), probability weights totaling 100%, Apply/Buy and Wait/Re-enter return assumptions, evidence references for each scenario, dated source references, and a probability methodology. For short-term IPO decisions, an evidence-based allotment probability is mandatory. A recommendation is blocked to PROVISIONAL ANALYSIS — NO ACTION unless verification fields pass.
+
+The endpoint computes from supplied analyst inputs. It does not independently validate every source URL, auto-ingest official exchange data, train a historical outcome model, provide guaranteed predictions, or place orders. GMP remains unofficial sentiment evidence and is not treated as a listing-price guarantee.
 
 ## Production configuration still required
 1. Set Render DATABASE_URL to a same-region durable PostgreSQL connection. Do not expose its value in logs or chat. Render currently reports SQLite ephemeral if not configured. Current DB resource is a free trial in Singapore; app is in Oregon, the DB IP allowlist currently blocks external connections, and the trial expires. Select a production database plan, matching region and backup policy before relying on it.
 2. Set MARKETINTEL_API_TOKEN on Render and set the matching GitHub Actions repository secret. The latest post-test monitor found the GitHub secret missing. Never paste token values into repository files.
 3. Configure MARKET_DATA_JSON_URL and MARKET_DATA_PROVIDER_TOKEN from a licensed/authorized provider. Until configured and validated, trade preflight returns NO TRADE.
-4. Connect a vetted research/evidence provider and automated official filing/source ingestion. A research API URL and token are configuration markers only; full intelligence is not considered connected until source verification and end-to-end evidence tests pass.
+4. Connect a vetted research/evidence provider and automated official filing/source ingestion. A research API URL and token are configuration markers only; full intelligence is not considered connected until source verification and end-to-end evidence tests pass. Historical scenario-probability calibration from comparable IPOs/stocks is still a research/data task.
 5. Keep broker execution disabled until broker credentials, order preview, idempotency, position/risk controls, human approval, and paper-trading validation are complete.
 
 ## API
@@ -27,3 +39,4 @@ Readiness: /api/system/readiness
 - GET /api/market-data/status|snapshot|news
 - POST /api/market-data/refresh (authenticated)
 - POST /api/ipo/apply-vs-wait (authenticated)
+- POST /api/decision/scenarios (authenticated)
