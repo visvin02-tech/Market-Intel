@@ -1,13 +1,50 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MarketIntel • Production Readiness</title>
+<title>MarketIntel • Decision & Readiness</title>
 <style>
-:root{font-family:Inter,system-ui,-apple-system,sans-serif;color:#e9eef8;background:#101722}body{margin:0;padding:24px;max-width:1080px;margin:auto}h1{font-size:28px;margin:4px 0}p{color:#aab8cc}.top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.btn{background:#26364b;color:#fff;border:1px solid #42546d;padding:10px 14px;border-radius:9px;text-decoration:none;cursor:pointer}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:22px 0}.card{background:#192332;border:1px solid #2b3b50;border-radius:14px;padding:16px}.card h3{margin:0 0 8px;font-size:16px}.state{font-weight:700;font-size:13px;letter-spacing:.4px}.ok{color:#73d7a3}.bad{color:#ffbd72}.meta{font-size:13px;color:#9eb0c8;line-height:1.5}.foot{font-size:12px;color:#71839b;margin-top:28px}
+:root{font-family:Inter,system-ui,-apple-system,sans-serif;color:#e9eef8;background:#101722}body{margin:0;padding:24px;max-width:1120px;margin:auto}h1{font-size:28px;margin:4px 0}h2{font-size:21px}p{color:#aab8cc}.top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.btn{background:#26364b;color:#fff;border:1px solid #42546d;padding:10px 14px;border-radius:9px;text-decoration:none;cursor:pointer}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:22px 0}.card{background:#192332;border:1px solid #2b3b50;border-radius:14px;padding:16px;margin:14px 0}.card h3{margin:0 0 8px;font-size:16px}.state{font-weight:700;font-size:13px;letter-spacing:.4px}.ok{color:#73d7a3}.bad{color:#ffbd72}.meta{font-size:13px;color:#9eb0c8;line-height:1.5}.foot{font-size:12px;color:#71839b;margin-top:28px}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}label{display:block;font-size:12px;color:#aab8cc}input,select,textarea{box-sizing:border-box;width:100%;margin-top:5px;padding:9px;border-radius:7px;border:1px solid #40516a;background:#111b29;color:#edf3ff}textarea{min-height:74px}.scenarios{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.result{white-space:pre-wrap;overflow-wrap:anywhere;background:#0d1420;border-radius:10px;padding:14px;color:#d9e6f8}
 </style></head><body>
-<div class="top"><div><p>MARKET INTELLIGENCE PLATFORM</p><h1>Production readiness</h1><p>Live connection checks • evidence gates • NO TRADE safety</p></div><div><button class="btn" onclick="load()">Refresh checks</button> <a class="btn" href="/docs">API docs</a></div></div>
+<div class="top"><div><p>MARKET INTELLIGENCE PLATFORM</p><h1>Decision & production readiness</h1><p>Scenario outcomes • apply/buy vs wait vs avoid • evidence gates</p></div><div><button class="btn" onclick="load()">Refresh checks</button> <a class="btn" href="/docs">API docs</a></div></div>
 <div id="overall" class="card">Loading readiness…</div><div id="grid" class="grid"></div>
-<p class="foot">This dashboard reports configuration and readiness. It does not issue financial advice or place orders. Missing or conflicting verification means NO TRADE.</p>
+<section class="card"><h2>Decision Scenario Lab</h2><p>Enter evidence-derived bear/base/bull probabilities and returns. This tool calculates what could happen under each action and compares Apply/Buy with Wait. It never invents probabilities, verifies links independently, or places orders.</p>
+<div class="fields">
+<label>API bearer token (not stored)<input id="token" type="password" autocomplete="off" placeholder="Paste configured MarketIntel token"></label>
+<label>Instrument<input id="instrument" value="IPO / stock name"></label>
+<label>Type<select id="type"><option>IPO</option><option>STOCK</option><option>ETF</option><option>OTHER</option></select></label>
+<label>Horizon<select id="horizon"><option>SHORT</option><option>MID</option><option>LONG</option></select></label>
+<label>Horizon months<input id="months" type="number" min="1" max="120" value="1"></label>
+<label>Capital ₹<input id="capital" type="number" min="1" value="10000"></label>
+<label>IPO allotment probability % (required for short IPO)<input id="allotment" type="number" min="0" max="100" placeholder="Evidence-based estimate"></label>
+<label>Maximum loss %<input id="maxloss" type="number" min="0.1" max="100" value="10"></label>
+<label>Max probability of loss %<input id="maxlossprob" type="number" min="0" max="100" value="35"></label>
+<label>Minimum Apply/Buy edge vs Wait %<input id="edge" type="number" min="0" max="50" value="2"></label>
+</div>
+<h3>Scenario assumptions (total probabilities must equal 100%)</h3><div class="scenarios">
+<div class="card"><h3>Bear case</h3><div class="fields"><label>Probability %<input id="bp" type="number" value="25"></label><label>Apply/Buy return %<input id="ba" type="number" value="-15"></label><label>Wait/re-entry return %<input id="bw" type="number" value="-3"></label></div></div>
+<div class="card"><h3>Base case</h3><div class="fields"><label>Probability %<input id="mp" type="number" value="50"></label><label>Apply/Buy return %<input id="ma" type="number" value="10"></label><label>Wait/re-entry return %<input id="mw" type="number" value="5"></label></div></div>
+<div class="card"><h3>Bull case</h3><div class="fields"><label>Probability %<input id="up" type="number" value="25"></label><label>Apply/Buy return %<input id="ua" type="number" value="30"></label><label>Wait/re-entry return %<input id="uw" type="number" value="15"></label></div></div>
+</div>
+<div class="fields">
+<label>Probability method / comparable cohort<input id="basis" value="Describe dated comparable data and probability method"></label>
+<label>Evidence as of (timestamp)<input id="asof" placeholder="YYYY-MM-DD HH:mm with timezone"></label>
+<label>Source URLs (one per line)<textarea id="sources" placeholder="Official filing/exchange/data sources"></textarea></label>
+<label>Critical unresolved gaps (one per line)<textarea id="gaps" placeholder="Leave blank only if resolved"></textarea></label>
+<label><input id="verified" type="checkbox" style="width:auto"> I have completed source verification for these inputs</label>
+</div>
+<button class="btn" onclick="runDecision()">Calculate scenarios & decision</button>
+<p id="decisionStatus" class="meta"></p><pre id="decisionResult" class="result">Decision results appear here. Inputs are assumptions until source-verified.</pre>
+</section>
+<p class="foot">MarketIntel does not guarantee returns. Probabilities and scenario prices are analyst inputs. Missing/conflicting evidence remains a NO ACTION gate. This dashboard does not place trades.</p>
 <script>
-async function load(){document.getElementById('overall').textContent='Checking service…';try{const r=await fetch('/api/system/readiness',{cache:'no-store'});const d=await r.json();document.getElementById('overall').innerHTML='<h3>Overall: '+d.overall+'</h3><div class="meta">Service: '+d.service+' • policy: fail closed</div>';const entries=Object.entries(d.checks);document.getElementById('grid').innerHTML=entries.map(([k,v])=>{const s=v.status||'UNKNOWN';const good=['CONNECTED','CONFIGURED','AVAILABLE'].includes(s);return '<div class="card"><h3>'+k.replaceAll('_',' ')+'</h3><div class="state '+(good?'ok':'bad')+'">'+s+'</div><div class="meta">'+(v.note||v.missing?.join(' • ')||v.details?.warning||v.details?.error_class||v.path||'Status returned by live service')+'</div></div>'}).join('')}catch(e){document.getElementById('overall').textContent='Readiness endpoint unavailable: '+e.message}}
+async function load(){document.getElementById('overall').textContent='Checking service…';try{const r=await fetch('/api/system/readiness',{cache:'no-store'});const d=await r.json();document.getElementById('overall').innerHTML='<h3>Overall: '+d.overall+'</h3><div class="meta">Service: '+d.service+' • fail-closed policy</div>';const entries=Object.entries(d.checks);document.getElementById('grid').innerHTML=entries.map(([k,v])=>{const s=v.status||'UNKNOWN';const good=['CONNECTED','CONFIGURED','AVAILABLE'].includes(s);return '<div class="card"><h3>'+k.replaceAll('_',' ')+'</h3><div class="state '+(good?'ok':'bad')+'">'+s+'</div><div class="meta">'+(v.note||v.missing?.join(' • ')||v.details?.warning||v.details?.error_class||v.path||'Status returned by live service')+'</div></div>'}).join('')}catch(e){document.getElementById('overall').textContent='Readiness endpoint unavailable: '+e.message}}
+function num(id){return Number(document.getElementById(id).value)}
+async function runDecision(){
+ const type=document.getElementById('type').value,horizon=document.getElementById('horizon').value;
+ const refs=document.getElementById('sources').value.split('\n').map(x=>x.trim()).filter(Boolean),gaps=document.getElementById('gaps').value.split('\n').map(x=>x.trim()).filter(Boolean);
+ const scenario=(name,p,a,w)=>({name,probability_pct:num(p),apply_return_pct:num(a),wait_return_pct:num(w),evidence_refs:refs,explanation:name+' scenario based on supplied assumptions'});
+ const payload={instrument:document.getElementById('instrument').value,instrument_type:type,horizon,horizon_months:num('months'),capital_inr:num('capital'),allotment_probability_pct:document.getElementById('allotment').value===''?null:num('allotment'),max_loss_pct:num('maxloss'),max_loss_probability_pct:num('maxlossprob'),minimum_edge_pct:num('edge'),scenarios:[scenario('BEAR','bp','ba','bw'),scenario('BASE','mp','ma','mw'),scenario('BULL','up','ua','uw')],probability_basis:document.getElementById('basis').value,evidence_verified:document.getElementById('verified').checked,evidence_as_of:document.getElementById('asof').value,source_references:refs,critical_gaps:gaps};
+ document.getElementById('decisionStatus').textContent='Calculating…';
+ try{const r=await fetch('/api/decision/scenarios',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+document.getElementById('token').value},body:JSON.stringify(payload)});const d=await r.json();document.getElementById('decisionStatus').textContent='HTTP '+r.status+' • '+(d.recommendation||d.detail||'Response received');document.getElementById('decisionResult').textContent=JSON.stringify(d,null,2)}catch(e){document.getElementById('decisionStatus').textContent='Request failed: '+e.message}
+}
 load();
 </script></body></html>
