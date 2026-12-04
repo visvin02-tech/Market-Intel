@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from typing import Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, model_validator
+from ipo_feed import fetch_exchange_feed, get_feed_health, router as ipo_feed_router
 
 router = APIRouter(prefix="/api/ipo", tags=["IPO Intelligence"])
 DIMENSIONS = ("business_quality", "financial_quality", "valuation", "governance", "issue_quality", "liquidity", "risk_adjusted_upside")
@@ -97,7 +98,7 @@ def make_report(req):
     return {"engine":"MarketIntel IPO Apply-vs-Wait V1","evaluated_at":datetime.now(timezone.utc).isoformat(),"user_as_of":req.as_of or None,"capital_inr":req.capital_inr,"portfolio_decision":portfolio,"current_ipo_decisions":decisions,"ranked_pipeline":[{"name":x["candidate"].name,"bucket":x["candidate"].bucket,"score":x["assessment"]["score"],"verified_comparable":x["assessment"]["evidence_complete"],"capital_eligible":x["assessment"]["capital_eligible"],"coverage_pct":x["assessment"]["coverage_pct"],"source_references":x["candidate"].source_references} for x in ranked],"policy":{"gmp":"not accepted as an evidence score or decision driver","gain":"risk-adjusted upside score is analyst input, not a promised return","unverified":"fail closed; no APPLY verdict","listing_trade":"separate process requiring verified live listing price, timestamp, volume/liquidity and pre-defined entry/invalidation; this endpoint does not issue live listing orders","upcoming":"do not infer superiority from calendar status; require verified filings and comparable score coverage"}}
 @router.get("/health")
 def ipo_health():
-    return {"status":"ready","live_ipo_feed":"NOT CONNECTED","purpose":"evidence-gated current IPO vs upcoming IPO comparison; user-provided or ingested source-verified candidates required","gmp":"excluded from decision score"}
+    return {"status":"ready","live_ipo_feed":"PUBLIC NSE/BSE SOURCE ADAPTER ENABLED; availability dynamically checked at /api/ipo/feed","purpose":"evidence-gated current IPO vs upcoming IPO comparison; user-provided or ingested source-verified candidates required","gmp":"excluded from decision score"}
 @router.post("/apply-vs-wait")
 def apply_vs_wait(req: ApplyWaitRequest):
     return make_report(req)
