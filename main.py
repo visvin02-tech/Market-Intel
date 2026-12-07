@@ -32,7 +32,7 @@ async def secure_mutations(request: Request, call_next):
         token = os.getenv("MARKETINTEL_API_TOKEN", "")
         if not token:
             return JSONResponse(status_code=503, content={"detail":"Write API disabled until MARKETINTEL_API_TOKEN is configured."})
-        header = request.headers.get("authorization",""))
+        header = request.headers.get("authorization","")
         if not header.startswith("Bearer ") or not secrets.compare_digest(header[7:],token):
             return JSONResponse(status_code=401, content={"detail":"Bearer token required."})
     return await call_next(request)
