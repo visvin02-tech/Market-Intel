@@ -67,8 +67,10 @@ def _host_ok(url, exchange):
     return False
 
 def _fetch(url, exchange, max_bytes=MAX_BYTES):
-    if not _host_ok(url, exchange):
-        raise ValueError(f"URL host is not an approved {exchange} exchange host.")
+    host = (urlparse(str(url)).hostname or "").lower()
+    provider_hosts = {x.strip().lower() for x in os.getenv("MARKETINTEL_EXCHANGE_PROVIDER_HOSTS", "").split(",") if x.strip()}
+    if not _host_ok(url, exchange) and not (urlparse(str(url)).scheme == "https" and host in provider_hosts):
+        raise ValueError(f"URL host is not an approved {exchange} exchange or allowlisted provider host.")
     req = urllib.request.Request(str(url), headers={
         "User-Agent": "MarketIntel/13.0 (exchange published data integration)",
         "Accept": "text/csv,application/zip,application/json,*/*"
@@ -121,12 +123,12 @@ def _nse_bhavcopy(day):
         try:
             rows.append({
                 "exchange": "NSE", "symbol": symbol,
-                "trade_date": _parse_date(row.get("TIMESTAMP") or row.get("TRADDT") or day.isoformat()),
-                "open": _float(row, ["OPEN", "OPNPRIC"]),
-                "high": _float(row, ["HIGH", "HGPRIC"]),
-                "low": _float(row, ["LOW", "LWPRIC"]),
-                "close": _float(row, ["CLOSE", "CLSPRIC"]),
-                "volume": _float(row, ["TOTTRDQTY", "TTLTRDQTY", "TOTALTRADEDQUANTITY"]),
+                "trade_date": _parse_date(row.get("TIMESTAMP") or row.get("DATE1") or row.get("TRADDT") or day.isoformat()),
+                "open": _float(row, ["OPEN", "OPEN_PRICE", "OPNPRIC"]),
+                "high": _float(row, ["HIGH", "HIGH_PRICE", "HGPRIC"]),
+                "low": _float(row, ["LOW", "LOW_PRICE", "LWPRIC"]),
+                "close": _float(row, ["CLOSE", "CLOSE_PRICE", "CLSPRIC"]),
+                "volume": _float(row, ["TOTTRDQTY", "TTLTRDQTY", "TTL_TRD_QNTY", "TOTALTRADEDQUANTITY"]),
                 "source_url": url
             })
         except Exception:
