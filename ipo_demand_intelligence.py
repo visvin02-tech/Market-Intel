@@ -133,8 +133,27 @@ class ConsumerTestimony(BaseModel):
             raise ValueError("Consumer testimony date must be timezone-aware and not future-dated.")
         return self
 
+class HotelPartnerTestimony(BaseModel):
+    source_url: str = Field(min_length=12, max_length=2048)
+    published_at: str = Field(min_length=10, max_length=64)
+    source_type: Literal["HOTEL_ASSOCIATION", "COURT_OR_REGULATOR", "NEWS_INTERVIEW", "UNVERIFIED_PUBLIC_POST", "OTHER"]
+    issue_tags: list[Literal["UNSETTLED_DUES", "COMMISSION_DISPUTE", "BOOKING_ACCOUNTING_DISPUTE", "WALLET_OR_DEPOSIT_DISPUTE", "CONTRACT_DISPUTE", "PLATFORM_ACCESS_DISPUTE", "PARTNER_EXIT", "OTHER"]] = Field(default_factory=list)
+    status: Literal["ALLEGATION", "ADJUDICATED_FINDING", "SETTLED", "UNVERIFIED"]
+    excerpt: str = Field(default="", max_length=400)
+
+    @model_validator(mode="after")
+    def validate_partner_source(self):
+        u = urlparse(self.source_url)
+        if u.scheme != "https" or not u.netloc:
+            raise ValueError("Hotel-partner testimony source must be HTTPS.")
+        stamp = datetime.fromisoformat(self.published_at.replace("Z", "+00:00"))
+        if stamp.tzinfo is None or stamp > datetime.now(timezone.utc):
+            raise ValueError("Hotel-partner testimony date must be timezone-aware and not future-dated.")
+        return self
+
 class CustomerExperience(BaseModel):
     complaint_counts: dict[str, int] = Field(default_factory=dict)
+    complaint_denominators: dict[str, float] = Field(default_factory=dict, description="Bookings or occupied room nights for matching complaint periods.")
     complaints_per_1000_bookings: float | None = Field(default=None, ge=0)
     bookings_or_room_nights_denominator: float | None = Field(default=None, ge=0)
     resolution_rate_pct: float | None = Field(default=None, ge=0, le=100)
@@ -142,6 +161,7 @@ class CustomerExperience(BaseModel):
     average_refund_turnaround_hours: float | None = Field(default=None, ge=0)
     refunds_as_pct_revenue: float | None = Field(default=None, ge=0, le=100)
     consumer_testimonies: list[ConsumerTestimony] = Field(default_factory=list, max_length=100)
+    hotel_partner_testimonies: list[HotelPartnerTestimony] = Field(default_factory=list, max_length=100)
     limitations: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -195,14 +215,25 @@ def assess(req: IpoDemandRequest) -> dict:
     comparability = {}
     for metric, rows in benchmark_groups.items():
         control_models = sorted({row["ownership_or_control"] for row in rows})
+        definitions = sorted({row["metric_definition"] for row in rows})
+        regions = sorted({row["country_or_region"] for row in rows})
+        periods = sorted({row["as_of"] for row in rows})
+        comparable = len(control_models) == 1 and len(definitions) == 1 and len(regions) == 1 and len(periods) == 1
         comparability[metric] = {
             "rows": rows,
             "control_models": control_models,
-            "apples_to_apples": len(control_models) == 1,
-            "warning": None if len(control_models) == 1 else "Different ownership/control models: normalise before ranking."
+            "metric_definitions": definitions,
+            "regions": regions,
+            "as_of_dates": periods,
+            "strictly_comparable": comparable,
+            "warning": None if comparable else "Different ownership/control, metric definition, geography or reporting date: normalise before ranking."
         }
     cx = req.customer_experience.model_dump()
     complaint_trend = {}
+    complaint_rates = {}
+    for period, count in cx["complaint_counts"].items():
+        denominator = cx["complaint_denominators"].get(period)
+        complaint_rates[period] = round(count / denominator * 1000, 4) if denominator and denominator > 0 else None
     ordered_periods = list(cx["complaint_counts"].items())
     for i in range(1, len(ordered_periods)):
         prev_label, prev_count = ordered_periods[i-1]
@@ -212,13 +243,20 @@ def assess(req: IpoDemandRequest) -> dict:
     for testimony in req.customer_experience.consumer_testimonies:
         for tag in testimony.issue_tags:
             testimony_tags[tag] = testimony_tags.get(tag, 0) + 1
+    partner_tags: dict[str, int] = {}
+    for testimony in req.customer_experience.hotel_partner_testimonies:
+        for tag in testimony.issue_tags:
+            partner_tags[tag] = partner_tags.get(tag, 0) + 1
     testimony_counts = {
         "total": len(req.customer_experience.consumer_testimonies),
         "negative": sum(1 for t in req.customer_experience.consumer_testimonies if t.sentiment == "NEGATIVE"),
         "mixed": sum(1 for t in req.customer_experience.consumer_testimonies if t.sentiment == "MIXED"),
         "positive": sum(1 for t in req.customer_experience.consumer_testimonies if t.sentiment == "POSITIVE"),
         "issue_tag_counts": testimony_tags,
-        "representative_sample_warning": "Public reviews and individual cases are self-selected, not statistically representative; use them to identify failure modes, not population incidence."
+        "representative_sample_warning": "Public reviews and individual cases are self-selected, not statistically representative; use them to identify failure modes, not population incidence.",
+        "hotel_partner_testimony_count": len(req.customer_experience.hotel_partner_testimonies),
+        "hotel_partner_issue_tag_counts": partner_tags,
+        "partner_allegation_warning": "Association complaints and partner allegations must be distinguished from independently adjudicated findings."
     }
     q = req.qib.model_dump()
     qib_age_hours = None
@@ -285,8 +323,9 @@ def assess(req: IpoDemandRequest) -> dict:
         "customer_experience": {
             **cx,
             "complaint_trends_pct": complaint_trend,
+            "complaints_per_1000_bookings_or_room_nights": complaint_rates,
             "testimony_summary": testimony_counts,
-            "policy": "Normalise complaints by bookings or occupied room nights where possible. Complaint closure is not customer satisfaction; check refund speed, chargebacks, repeat complaints and independent consumer cases."
+            "policy": "Normalise complaints by bookings or occupied room nights for each matching period. Complaint closure is not customer satisfaction; check refund speed, chargebacks, repeat complaints and independent consumer cases. Separate hotel-partner allegations from adjudicated findings."
         },
         "qib_analysis": {
             **q,
