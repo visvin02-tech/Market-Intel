@@ -5,9 +5,9 @@ def evidence():
     now = datetime.now(timezone.utc).isoformat()
     return [
         {"claim": "Audited annual report", "source_url": "https://issuer.example/rhp.pdf",
-         "source_class": "ISSUER_RHP", "published_at": now, "observed_at": now, "primary_source": True},
+         "source_class": "ISSUER_RHP", "published_at": now, "observed_at": now, "primary_source": True, "supports": list(WEIGHTS)},
         {"claim": "Independent industry demand report", "source_url": "https://research.example/report",
-         "source_class": "INDEPENDENT_RESEARCH", "published_at": now, "observed_at": now}
+         "source_class": "INDEPENDENT_RESEARCH", "published_at": now, "observed_at": now, "supports": list(WEIGHTS)}
     ]
 
 def all_scores():
@@ -55,3 +55,17 @@ def test_zero_live_qib_subscription_is_not_positive_confirmation():
     assert result["qib_analysis"]["verified_live_qib_data"] is True
     assert result["qib_analysis"]["positive_qib_confirmation"] is False
     assert "BELOW 1.0x" in result["qib_analysis"]["interpretation"]
+
+def test_weighting_totals_one_hundred_and_evidence_is_linked():
+    assert sum(WEIGHTS.values()) == 100
+    req = IpoDemandRequest(company="Example Ltd", ipo_stage="OPEN",
+        scores=all_scores(), evidence=evidence())
+    result = assess(req)
+    assert result["evidence_linkage_pct"] == 100
+    assert result["evidence_complete"] is True
+
+def test_demand_routes_are_mounted_in_fastapi():
+    from main import app
+    paths = set(app.openapi()["paths"])
+    assert "/api/ipo/demand-health" in paths
+    assert "/api/ipo/demand-assessment" in paths
