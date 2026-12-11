@@ -131,5 +131,12 @@ jobs:
           if engine.get("service") != "marketintel-forecast-engine" or proxy_result.get("trade_execution") is not False:
               raise SystemExit(f"Unexpected proxy engine or safety response: {proxy_result}")
           print("LIVE_MARKETINTEL_PROXY_PASS", json.dumps(proxy_result, sort_keys=True))
+          catalog_req = urllib.request.Request(main_base + "/api/forecast-engine/validation/factor-requirements", headers={"Accept":"application/json"})
+          with urllib.request.urlopen(catalog_req, timeout=20) as response:
+              catalog_result = json.loads(response.read().decode("utf-8"))
+          catalog = catalog_result.get("result", {})
+          if catalog_result.get("integration") != "marketintel-forecast-engine" or catalog.get("status") != "CATALOG_AVAILABLE":
+              raise SystemExit(f"MarketIntel factor catalog proxy failed: {catalog_result}")
+          print("LIVE_MARKETINTEL_FACTOR_CATALOG_PROXY_PASS", json.dumps({"groups":list(catalog.get("factor_groups",{})),"live_trading_eligible":catalog.get("live_trading_eligible")},sort_keys=True))
           print("LIVE_END_TO_END_HEALTH_PASS")
           PY
