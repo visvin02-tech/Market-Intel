@@ -372,3 +372,57 @@ Record exact source URLs, license, reusable design pattern, MarketIntel gap, pro
 ---
 
 **Handoff conclusion:** MarketIntel has a substantial integrated research/decision-support codebase and live Render deployments. It is not yet certified as a reliable live investment-decision platform. The incoming engineer's first priority is to verify and secure the production data/persistence path, then validate licensed feeds and the full forecast engine with point-in-time historical data. Preserve fail-closed NO TRADE behavior until those acceptance gates are independently passed.
+
+
+---
+
+## 15. Surveillance update — 2026-12-11 23:16 IST
+
+This section supersedes earlier assumptions where current evidence differs.
+
+### Current repository / PR state
+- Main remains at `a0f36b7395036fb58e05bbf859404d93197651a0`.
+- Forecast deployment branch remains at `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`.
+- Documentation PR #21 is open and mergeable; it is not merged: https://github.com/visvin02-tech/Market-Intel/pull/21
+- PR #21 head commit: `1d8e50a91ff014836f1b61c1a05cb358e6cba53f`.
+- Its CI run #107 (`48829433466`) completed success. Job details show Barrier 1 passed; Barriers 2 and 3 were skipped by workflow conditions because Barrier 1 passed. The workflow's final status is green, but this does not mean three independent barriers passed.
+
+### New critical exchange-ingestion failure
+- Workflow: MarketIntel exchange evidence ingestion, run #1, ID `48834465205`.
+- Created: 2026-12-11 17:16:53 UTC.
+- Result: FAILURE.
+- Job: `ingest`, job ID `150157334716`.
+- Exact failing step: `Validate production configuration`.
+- Log diagnosis: GitHub Actions repository secret `MARKETINTEL_API_TOKEN` is missing/empty. The ingestion POST was skipped; no feed ingestion was attempted.
+- Classification: external configuration / credential prerequisite, not a transient HTTP or exchange-provider failure.
+- Retry count: 0 retries (do not rerun unchanged; a secret must first be configured by an authorized repository owner).
+- Required action: owner securely add the existing matching API token as GitHub Actions secret `MARKETINTEL_API_TOKEN`, ensuring it matches the Render service token. Do not paste the value into chat, code, logs or documentation. Then dispatch the workflow once and validate returned ingestion status and stored row freshness.
+- Evidence: https://github.com/visvin02-tech/Market-Intel/actions/runs/48834465205
+
+### Current Render / DB verification
+- Main Render service `srv-dc7rcbvlk1mc73fk1j1g`: active, Oregon, Free, auto-deploy from main, publicly reachable network allowlist `0.0.0.0/0`; live deployment remains `dep-dce26pl9fdbs73en8gm0` at `fb276c4018d0255b4832cfcfb3952f47953a3927`.
+- Forecast service `srv-dcai65p7lnhs73bkr7ng`: active, Singapore, Free, auto-deploy from `marketintel-forecast-engine-deploy`, public network allowlist `0.0.0.0/0`; live deployment remains `dep-dce26ogn74is738pe56g` at `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`.
+- Direct Render service env key-name listings: main `MARKETINTEL_API_TOKEN`, `PYTHONUNBUFFERED`; forecast `PYTHONUNBUFFERED`. These listings exclude linked environment groups. Never infer linked-group absence from these results.
+- PostgreSQL `dpg-dc7rebl9el5s7390udi0-a` is available, PostgreSQL 16, Singapore, Free, no HA, no pool, expires 2027-01-01 06:14:06 UTC.
+- Current database allowlist returned by Render: `223.237.30.176/32`, `216.24.60.109/32`, `216.24.60.110/32`.
+- Fresh read-only connector query at this surveillance cycle again failed. Render explicitly reports the connector source IP `216.24.60.108/32` is not on the allowlist. This supersedes the earlier assumption that connector SQL was currently reachable. No allowlist change was made. Safe owner action: authorize only the exact /32 if the connector must be used; never widen to all addresses. Alternatively use the secure Render dashboard / app-private route for DB inspection.
+- Because SQL could not connect, current public table count and current schema state are unverified in this cycle. A previous observation returned zero public tables; do not treat that as a fresh query result.
+- Main app is Oregon and this database is Singapore. Runtime `DATABASE_URL` linkage remains unverified; direct env listing alone is insufficient.
+
+### Health and monitoring evidence
+- Post-test monitor run #260, ID `48829522667`, completed success at 2026-12-11 16:51:13 UTC.
+- Recent Render request logs during 17:02 UTC show repeated `GET /api/health` HTTP 200 for main app. This verifies that route only, not full readiness or DB persistence.
+- Forecast engine CI runs #28 (`48823631936`) and #29 (`48824156307`) are successful at SHA `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`. These are code/smoke checks, not statistical model promotion.
+
+### Updated priority ledger
+| Priority | Owner/function | Status | Last attempt / retry | Next action | Acceptance test | Blocker |
+|---|---|---|---|---|---|---|
+| P0 main health/SHA | Platform | Partial | 2026-12-11 17:02 UTC logs; read-only | Verify live readiness and runtime DB identity | SHA + readiness + route checks + DB fingerprint | DB linkage unknown |
+| P1 documentation handoff | Backend/docs | CI passed, PR open | Run #107; 0 retries | Review and merge PR #21 under normal repository review | PR merged, content visible on main | Awaiting review/merge |
+| P1 exchange ingestion | Data engineering / repo owner | Blocked | Run #1 failed at secret validation; 0 retries | Owner configures matching GitHub Actions secret securely | Workflow POST succeeds; ingestion result and persisted fresh rows independently verified | Missing `MARKETINTEL_API_TOKEN` GitHub secret |
+| P2 PostgreSQL | DevOps / DB owner | Blocked | Latest read-only query failed; no retry | Securely verify runtime URL and decide narrow connector allowlist or dashboard route | Connection, schema, migration, backup/restore, persistence | Connector IP `216.24.60.108/32` not allowed; region mismatch; free expiry |
+| P3 licensed data | Data engineering / provider owner | Blocked | No authorized live reconciliation | Confirm entitlements and credentials; then run bounded snapshots | Timestamp/freshness/coverage/provenance/reconciliation/outage tests | Provider entitlement and keys not verified |
+| P4 forecasting | Quant research | Research only | CI #29 success; no real-data scorecard | Build point-in-time dataset and horizon-specific OOS tests | Full statistical promotion protocol in §9 | No accepted five-year dataset / statistical evidence |
+| P5 security/resilience | Security + SRE | Partial | Render config inspected | Review public service allowlists and endpoint authentication; run recovery and restore tests | Auth negative tests, fail-closed fault injection, restore and load evidence | Both web services expose `0.0.0.0/0`; full security review outstanding |
+
+**Current decision:** RESEARCH ONLY / NO TRADE. Do not retry the exchange-ingestion workflow until the repository secret has been securely configured. Do not change database allowlists, credentials, plans, billing, storage or production data without owner approval.
