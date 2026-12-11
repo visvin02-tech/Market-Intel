@@ -1,0 +1,27 @@
+name: Forecast integration CI
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "main.py"
+      - "forecast_integration.py"
+      - "requirements.txt"
+      - ".github/workflows/forecast-integration-ci.yml"
+  push:
+    branches:
+      - integration/forecast-engine-api
+jobs:
+  forecast-integration-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install application dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+      - name: Compile application and integration
+        run: python -m py_compile main.py forecast_integration.py
+      - name: Import integration routes
+        run: python -c "from forecast_integration import router; assert any(route.path.endswith('/health') for route in router.routes)"
