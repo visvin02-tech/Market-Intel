@@ -16,23 +16,25 @@ router = APIRouter(prefix="/api/ipo", tags=["IPO Demand & QIB Intelligence"])
 # confirm or challenge the thesis; they do not replace customer economics.
 WEIGHTS = {
     "end_customer_demand": 10,
-    "category_growth": 7,
-    "penetration_headroom": 6,
-    "repeat_retention": 5,
-    "pricing_power": 5,
-    "distribution_advantage": 5,
-    "competitive_defensibility": 5,
+    "category_growth": 6,
+    "penetration_headroom": 5,
+    "repeat_retention": 4,
+    "pricing_power": 4,
+    "distribution_advantage": 7,
+    "competitive_defensibility": 4,
+    "ecosystem_comparative_strength": 5,
+    "customer_experience_and_trust": 6,
     "unit_economics": 7,
     "cash_conversion": 5,
     "profitability_quality": 5,
-    "valuation_vs_peers": 8,
-    "anchor_quality": 5,
-    "qib_demand_quality": 7,
-    "institutional_diversity": 3,
-    "fresh_issue_usefulness": 4,
-    "ofs_pressure": 3,
-    "governance_and_promoter_alignment": 7,
-    "market_liquidity": 3,
+    "valuation_vs_peers": 7,
+    "anchor_quality": 4,
+    "qib_demand_quality": 6,
+    "institutional_diversity": 2,
+    "fresh_issue_usefulness": 3,
+    "ofs_pressure": 2,
+    "governance_and_promoter_alignment": 6,
+    "market_liquidity": 2,
 }
 TOTAL_WEIGHT = sum(WEIGHTS.values())
 
@@ -87,6 +89,67 @@ class QibSignals(BaseModel):
                 raise ValueError("Live QIB source must be an official NSE or BSE HTTPS URL.")
         return self
 
+class CompetitorBenchmark(BaseModel):
+    competitor: str = Field(min_length=2, max_length=180)
+    competitor_type: Literal["PARTNER_NETWORK", "OTA_MARKETPLACE", "OWNED_OR_MANAGED_CHAIN", "HOME_SHARING", "B2B_TRAVEL_PLATFORM", "OTHER"]
+    metric: Literal["HOTEL_STOREFRONTS", "HOME_STOREFRONTS", "TOTAL_STOREFRONTS", "OWNED_OR_MANAGED_HOTELS", "ROOM_KEYS", "OTA_LISTINGS", "LOYALTY_MEMBERS", "APP_DOWNLOADS", "COUNTRIES", "OTHER"]
+    value: float = Field(ge=0)
+    as_of: str = Field(min_length=10, max_length=64)
+    source_url: str = Field(min_length=12, max_length=2048)
+    source_class: Literal["ISSUER_RHP", "EXCHANGE", "REGULATOR", "AUDITED_FINANCIALS", "INDEPENDENT_RESEARCH", "CREDIT_RATING", "MEDIA", "OTHER"]
+    metric_definition: str = Field(min_length=5, max_length=500)
+    ownership_or_control: Literal["OWNED", "LEASED", "MANAGED", "FRANCHISED", "PARTNER_LISTING", "MARKETPLACE_LISTING", "MIXED", "NOT_DISCLOSED"]
+    country_or_region: str = ""
+    loyalty_program: str = ""
+    loyalty_members: float | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def validate_benchmark(self):
+        u = urlparse(self.source_url)
+        if u.scheme != "https" or not u.netloc:
+            raise ValueError("Competitor benchmark source must be HTTPS.")
+        stamp = datetime.fromisoformat(self.as_of.replace("Z", "+00:00"))
+        if stamp.tzinfo is None or stamp > datetime.now(timezone.utc):
+            raise ValueError("Competitor benchmark as_of must be timezone-aware and not future-dated.")
+        return self
+
+class ConsumerTestimony(BaseModel):
+    platform: Literal["CONSUMER_COMMISSION", "TRUSTPILOT", "APP_STORE", "GOOGLE_PLAY", "REDDIT", "SOCIAL_MEDIA", "NEWS_INTERVIEW", "OTHER"]
+    source_url: str = Field(min_length=12, max_length=2048)
+    published_at: str = Field(min_length=10, max_length=64)
+    country_or_region: str = ""
+    issue_tags: list[Literal["DENIED_CHECKIN", "ROOM_NOT_AS_DESCRIBED", "CLEANLINESS", "SAFETY", "EXTRA_CHARGES", "CANCELLATION", "REFUND_DELAY", "CUSTOMER_SUPPORT", "MAINTENANCE", "OVERBOOKING", "PARTNER_DISPUTE", "OTHER"]] = Field(default_factory=list)
+    sentiment: Literal["POSITIVE", "MIXED", "NEGATIVE"]
+    verification: Literal["CONSUMER_COMMISSION_FINDING", "VERIFIED_REVIEW", "PLATFORM_REVIEW", "UNVERIFIED_PUBLIC_POST", "JOURNALISTIC_INTERVIEW"]
+    excerpt: str = Field(default="", max_length=400)
+
+    @model_validator(mode="after")
+    def validate_testimony(self):
+        u = urlparse(self.source_url)
+        if u.scheme != "https" or not u.netloc:
+            raise ValueError("Consumer testimony source must be HTTPS.")
+        stamp = datetime.fromisoformat(self.published_at.replace("Z", "+00:00"))
+        if stamp.tzinfo is None or stamp > datetime.now(timezone.utc):
+            raise ValueError("Consumer testimony date must be timezone-aware and not future-dated.")
+        return self
+
+class CustomerExperience(BaseModel):
+    complaint_counts: dict[str, int] = Field(default_factory=dict)
+    complaints_per_1000_bookings: float | None = Field(default=None, ge=0)
+    bookings_or_room_nights_denominator: float | None = Field(default=None, ge=0)
+    resolution_rate_pct: float | None = Field(default=None, ge=0, le=100)
+    average_complaint_resolution_hours: float | None = Field(default=None, ge=0)
+    average_refund_turnaround_hours: float | None = Field(default=None, ge=0)
+    refunds_as_pct_revenue: float | None = Field(default=None, ge=0, le=100)
+    consumer_testimonies: list[ConsumerTestimony] = Field(default_factory=list, max_length=100)
+    limitations: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_complaints(self):
+        if any(v < 0 for v in self.complaint_counts.values()):
+            raise ValueError("Complaint counts cannot be negative.")
+        return self
+
 class IpoDemandRequest(BaseModel):
     company: str = Field(min_length=2, max_length=180)
     ipo_stage: Literal["UPCOMING", "OPEN", "CLOSED", "LISTED"]
@@ -96,6 +159,8 @@ class IpoDemandRequest(BaseModel):
     scores: dict[str, float] = Field(default_factory=dict, description="Analyst-supported 0-5 scores for all weighted factors.")
     qib: QibSignals = Field(default_factory=QibSignals)
     evidence: list[Evidence] = Field(default_factory=list, min_length=1, max_length=100)
+    competitor_benchmarks: list[CompetitorBenchmark] = Field(default_factory=list, max_length=100)
+    customer_experience: CustomerExperience = Field(default_factory=CustomerExperience)
     critical_gaps: list[str] = Field(default_factory=list)
     contrary_evidence: list[str] = Field(default_factory=list)
     business_thesis: str = ""
