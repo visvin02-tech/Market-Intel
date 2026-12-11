@@ -77,8 +77,11 @@ def readiness():
     token = bool(os.getenv("MARKETINTEL_API_TOKEN", "").strip())
     research = bool(os.getenv("MARKETINTEL_RESEARCH_API_URL", "").strip())
     research_token = bool(os.getenv("MARKETINTEL_RESEARCH_API_TOKEN", "").strip())
+    from storage_architecture import storage_status
+    storage = storage_status()
     persistent_db_connected = bool(db.get("configured") and db.get("reachable") and db.get("schema_ready"))
     checks = {
+        "object_archive": {"code": "optional_r2_parquet_archive", "connected": storage["object_archive"] == "CONFIGURED", "status": storage["object_archive"], "details": {"missing_variables": storage["r2_missing_variables"], "format": storage["archive_format"]}},
         "market_data_adapter": {"code": "implemented", "connected": provider, "status": "CONFIGURED" if provider else "NOT_CONNECTED"},
         "persistent_database": {
             "code": "implemented_v2", "connected": persistent_db_connected,
@@ -100,5 +103,6 @@ def readiness():
         "service": "MarketIntel",
         "overall": "NOT_PRODUCTION_READY" if critical_not_ready else "READY_FOR_REVIEW",
         "checks": checks,
+        "storage_architecture": storage,
         "policy": "Scenario outputs are calculated from supplied assumptions. This readiness endpoint does not issue a standalone recommendation or place orders; missing/conflicting evidence means NO ACTION."
     }

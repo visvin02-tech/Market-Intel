@@ -22,6 +22,7 @@ from pre_inflection_intelligence import router as pre_inflection_router
 from exchange_intelligence import router as exchange_intelligence_router, BACKTEST as backtest_router
 from forecast_integration import router as forecast_engine_router
 from neural_intelligence import router as neural_router, initialize_neural_schema
+from storage_architecture import router as storage_router
 app.include_router(consumer_voc_router)
 app.include_router(ipo_router)
 app.include_router(ipo_demand_router)
@@ -37,6 +38,7 @@ app.include_router(exchange_intelligence_router)
 app.include_router(backtest_router)
 app.include_router(forecast_engine_router)
 app.include_router(neural_router)
+app.include_router(storage_router)
 DB_PATH = os.getenv("MARKETINTEL_DB", "marketintel_v12.db")
 
 def initialize_database_schema():
