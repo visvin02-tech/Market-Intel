@@ -189,6 +189,37 @@ def assess(req: IpoDemandRequest) -> dict:
     linkage_weight = sum(WEIGHTS[k] for k in present if k in evidence_supported_factors)
     linkage_pct = round(linkage_weight / TOTAL_WEIGHT * 100, 1)
     complete = bool(all_factors and linkage_weight == TOTAL_WEIGHT and primary >= 1 and independent >= 1 and not req.critical_gaps)
+    benchmark_groups: dict[str, list[dict]] = {}
+    for b in req.competitor_benchmarks:
+        benchmark_groups.setdefault(b.metric, []).append(b.model_dump())
+    comparability = {}
+    for metric, rows in benchmark_groups.items():
+        control_models = sorted({row["ownership_or_control"] for row in rows})
+        comparability[metric] = {
+            "rows": rows,
+            "control_models": control_models,
+            "apples_to_apples": len(control_models) == 1,
+            "warning": None if len(control_models) == 1 else "Different ownership/control models: normalise before ranking."
+        }
+    cx = req.customer_experience.model_dump()
+    complaint_trend = {}
+    ordered_periods = list(cx["complaint_counts"].items())
+    for i in range(1, len(ordered_periods)):
+        prev_label, prev_count = ordered_periods[i-1]
+        label, count = ordered_periods[i]
+        complaint_trend[f"{prev_label}_to_{label}_pct"] = round((count / prev_count - 1) * 100, 2) if prev_count else None
+    testimony_tags: dict[str, int] = {}
+    for testimony in req.customer_experience.consumer_testimonies:
+        for tag in testimony.issue_tags:
+            testimony_tags[tag] = testimony_tags.get(tag, 0) + 1
+    testimony_counts = {
+        "total": len(req.customer_experience.consumer_testimonies),
+        "negative": sum(1 for t in req.customer_experience.consumer_testimonies if t.sentiment == "NEGATIVE"),
+        "mixed": sum(1 for t in req.customer_experience.consumer_testimonies if t.sentiment == "MIXED"),
+        "positive": sum(1 for t in req.customer_experience.consumer_testimonies if t.sentiment == "POSITIVE"),
+        "issue_tag_counts": testimony_tags,
+        "representative_sample_warning": "Public reviews and individual cases are self-selected, not statistically representative; use them to identify failure modes, not population incidence."
+    }
     q = req.qib.model_dump()
     qib_age_hours = None
     if q["source_as_of"]:
@@ -229,7 +260,7 @@ def assess(req: IpoDemandRequest) -> dict:
         else:
             decision = "AVOID / NO APPLY — insufficient business-demand quality on supplied evidence"
     return {
-        "engine": "MarketIntel IPO Business-Pull & QIB Intelligence V1",
+        "engine": "MarketIntel IPO Business-Pull, Ecosystem & Customer Trust Intelligence V2",
         "company": req.company,
         "evaluated_at": datetime.now(timezone.utc).isoformat(),
         "as_of": req.as_of or None,
@@ -247,6 +278,16 @@ def assess(req: IpoDemandRequest) -> dict:
             "factor_evidence_linkage_pct": linkage_pct,
             "limitations": ["HTTPS URL and timestamps are structurally validated; source truth and document contents require independent verification."]
         },
+        "competitive_ecosystem": {
+            "benchmarks_by_metric": comparability,
+            "policy": "Compare partner storefronts with partner storefronts, owned/managed hotels with owned/managed hotels, and OTA listings with OTA listings. Do not equate marketplace inventory with owned assets. Compare active loyalty members and repeat-booking rates, not registrations alone."
+        },
+        "customer_experience": {
+            **cx,
+            "complaint_trends_pct": complaint_trend,
+            "testimony_summary": testimony_counts,
+            "policy": "Normalise complaints by bookings or occupied room nights where possible. Complaint closure is not customer satisfaction; check refund speed, chargebacks, repeat complaints and independent consumer cases."
+        },
         "qib_analysis": {
             **q,
             "verified_live_qib_data": qib_data_verified,
@@ -263,6 +304,10 @@ def assess(req: IpoDemandRequest) -> dict:
         "critical_gaps": req.critical_gaps,
         "next_checks": [
             "Validate customer demand using category volumes, penetration, replacement/booking frequency and customer retention.",
+            "Benchmark distribution using the same unit, period, geography and ownership/control model; distinguish partner storefronts, owned/managed hotels, OTA listings, rooms/keys and homes.",
+            "Compare ecosystem depth: active loyalty members, repeat bookings, direct-channel mix, app engagement, partner churn, property-level economics, PMS/CRM integration and service-control rights.",
+            "Track complaints per 1,000 bookings/room nights, resolution rate, refund initiation time, refunds as a share of revenue, chargebacks and repeat complaints.",
+            "Code dated consumer and hotel-partner testimonies by recurring failure mode; weight consumer-commission findings and verified reviews above anonymous social posts, and never treat anecdotes as population incidence.",
             "Test pricing power, customer acquisition cost, gross contribution, service/return rates and channel economics.",
             "Reconcile audited profit with operating cash flow, working capital, debt, leases and exceptional/tax items.",
             "Benchmark issue valuation against listed peers using growth-adjusted sales, EBITDA, earnings and cash-flow multiples.",
@@ -279,7 +324,7 @@ def assess(req: IpoDemandRequest) -> dict:
 
 @router.get("/demand-health")
 def demand_health():
-    return {"status": "ready", "engine": "IPO Business-Pull & QIB Intelligence V1", "dimensions": list(WEIGHTS), "total_weight": TOTAL_WEIGHT, "live_data": "not implied; assessment requires dated evidence and analyst-supported inputs"}
+    return {"status": "ready", "engine": "IPO Business-Pull, Ecosystem & Customer Trust Intelligence V2", "dimensions": list(WEIGHTS), "total_weight": TOTAL_WEIGHT, "live_data": "not implied; assessment requires dated evidence and analyst-supported inputs"}
 
 @router.post("/demand-assessment")
 def demand_assessment(req: IpoDemandRequest):
