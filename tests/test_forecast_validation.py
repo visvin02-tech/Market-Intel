@@ -66,3 +66,10 @@ def test_timezone_required_and_target_after_origin():
     data[0]["forecast_origin"] = "2025-01-01T00:00:00"
     with pytest.raises(ValueError, match="timezone"):
         evaluate_forecasts(data, min_observations=250)
+
+
+def test_negative_probability_is_rejected():
+    data = rows(250)
+    data[0]["probability_up"] = -0.01
+    with pytest.raises(ValueError, match="between 0 and 1"):
+        evaluate_forecasts(data, min_observations=250)
