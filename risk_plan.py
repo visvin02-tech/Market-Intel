@@ -105,6 +105,7 @@ def build_risk_plan(req: RiskPlanRequest):
     deep_value_zone = _zone(req.sma200, atr)
     breakout_trigger = round(req.high_52w + 0.25 * atr, 2)
     volume_confirmation = req.current_volume >= 1.5 * req.average_volume_20d
+    breakout_confirmation = req.price > (req.high_52w + 0.25 * atr) and volume_confirmation
     stretched = req.price > req.sma50 + 0.50 * atr
     pullback_entry = round(req.sma50, 2)
     deep_entry = round(req.sma200, 2)
@@ -140,7 +141,7 @@ def build_risk_plan(req: RiskPlanRequest):
             },
             "52w_breakout": {
                 "enabled": True, "trigger_above": breakout_trigger,
-                "volume_confirmation_required": True, "volume_gate_passed": volume_confirmation,
+                "volume_confirmation_required": True, "volume_gate_passed": breakout_confirmation,
                 "invalidation_stop": breakout_stop,
                 "confirmation": "Daily close above trigger with volume >= 1.5x 20-day average, followed by a successful retest.",
                 "position_sizing": _size(breakout_trigger, breakout_stop, req.portfolio_equity_inr, req.risk_per_trade_pct, req.max_position_pct),
