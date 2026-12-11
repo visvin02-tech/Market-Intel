@@ -13,6 +13,26 @@ def evidence():
 def all_scores():
     return {k: 4.0 for k in WEIGHTS}
 
+def full_context():
+    now = datetime.now(timezone.utc).isoformat()
+    return {
+        "competitor_benchmarks": [
+            {"competitor":"Peer A","competitor_type":"PARTNER_NETWORK","metric":"HOTEL_STOREFRONTS",
+             "value":1000,"as_of":now,"source_url":"https://peer-a.example/data",
+             "source_class":"INDEPENDENT_RESEARCH","metric_definition":"Partner hotel storefronts in India",
+             "ownership_or_control":"FRANCHISED","country_or_region":"India"},
+            {"competitor":"Peer B","competitor_type":"PARTNER_NETWORK","metric":"HOTEL_STOREFRONTS",
+             "value":800,"as_of":now,"source_url":"https://peer-b.example/data",
+             "source_class":"INDEPENDENT_RESEARCH","metric_definition":"Partner hotel storefronts in India",
+             "ownership_or_control":"FRANCHISED","country_or_region":"India"}
+        ],
+        "customer_experience": {
+            "complaint_counts":{"FY25":100,"FY26":80},
+            "complaint_denominators":{"FY25":100000,"FY26":120000},
+            "resolution_rate_pct":99.0
+        }
+    }
+
 def test_missing_factors_fail_closed():
     req = IpoDemandRequest(company="Example Ltd", ipo_stage="OPEN",
         scores={"end_customer_demand": 4.5}, evidence=evidence())
@@ -32,7 +52,7 @@ def test_anchor_allocation_is_not_live_qib_confirmation():
 def test_live_qib_requires_non_anchor_verification_and_timestamp():
     now = datetime.now(timezone.utc).isoformat()
     req = IpoDemandRequest(company="Example Ltd", ipo_stage="OPEN",
-        scores=all_scores(), evidence=evidence(),
+        scores=all_scores(), evidence=evidence(), **full_context(),
         qib={"stage": "DAY1", "qib_subscription_x": 2.1,
              "qib_bid_value_inr": 1000000000, "qib_allocation_value_inr": 500000000,
              "non_anchor_qib_demand_verified": True, "source_as_of": now, "source_url": "https://www.nseindia.com/ipo-subscription"})
@@ -59,7 +79,7 @@ def test_zero_live_qib_subscription_is_not_positive_confirmation():
 def test_weighting_totals_one_hundred_and_evidence_is_linked():
     assert sum(WEIGHTS.values()) == 100
     req = IpoDemandRequest(company="Example Ltd", ipo_stage="OPEN",
-        scores=all_scores(), evidence=evidence())
+        scores=all_scores(), evidence=evidence(), **full_context())
     result = assess(req)
     assert result["evidence_linkage_pct"] == 100
     assert result["evidence_complete"] is True
@@ -108,3 +128,31 @@ def test_distribution_comparison_flags_different_control_models():
     comp = result["competitive_ecosystem"]["benchmarks_by_metric"]["HOTEL_STOREFRONTS"]
     assert comp["apples_to_apples"] is False
     assert "normalise" in comp["warning"]
+
+def test_complaint_rates_are_normalized_by_period_denominator():
+    req = IpoDemandRequest(company="Example Ltd", ipo_stage="OPEN",
+        scores={"end_customer_demand": 4.0}, evidence=evidence(),
+        customer_experience={
+            "complaint_counts":{"FY25":100,"FY26":80},
+            "complaint_denominators":{"FY25":100000,"FY26":120000}
+        })
+    result = assess(req)
+    rates = result["customer_experience"]["complaints_per_1000_bookings_or_room_nights"]
+    assert rates["FY25"] == 1.0
+    assert round(rates["FY26"], 4) == 0.6667
+
+def test_partner_allegations_are_separated_from_customer_testimony():
+    now = datetime.now(timezone.utc).isoformat()
+    req = IpoDemandRequest(company="Example Ltd", ipo_stage="OPEN",
+        scores={"end_customer_demand": 4.0}, evidence=evidence(),
+        customer_experience={
+            "hotel_partner_testimonies":[{
+                "source_url":"https://association.example/letter",
+                "published_at":now,"source_type":"HOTEL_ASSOCIATION",
+                "issue_tags":["UNSETTLED_DUES","COMMISSION_DISPUTE"],
+                "status":"ALLEGATION"
+            }]
+        })
+    result = assess(req)
+    assert result["customer_experience"]["testimony_summary"]["hotel_partner_testimony_count"] == 1
+    assert result["customer_experience"]["testimony_summary"]["partner_allegation_warning"]
