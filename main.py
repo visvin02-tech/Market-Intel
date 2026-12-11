@@ -37,6 +37,31 @@ app.include_router(backtest_router)
 app.include_router(forecast_engine_router)
 DB_PATH = os.getenv("MARKETINTEL_DB", "marketintel_v12.db")
 
+def initialize_database_schema():
+    """Create the minimum durable ledger schema idempotently at application startup.
+
+    Existing rows are preserved. CREATE TABLE IF NOT EXISTS plus a version ledger
+    makes this safe to repeat on every deploy/restart.
+    """
+    c = connect()
+    try:
+        c.execute("CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL, description TEXT NOT NULL)")
+        applied = c.execute("SELECT version FROM schema_migrations WHERE version=?", (1,)).fetchone()
+        if applied is None:
+            c.execute(
+                "INSERT INTO schema_migrations(version, applied_at, description) VALUES(?,?,?)",
+                (1, datetime.now(timezone.utc).isoformat(), "Initial direction ledger and audit schema")
+            )
+        c.commit()
+    finally:
+        c.close()
+
+@app.on_event("startup")
+def initialize_persistent_schema():
+    # If DATABASE_URL is set but invalid/unreachable, fail startup rather than
+    # silently claiming persistence while writing to an ephemeral SQLite file.
+    initialize_database_schema()
+
 @app.middleware("http")
 async def secure_mutations(request: Request, call_next):
     if request.method in {"POST","PUT","PATCH","DELETE"}:
@@ -101,7 +126,7 @@ def dashboard():
 
 @app.get("/api/health")
 def health():
-    return {"status":"ok","service":"MarketIntel","version":"12.8.0","direction_api":"ready","decision_scenarios":"probability-weighted apply/buy vs wait vs avoid; evidence-gated","consumer_voc":"testimony review API ready","ipo_decision_engine":"evidence-gated candidate comparison; public NSE/BSE feed adapter enabled; live source reachability available at /api/ipo/feed","ipo_business_demand_qib":"business-pull, consumer demand, unit economics, valuation and institutional-conviction assessment mounted at /api/ipo/demand-health","database":"postgres_configured" if os.getenv("DATABASE_URL") else "sqlite_ephemeral","market_data":"provider configured; live validation at /api/market-data/snapshot" if os.getenv("MARKET_DATA_JSON_URL") else "NOT CONNECTED","api_token":"configured" if os.getenv("MARKETINTEL_API_TOKEN") else "MISSING","dashboard":"/dashboard","trade_workflow":"fail-closed preflight only; no broker orders","market_sensing":"/api/market-sensing/health","market_sensing_status":"mounted; inputs remain evidence-gated","pre_inflection":"/api/pre-inflection/health","pre_inflection_status":"evidence-scoring API mounted; live discovery not connected","exchange_intelligence":"/api/exchange-intelligence/health","historical_backtesting":"/api/backtest/health"}
+    return {"status":"ok","service":"MarketIntel","version":"13.1.0","direction_api":"ready","decision_scenarios":"probability-weighted apply/buy vs wait vs avoid; evidence-gated","consumer_voc":"testimony review API ready","ipo_decision_engine":"evidence-gated candidate comparison; public NSE/BSE feed adapter enabled; live source reachability available at /api/ipo/feed","ipo_business_demand_qib":"business-pull, consumer demand, unit economics, valuation and institutional-conviction assessment mounted at /api/ipo/demand-health","database":"postgres_configured" if os.getenv("DATABASE_URL") else "sqlite_ephemeral","market_data":"provider configured; live validation at /api/market-data/snapshot" if os.getenv("MARKET_DATA_JSON_URL") else "NOT CONNECTED","api_token":"configured" if os.getenv("MARKETINTEL_API_TOKEN") else "MISSING","dashboard":"/dashboard","trade_workflow":"fail-closed preflight only; no broker orders","market_sensing":"/api/market-sensing/health","market_sensing_status":"mounted; inputs remain evidence-gated","pre_inflection":"/api/pre-inflection/health","pre_inflection_status":"evidence-scoring API mounted; live discovery not connected","exchange_intelligence":"/api/exchange-intelligence/health","historical_backtesting":"/api/backtest/health"}
 
 @app.get("/api/intelligence/directions")
 def list_directions(domain: str|None=None, limit: int=50):
