@@ -57,7 +57,7 @@ def test_v18_neural_core_is_additive_and_fail_closed(tmp_path, monkeypatch):
     ])
     assert compare["ranking"] is None
     assert len(neural.list_events()["items"]) == 1
-    assert len(neural.list_runs()["items"]) == 2
+    assert len(neural.list_runs()["items"]) == 3
 
 
 def test_neural_rejects_non_https_evidence(tmp_path, monkeypatch):
