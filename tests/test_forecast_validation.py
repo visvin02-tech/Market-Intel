@@ -1,4 +1,6 @@
 import unittest
+from unittest.mock import patch
+import forecast_api
 import numpy as np
 import pandas as pd
 from forecast_validation import ValidationRequest,evaluate_walk_forward,_validate_input,_features,_attach_factors
