@@ -9,7 +9,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LogisticRegression
 
-app=FastAPI(title="MarketIntel Forecast Engine",version="0.3.0",description="Research forecasting and chronological validation; no live feed or order execution.")
+app=FastAPI(title="MarketIntel Forecast Engine",version="0.4.0",description="Research forecasting and chronological validation; no live feed or order execution.")
 from forecast_validation import router as validation_router, ValidationRequest, evaluate_walk_forward
 app.include_router(validation_router)
 FEATURES=["ret_1","ret_5","ret_20","ma_20_gap","ma_50_gap","rsi_14","volatility_20","volume_z_20","atr_proxy"]
@@ -41,7 +41,7 @@ class DecisionRequest(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"status":"ok","service":"marketintel-forecast-engine","version":"0.3.0","mode":"research prototype","live_market_data":False,"broker_execution":False}
+    return {"status":"ok","service":"marketintel-forecast-engine","version":"0.4.0","mode":"research prototype","live_market_data":False,"broker_execution":False}
 
 def features(df):
     x=df.copy()
