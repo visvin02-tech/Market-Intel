@@ -60,7 +60,7 @@ jobs:
   barrier-2-alternate:
     name: Barrier 2 - clean install and alternate test route
     needs: barrier-1-primary
-    if: needs.barrier-1-primary.outputs.passed != 'true'
+    if: always()
     runs-on: ubuntu-latest
     outputs:
       passed: ${{ steps.result.outputs.passed }}
@@ -119,7 +119,7 @@ jobs:
   barrier-3-recovery:
     name: Barrier 3 - diagnose, repair transient state, and verify
     needs: [barrier-1-primary, barrier-2-alternate]
-    if: always() && (needs.barrier-1-primary.outputs.passed != 'true') && (needs.barrier-2-alternate.outputs.passed != 'true')
+    if: always()
     runs-on: ubuntu-latest
     outputs:
       passed: ${{ steps.result.outputs.passed }}
@@ -185,7 +185,7 @@ jobs:
           echo "Barrier 1: $b1"
           echo "Barrier 2: $b2"
           echo "Barrier 3: $b3"
-          if [ "$b1" = "true" ] || [ "$b2" = "true" ] || [ "$b3" = "true" ]; then
+          if [ "$b1" = "true" ] && [ "$b2" = "true" ] && [ "$b3" = "true" ]; then
             echo "Recovered/validated: pipeline is green."
             exit 0
           fi
