@@ -10,6 +10,7 @@ from marketintel_direction import build_direction
 app = FastAPI(title="MarketIntel", version="13.0.0")
 from consumer_voc import router as consumer_voc_router
 from ipo_decision import router as ipo_router
+from ipo_demand_intelligence import router as ipo_demand_router
 from ipo_feed import router as ipo_feed_router
 from market_data_sources import router as market_data_router
 from market_open_verification import router as market_open_router
@@ -21,6 +22,7 @@ from pre_inflection_intelligence import router as pre_inflection_router
 from exchange_intelligence import router as exchange_intelligence_router, BACKTEST as backtest_router
 app.include_router(consumer_voc_router)
 app.include_router(ipo_router)
+app.include_router(ipo_demand_router)
 app.include_router(ipo_feed_router)
 app.include_router(market_data_router)
 app.include_router(market_open_router)
@@ -89,7 +91,7 @@ class DirectionRequest(BaseModel):
 
 @app.get("/")
 def root():
-    return {"service":"MarketIntel","version":"13.0.0","status":"running","dashboard":"/dashboard","docs":"/docs","health":"/api/health","market_open_verification":["/api/market-open/sources","/api/market-open/verify"],"readiness":"/api/system/readiness","trade_preflight":"/api/trade/preflight","decision_scenarios":"/api/decision/scenarios","exchange_intelligence":"/api/exchange-intelligence/health","backtesting":"/api/backtest/health","consumer_voc":["/api/consumer/testimony","/api/consumer/reviews/run","/api/consumer/problem-statements","/api/consumer/research-queue"],"ipo":["/api/ipo/health","/api/ipo/feed","/api/ipo/feed/health","/api/ipo/feed/refresh","/api/ipo/apply-vs-wait","/api/ipo/rank"]}
+    return {"service":"MarketIntel","version":"13.0.0","status":"running","dashboard":"/dashboard","docs":"/docs","health":"/api/health","market_open_verification":["/api/market-open/sources","/api/market-open/verify"],"readiness":"/api/system/readiness","trade_preflight":"/api/trade/preflight","decision_scenarios":"/api/decision/scenarios","exchange_intelligence":"/api/exchange-intelligence/health","backtesting":"/api/backtest/health","consumer_voc":["/api/consumer/testimony","/api/consumer/reviews/run","/api/consumer/problem-statements","/api/consumer/research-queue"],"ipo":["/api/ipo/health","/api/ipo/feed","/api/ipo/feed/health","/api/ipo/feed/refresh","/api/ipo/apply-vs-wait","/api/ipo/rank","/api/ipo/demand-health","/api/ipo/demand-assessment"]}
 
 @app.get("/dashboard")
 def dashboard():
@@ -97,7 +99,7 @@ def dashboard():
 
 @app.get("/api/health")
 def health():
-    return {"status":"ok","service":"MarketIntel","version":"12.8.0","direction_api":"ready","decision_scenarios":"probability-weighted apply/buy vs wait vs avoid; evidence-gated","consumer_voc":"testimony review API ready","ipo_decision_engine":"evidence-gated candidate comparison; public NSE/BSE feed adapter enabled; live source reachability available at /api/ipo/feed","database":"postgres_configured" if os.getenv("DATABASE_URL") else "sqlite_ephemeral","market_data":"provider configured; live validation at /api/market-data/snapshot" if os.getenv("MARKET_DATA_JSON_URL") else "NOT CONNECTED","api_token":"configured" if os.getenv("MARKETINTEL_API_TOKEN") else "MISSING","dashboard":"/dashboard","trade_workflow":"fail-closed preflight only; no broker orders","market_sensing":"/api/market-sensing/health","market_sensing_status":"mounted; inputs remain evidence-gated","pre_inflection":"/api/pre-inflection/health","pre_inflection_status":"evidence-scoring API mounted; live discovery not connected","exchange_intelligence":"/api/exchange-intelligence/health","historical_backtesting":"/api/backtest/health"}
+    return {"status":"ok","service":"MarketIntel","version":"12.8.0","direction_api":"ready","decision_scenarios":"probability-weighted apply/buy vs wait vs avoid; evidence-gated","consumer_voc":"testimony review API ready","ipo_decision_engine":"evidence-gated candidate comparison; public NSE/BSE feed adapter enabled; live source reachability available at /api/ipo/feed","ipo_business_demand_qib":"business-pull, consumer demand, unit economics, valuation and institutional-conviction assessment mounted at /api/ipo/demand-health","database":"postgres_configured" if os.getenv("DATABASE_URL") else "sqlite_ephemeral","market_data":"provider configured; live validation at /api/market-data/snapshot" if os.getenv("MARKET_DATA_JSON_URL") else "NOT CONNECTED","api_token":"configured" if os.getenv("MARKETINTEL_API_TOKEN") else "MISSING","dashboard":"/dashboard","trade_workflow":"fail-closed preflight only; no broker orders","market_sensing":"/api/market-sensing/health","market_sensing_status":"mounted; inputs remain evidence-gated","pre_inflection":"/api/pre-inflection/health","pre_inflection_status":"evidence-scoring API mounted; live discovery not connected","exchange_intelligence":"/api/exchange-intelligence/health","historical_backtesting":"/api/backtest/health"}
 
 @app.get("/api/intelligence/directions")
 def list_directions(domain: str|None=None, limit: int=50):
