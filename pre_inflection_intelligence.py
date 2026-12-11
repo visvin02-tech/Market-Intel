@@ -154,7 +154,8 @@ def score_company(company: CompanyRequest):
         age_factor = freshness(item.published_at, now)
         primary_factor = 1.0 if item.primary_source else 0.70
         maturity_factor = MATURITY[item.status]
-        classification_factor = 1.0 if item.fact_or_inference == "FACT" else 0.75\n        quality = age_factor * primary_factor * maturity_factor * item.confidence * classification_factor
+        classification_factor = 1.0 if item.fact_or_inference == "FACT" else 0.75
+        quality = age_factor * primary_factor * maturity_factor * item.confidence * classification_factor
         accepted.append((item, quality))
     raw = 0.0
     for category, weight in WEIGHTS.items():
