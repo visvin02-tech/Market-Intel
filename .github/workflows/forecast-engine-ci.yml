@@ -1,4 +1,5 @@
 name: Forecast engine CI
+# Validation changes are gated on chronology, benchmark skill and fail-closed abstention.
 on:
   pull_request:
     branches:
