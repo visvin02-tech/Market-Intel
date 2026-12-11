@@ -37,6 +37,8 @@ to the archive bucket. Do not expose connection strings in logs or support reque
 ## API
 - Archive snapshots are immutable/content-addressed; configure an R2 lifecycle policy separately if retention costs need a hard cap.
 - `GET /api/storage/health`: reports configured/missing state without secret values.
+- `POST /api/storage/verify`: read-only live connection checks for PostgreSQL schema and R2 bucket access; requires the Bearer token.
+- `GET /api/storage/archive/verify?object_key=...&expected_sha256=...`: checks archived object existence and stored SHA-256 metadata.
 - `POST /api/storage/archive/exchange-bars?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD&exchange=NSE`:
   writes at most 50,000 PostgreSQL rows to a content-addressed Parquet object in R2.
   Requires the existing Bearer-token middleware. Narrow the date range if the limit
