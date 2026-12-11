@@ -56,6 +56,9 @@ class Evidence(BaseModel):
             raise ValueError("Evidence timestamps must include a timezone.")
         if p > o or o > datetime.now(timezone.utc):
             raise ValueError("Evidence timestamps are future-dated or observed before publication.")
+        unknown = set(self.supports) - set(WEIGHTS)
+        if unknown:
+            raise ValueError("Evidence supports unknown factors: " + ", ".join(sorted(unknown)))
         return self
 
 class QibSignals(BaseModel):
@@ -117,7 +120,10 @@ def assess(req: IpoDemandRequest) -> dict:
     primary = sum(1 for e in req.evidence if e.primary_source)
     independent = sum(1 for e in req.evidence if e.source_class in {"INDEPENDENT_RESEARCH", "CREDIT_RATING", "REGULATOR"})
     all_factors = covered_weight == TOTAL_WEIGHT
-    complete = bool(all_factors and primary >= 1 and independent >= 1 and not req.critical_gaps)
+    evidence_supported_factors = {factor for item in req.evidence for factor in item.supports}
+    linkage_weight = sum(WEIGHTS[k] for k in present if k in evidence_supported_factors)
+    linkage_pct = round(linkage_weight / TOTAL_WEIGHT * 100, 1)
+    complete = bool(all_factors and linkage_weight == TOTAL_WEIGHT and primary >= 1 and independent >= 1 and not req.critical_gaps)
     q = req.qib.model_dump()
     qib_age_hours = None
     if q["source_as_of"]:
@@ -164,6 +170,7 @@ def assess(req: IpoDemandRequest) -> dict:
         "as_of": req.as_of or None,
         "business_pull_score": round(score, 1),
         "score_coverage_pct": coverage,
+        "evidence_linkage_pct": linkage_pct,
         "evidence_complete": complete,
         "decision": decision,
         "factor_scores": demand,
@@ -172,6 +179,7 @@ def assess(req: IpoDemandRequest) -> dict:
             "evidence_count": len(req.evidence),
             "primary_source_count": primary,
             "independent_or_regulatory_source_count": independent,
+            "factor_evidence_linkage_pct": linkage_pct,
             "limitations": ["HTTPS URL and timestamps are structurally validated; source truth and document contents require independent verification."]
         },
         "qib_analysis": {
