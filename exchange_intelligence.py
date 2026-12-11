@@ -327,11 +327,13 @@ def _run_symbol(rows, req, costs):
     split = int(n * (1 - req.test_fraction))
     # Signals are generated from the close known at t; entry occurs at t+1 open.
     trades, equity, peak, max_dd = [], 1.0, 1.0, 0.0
-    for i in range(max(req.lookback_days, split), n - 1):
+    i = max(req.lookback_days, split)
+    while i < n - 1:
         past = rows[i-req.lookback_days:i]
         ref = past[0]["close"]
         momentum = (rows[i]["close"] / ref - 1) * 100
         if momentum < req.entry_return_pct:
+            i += 1
             continue
         entry_i = i + 1
         exit_i = min(n - 1, entry_i + req.holding_days - 1)
@@ -349,6 +351,7 @@ def _run_symbol(rows, req, costs):
         equity *= 1 + net/100
         peak = max(peak, equity)
         max_dd = max(max_dd, (peak-equity)/peak*100)
+        i = exit_i + 1
     if not trades:
         return {"status": "NO_TRADES", "bars": n, "test_start": rows[split]["trade_date"], "trades": []}
     rets = [x["net_return_pct"] for x in trades]
