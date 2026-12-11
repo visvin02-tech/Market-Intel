@@ -34,6 +34,22 @@ to the archive bucket. Do not expose connection strings in logs or support reque
    missing data, or failed archive operations must be visible and must never cause
    a fallback to ephemeral SQLite or a fabricated successful archive.
 
+### Guarded database migration utility
+The repository includes `scripts/migrate_render_to_neon.py`. Run it from a trusted
+operator workstation after creating an empty Neon database and taking a separate
+backup of the Render source. Install PostgreSQL client utilities (`pg_dump`,
+`pg_restore`) and the repository Python requirements. Set the following in the
+local shell or a secure one-off secret manager, never in Git:
+- `SOURCE_DATABASE_URL`: existing Render PostgreSQL connection string.
+- `TARGET_DATABASE_URL`: new Neon PostgreSQL connection string.
+- `MIGRATION_CONFIRM_TARGET_EMPTY=YES`: explicit guard; the script refuses a
+  non-empty target and never drops target objects.
+
+The script creates a custom-format dump, restores without owner/ACL changes, and
+compares every non-system table's row count. A matching row count is a migration
+gate, not a complete semantic checksum; run application-level read/write tests and
+a separate restore test before production cutover. Keep the source untouched.
+
 ## API
 - Archive snapshots are immutable/content-addressed; configure an R2 lifecycle policy separately if retention costs need a hard cap.
 - `GET /api/storage/health`: reports configured/missing state without secret values.
