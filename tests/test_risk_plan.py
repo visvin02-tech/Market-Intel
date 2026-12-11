@@ -30,7 +30,7 @@ def test_stretched_price_waits_for_pullback():
     result = build_risk_plan(RiskPlanRequest(**payload()))
     assert result["status"] == "WAIT_FOR_PULLBACK"
     assert result["trend"] == "UPTREND"
-    assert result["entry_setups"]["52w_breakout"]["volume_gate_passed"] is True
+    assert result["entry_setups"]["52w_breakout"]["volume_gate_passed"] is False
 
 
 def test_position_size_respects_risk_budget_and_position_cap():
@@ -52,3 +52,8 @@ def test_duplicate_source_groups_rejected():
         assert "two distinct source groups" in str(exc)
     else:
         raise AssertionError("Expected duplicate source groups to fail")
+
+
+def test_breakout_requires_price_and_volume_confirmation():
+    result = build_risk_plan(RiskPlanRequest(**payload(price=2000)))
+    assert result["entry_setups"]["52w_breakout"]["volume_gate_passed"] is True
