@@ -31,7 +31,7 @@ WEIGHTS = {
     "institutional_diversity": 3,
     "fresh_issue_usefulness": 4,
     "ofS_pressure": 3,
-    "governance_and_promoter_alignment": 5,
+    "governance_and_promoter_alignment": 7,
     "market_liquidity": 3,
 }
 TOTAL_WEIGHT = sum(WEIGHTS.values())
@@ -106,22 +106,25 @@ def assess(req: IpoDemandRequest) -> dict:
     all_factors = covered_weight == TOTAL_WEIGHT
     complete = bool(all_factors and primary >= 1 and independent >= 1 and not req.critical_gaps)
     q = req.qib.model_dump()
-    qib_confirmed = bool(
+    qib_data_verified = bool(
         q["stage"] in {"DAY1", "DAY2", "DAY3", "POST_CLOSE"}
         and q["qib_subscription_x"] is not None
         and q["source_as_of"]
         and q["non_anchor_qib_demand_verified"]
     )
+    qib_positive = bool(qib_data_verified and q["qib_subscription_x"] >= 1.0)
     if q["stage"] == "PRE_OPEN_ANCHOR":
         qib_interpretation = "ANCHOR SIGNAL ONLY — pre-open allocation is not the same as live QIB subscription or aftermarket demand."
-    elif qib_confirmed:
-        qib_interpretation = "LIVE QIB SIGNAL PROVIDED — assess subscription trajectory, absolute bid value, concentration and price sensitivity together."
+    elif qib_data_verified and not qib_positive:
+        qib_interpretation = "LIVE QIB DATA VERIFIED BUT BELOW 1.0x — institutional demand has not yet covered its reserved allocation."
+    elif qib_positive:
+        qib_interpretation = "LIVE QIB DEMAND HAS COVERED ITS ALLOCATION — still test absolute bid value, trajectory, concentration and price sensitivity."
     else:
         qib_interpretation = "QIB CONVICTION NOT VERIFIED — do not infer institutional demand from missing or stale figures."
     demand = {k: round(v, 2) for k, v in present.items()}
     decision = "PROVISIONAL — INCOMPLETE EVIDENCE"
     if complete:
-        if score >= 75 and qib_confirmed and not req.contrary_evidence:
+        if score >= 75 and qib_positive and not req.contrary_evidence:
             decision = "STRONG BUSINESS CASE + INSTITUTIONAL CONFIRMATION — valuation and risk gates still apply"
         elif score >= 75:
             decision = "STRONG BUSINESS PULL — WAIT FOR INSTITUTIONAL / PRICE-DISCOVERY CONFIRMATION"
@@ -148,7 +151,8 @@ def assess(req: IpoDemandRequest) -> dict:
         },
         "qib_analysis": {
             **q,
-            "verified_live_qib_signal": qib_confirmed,
+            "verified_live_qib_data": qib_data_verified,
+            "positive_qib_confirmation": qib_positive,
             "interpretation": qib_interpretation,
             "policy": "Never substitute anchor allocation or GMP for live QIB bids. Compare QIB demand with the actual QIB allocation, bid value, timing, investor concentration, price band and non-anchor demand."
         },
