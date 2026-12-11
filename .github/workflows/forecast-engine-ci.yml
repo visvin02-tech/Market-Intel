@@ -50,7 +50,7 @@ jobs:
                   req = urllib.request.Request(base + "/health", headers={"Accept": "application/json"})
                   with urllib.request.urlopen(req, timeout=15) as response:
                       health = json.loads(response.read().decode("utf-8"))
-                  if health.get("status") == "ok" and health.get("service") == "marketintel-forecast-engine" and health.get("version") == "0.2.0":
+                  if health.get("status") == "ok" and health.get("service") == "marketintel-forecast-engine" and health.get("version") == "0.3.0":
                       break
                   last_error = f"Unexpected health payload: {health}"
               except Exception as exc:
@@ -85,15 +85,19 @@ jobs:
           if technical_result.get("status") == "MODEL_OUTPUT_NOT_INVESTMENT_ADVICE" and not {"probability_up","probability_down","signal"}.issubset(technical_result):
               raise SystemExit(f"Technical model response missing required fields: {technical_result}")
           print("LIVE_TECHNICAL_PASS", json.dumps(technical_result, sort_keys=True))
-          validation_bars = []
+          validation_bars = []\n          validation_factors = []
           for i in range(900):
               close = 100 * math.exp(0.0003*i + 0.02*math.sin(i*0.11) + 0.008*math.sin(i*0.31))
-              validation_bars.append({"timestamp":(datetime(2020,1,1)+timedelta(days=i)).isoformat(),"close":close,"high":close*1.006,"low":close*0.994,"volume":1000+150*math.sin(i*0.21)})
-          validation_result = post("/validation/walk-forward", {"bars":validation_bars,"data_source":"synthetic-live-smoke","horizon_bars":5,"n_splits":4,"min_train_size":300,"test_size":80,"transaction_cost_bps":20})
+              stamp = (datetime(2020,1,1)+timedelta(days=i)).isoformat()
+              validation_bars.append({"timestamp":stamp,"close":close,"high":close*1.006,"low":close*0.994,"volume":1000+150*math.sin(i*0.21)})
+              validation_factors.append({"available_at":stamp,"benchmark_return":0.001*math.sin(i/10),"sector_return":0.001*math.cos(i/9)})
+          validation_result = post("/validation/walk-forward", {"bars":validation_bars,"factor_rows":validation_factors,"data_source":"synthetic-live-smoke","horizon_bars":5,"n_splits":4,"min_train_size":300,"test_size":80,"transaction_cost_bps":20})
           if validation_result.get("status") != "EVALUATED" or validation_result.get("eligible_for_live_trading") is not False:
               raise SystemExit(f"Walk-forward validation endpoint failed safety/schema check: {validation_result}")
           required_metrics = {"roc_auc","brier","log_loss"}
           if not required_metrics.issubset(validation_result.get("classification_metrics",{})) or "mae" not in validation_result.get("return_regression_metrics",{}):
+              raise SystemExit(f"Walk-forward validation metrics missing: {validation_result}")
+          if not {"benchmark_return","sector_return"}.issubset(validation_result.get("design",{}).get("point_in_time_factor_features",[])):
               raise SystemExit(f"Walk-forward validation metrics missing: {validation_result}")
           print("LIVE_WALK_FORWARD_VALIDATION_PASS", json.dumps({"decision":validation_result.get("validation_decision"),"observations":validation_result.get("observations"),"classification_metrics":validation_result.get("classification_metrics"),"return_regression_metrics":validation_result.get("return_regression_metrics"),"eligible_for_live_trading":validation_result.get("eligible_for_live_trading")}, sort_keys=True))
           decision_req = urllib.request.Request(base + "/decision", data=json.dumps({}).encode(), headers={"Content-Type":"application/json","Accept":"application/json"}, method="POST")
