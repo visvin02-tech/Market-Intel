@@ -20,6 +20,7 @@ from decision_scenarios import router as decision_scenarios_router
 from marketintel_market_sensing import router as market_sensing_router
 from pre_inflection_intelligence import router as pre_inflection_router
 from exchange_intelligence import router as exchange_intelligence_router, BACKTEST as backtest_router
+from forecast_integration import router as forecast_engine_router
 app.include_router(consumer_voc_router)
 app.include_router(ipo_router)
 app.include_router(ipo_demand_router)
@@ -33,6 +34,7 @@ app.include_router(market_sensing_router)
 app.include_router(pre_inflection_router)
 app.include_router(exchange_intelligence_router)
 app.include_router(backtest_router)
+app.include_router(forecast_engine_router)
 DB_PATH = os.getenv("MARKETINTEL_DB", "marketintel_v12.db")
 
 @app.middleware("http")

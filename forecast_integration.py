@@ -1,0 +1,107 @@
+"""Safe proxy integration for the isolated MarketIntel forecast service.
+
+The proxy is deliberately read/analysis-only. It never places orders and does not
+turn model output into an actionable recommendation. Trade decisions continue to
+flow through MarketIntel's independently verified, fail-closed preflight.
+"""
+import json
+import os
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+from fastapi import APIRouter, HTTPException, Request as FastAPIRequest
+
+router = APIRouter(prefix="/api/forecast-engine", tags=["forecast-engine"])
+DEFAULT_ENGINE_URL = "https://marketintel-forecast-engine.onrender.com"
+
+
+def _engine_url() -> str:
+    return os.getenv("MARKETINTEL_FORECAST_ENGINE_URL", DEFAULT_ENGINE_URL).strip().rstrip("/")
+
+
+def _forward(path: str, method: str = "GET", payload: dict | None = None):
+    base = _engine_url()
+    if not base.startswith("https://"):
+        raise HTTPException(status_code=503, detail={
+            "code": "FORECAST_ENGINE_URL_INVALID",
+            "message": "Forecast engine endpoint must use HTTPS.",
+            "status": "UNAVAILABLE",
+        })
+    body = None if payload is None else json.dumps(payload).encode("utf-8")
+    headers = {"Accept": "application/json"}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    req = Request(base + path, data=body, headers=headers, method=method)
+    try:
+        with urlopen(req, timeout=12) as response:
+            raw = response.read()
+            return json.loads(raw.decode("utf-8")) if raw else {}
+    except HTTPError as exc:
+        detail = exc.read(2048).decode("utf-8", errors="replace")
+        raise HTTPException(status_code=502, detail={
+            "code": "FORECAST_ENGINE_UPSTREAM_ERROR",
+            "upstream_status": exc.code,
+            "message": detail[:1000],
+            "status": "UNAVAILABLE",
+        }) from exc
+    except (URLError, TimeoutError, OSError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail={
+            "code": "FORECAST_ENGINE_UNREACHABLE",
+            "message": str(exc)[:500],
+            "status": "UNAVAILABLE",
+        }) from exc
+
+
+@router.get("/health")
+def forecast_engine_health():
+    upstream = _forward("/health")
+    if upstream.get("status") != "ok":
+        raise HTTPException(status_code=503, detail={
+            "code": "FORECAST_ENGINE_NOT_READY",
+            "upstream": upstream,
+            "status": "UNAVAILABLE",
+        })
+    return {
+        "status": "ok",
+        "integration": "connected",
+        "engine": upstream,
+        "decision_use": "research_only",
+        "trade_execution": False,
+    }
+
+
+@router.post("/technical")
+async def forecast_technical(request: FastAPIRequest):
+    payload = await request.json()
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=422, detail="JSON object required.")
+    result = _forward("/forecast/technical", "POST", payload)
+    return {
+        "integration": "marketintel-forecast-engine",
+        "result": result,
+        "decision_use": "research_only",
+        "warning": "Model output is not an independently verified trade recommendation. Use MarketIntel evidence gates and trade preflight; abstain when data or validation is incomplete.",
+    }
+
+
+@router.post("/scenarios")
+async def forecast_scenarios(request: FastAPIRequest):
+    payload = await request.json()
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=422, detail="JSON object required.")
+    result = _forward("/forecast/scenarios", "POST", payload)
+    return {
+        "integration": "marketintel-forecast-engine",
+        "result": result,
+        "decision_use": "assumption_driven_research_only",
+        "warning": "Scenario output depends on supplied assumptions and does not independently validate evidence or probabilities.",
+    }
+
+
+@router.post("/decision")
+def forecast_decision_disabled():
+    raise HTTPException(status_code=409, detail={
+        "code": "MODEL_DECISION_GATE_DISABLED",
+        "message": "The prototype decision endpoint accepts caller-supplied verification flags. It is intentionally not exposed as a production decision route. Use /api/trade/preflight after independent evidence verification.",
+        "action": "NO_TRADE",
+    })
