@@ -71,6 +71,14 @@ class QibSignals(BaseModel):
     non_anchor_qib_demand_verified: bool = False
     source_as_of: str = ""
 
+    @model_validator(mode="after")
+    def validate_qib_timestamp(self):
+        if self.source_as_of:
+            stamp = datetime.fromisoformat(self.source_as_of.replace("Z", "+00:00"))
+            if stamp.tzinfo is None or stamp > datetime.now(timezone.utc):
+                raise ValueError("QIB source_as_of must be a timezone-aware, non-future timestamp.")
+        return self
+
 class IpoDemandRequest(BaseModel):
     company: str = Field(min_length=2, max_length=180)
     ipo_stage: Literal["UPCOMING", "OPEN", "CLOSED", "LISTED"]
@@ -106,11 +114,23 @@ def assess(req: IpoDemandRequest) -> dict:
     all_factors = covered_weight == TOTAL_WEIGHT
     complete = bool(all_factors and primary >= 1 and independent >= 1 and not req.critical_gaps)
     q = req.qib.model_dump()
+    qib_age_hours = None
+    if q["source_as_of"]:
+        qib_stamp = datetime.fromisoformat(q["source_as_of"].replace("Z", "+00:00"))
+        qib_age_hours = max(0.0, (datetime.now(timezone.utc) - qib_stamp).total_seconds() / 3600)
+    qib_ratio_calculated = None
+    if q["qib_bid_value_inr"] is not None and q["qib_allocation_value_inr"]:
+        qib_ratio_calculated = q["qib_bid_value_inr"] / q["qib_allocation_value_inr"]
+    qib_ratio_consistent = bool(
+        qib_ratio_calculated is not None and q["qib_subscription_x"] is not None
+        and abs(qib_ratio_calculated - q["qib_subscription_x"]) <= max(0.15, 0.10 * qib_ratio_calculated)
+    )
     qib_data_verified = bool(
         q["stage"] in {"DAY1", "DAY2", "DAY3", "POST_CLOSE"}
+        and qib_age_hours is not None and qib_age_hours <= 6
         and q["qib_subscription_x"] is not None
-        and q["source_as_of"]
-        and q["non_anchor_qib_demand_verified"]
+        and q["qib_bid_value_inr"] is not None and q["qib_allocation_value_inr"] is not None
+        and qib_ratio_consistent and q["non_anchor_qib_demand_verified"]
     )
     qib_positive = bool(qib_data_verified and q["qib_subscription_x"] >= 1.0)
     if q["stage"] == "PRE_OPEN_ANCHOR":
@@ -120,7 +140,7 @@ def assess(req: IpoDemandRequest) -> dict:
     elif qib_positive:
         qib_interpretation = "LIVE QIB DEMAND HAS COVERED ITS ALLOCATION — still test absolute bid value, trajectory, concentration and price sensitivity."
     else:
-        qib_interpretation = "QIB CONVICTION NOT VERIFIED — do not infer institutional demand from missing or stale figures."
+        qib_interpretation = "QIB CONVICTION NOT VERIFIED — require a fresh timestamp (within six hours), non-anchor bid value, QIB allocation value, matching subscription multiple and an authorized source."
     demand = {k: round(v, 2) for k, v in present.items()}
     decision = "PROVISIONAL — INCOMPLETE EVIDENCE"
     if complete:
@@ -152,9 +172,12 @@ def assess(req: IpoDemandRequest) -> dict:
         "qib_analysis": {
             **q,
             "verified_live_qib_data": qib_data_verified,
+            "source_age_hours": round(qib_age_hours, 2) if qib_age_hours is not None else None,
+            "calculated_subscription_x": round(qib_ratio_calculated, 3) if qib_ratio_calculated is not None else None,
+            "subscription_multiple_consistent": qib_ratio_consistent,
             "positive_qib_confirmation": qib_positive,
             "interpretation": qib_interpretation,
-            "policy": "Never substitute anchor allocation or GMP for live QIB bids. Compare QIB demand with the actual QIB allocation, bid value, timing, investor concentration, price band and non-anchor demand."
+            "policy": "Never substitute anchor allocation or GMP for live QIB bids. Require source freshness <=6 hours, compare bid value divided by net QIB allocation with the published subscription multiple, and check investor concentration, price band and non-anchor demand."
         },
         "business_thesis": req.business_thesis,
         "valuation_basis": req.valuation_basis,
