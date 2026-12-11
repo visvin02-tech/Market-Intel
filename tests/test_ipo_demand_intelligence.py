@@ -126,7 +126,7 @@ def test_distribution_comparison_flags_different_control_models():
         ])
     result = assess(req)
     comp = result["competitive_ecosystem"]["benchmarks_by_metric"]["HOTEL_STOREFRONTS"]
-    assert comp["apples_to_apples"] is False
+    assert comp["strictly_comparable"] is False
     assert "normalise" in comp["warning"]
 
 def test_complaint_rates_are_normalized_by_period_denominator():
