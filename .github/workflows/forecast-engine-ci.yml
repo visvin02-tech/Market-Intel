@@ -6,6 +6,8 @@ on:
       - marketintel-forecast-engine-deploy
     paths:
       - "forecast_api.py"
+      - "forecast_validation.py"
+      - "tests/test_forecast_validation.py"
       - "requirements.txt"
       - ".github/workflows/forecast-engine-ci.yml"
   push:
