@@ -426,3 +426,34 @@ This section supersedes earlier assumptions where current evidence differs.
 | P5 security/resilience | Security + SRE | Partial | Render config inspected | Review public service allowlists and endpoint authentication; run recovery and restore tests | Auth negative tests, fail-closed fault injection, restore and load evidence | Both web services expose `0.0.0.0/0`; full security review outstanding |
 
 **Current decision:** RESEARCH ONLY / NO TRADE. Do not retry the exchange-ingestion workflow until the repository secret has been securely configured. Do not change database allowlists, credentials, plans, billing, storage or production data without owner approval.
+
+
+## 16. Public open-source platform benchmark — research notes
+
+Sources reviewed on 2026-12-11 (public documentation only; no proprietary systems or restricted datasets accessed):
+
+| Framework | Public pattern to learn from | MarketIntel gap / proposed design | Testable acceptance |
+|---|---|---|---|
+| QuantConnect LEAN | Event/time-frontier based streaming model limits an algorithm to information available at simulated time; documents data normalization and live/backtest timing differences. | Make every bar, filing, macro release and corporate action carry both event time and first-publication/availability time. Replay only events available at each decision timestamp. Explicitly model adjustment mode and corporate-event indicator resets. | A point-in-time replay test proves no future event is visible; split/dividend fixtures produce identical intended normalization in research and production; delayed custom data is unavailable before its true publication time. |
+| NautilusTrader | Shared core components across backtest/sandbox/live; explicit event processing order, deterministic trade IDs, data catalog, venue models, and separate reconciliation concerns. | Keep MarketIntel strategy/risk logic independent of transport; define normalized event contracts and deterministic replay IDs. Separate market-data ingest, signal generation, risk preflight and any future execution adapter. | Replaying the same immutable dataset/config produces identical signal/trade ledger hashes; duplicate events are idempotent; recovery reconciles persisted state against source events. |
+| MLflow | Experiment tracking plus model registry with run-to-model lineage, immutable versions, aliases/tags and backend-store requirements. | Add model registry/experiment lineage: dataset hash and point-in-time cutoff, code SHA, dependency lock, feature schema, fold boundaries, seed/config, metric report, artefact hash, reviewer and promotion decision. PostgreSQL + durable object store are prerequisites for reliable lineage. | A model cannot be promoted without a complete lineage record; staging/candidate/champion aliases can be rolled back; restore test recovers registry metadata and artefacts. |
+
+### Public references
+- LEAN algorithm engine / streaming time frontier: https://www.quantconnect.com/docs/v2/writing-algorithms/key-concepts/algorithm-engine
+- LEAN time semantics and look-ahead prevention: https://www.quantconnect.com/docs/v1/key-concepts/understanding-time
+- LEAN historical data timing and provider precedence: https://www.quantconnect.com/docs/v2/writing-algorithms/historical-data/live-trading
+- NautilusTrader architecture overview: https://nautilustrader.io/docs/latest/concepts/overview/
+- NautilusTrader backtest execution sequencing and deterministic IDs: https://nautilustrader.io/docs/latest/concepts/backtesting/execution-flow/
+- NautilusTrader backtest/live differences and reconciliation: https://nautilustrader.io/docs/latest/concepts/live/
+- MLflow model registry lineage/versioning: https://mlflow.org/docs/latest/model-registry/
+- MLflow experiment tracking and backend store integration: https://mlflow.org/docs/latest/tracking/
+
+### Implementation recommendation (not yet implemented)
+1. Add a canonical event envelope: `event_id`, `source_id`, `source_class`, `instrument_id`, `event_time`, `published_at`, `observed_at`, `ingested_at`, `revision_of`, `payload_hash`, `schema_version`.
+2. Store raw immutable source payloads and normalized events separately; preserve revisions rather than overwriting history.
+3. Build one deterministic event replay interface used by backtests, forecast feature generation and paper simulation.
+4. Separate strategy evaluation from order/execution adapters. Keep broker execution disabled.
+5. Introduce experiment/model registry lineage only after durable PostgreSQL and object storage are verified.
+6. Add reconciliation and recovery tests for duplicate, late, revised, out-of-order and missing events.
+
+These are architecture recommendations derived from public docs, not claims that MarketIntel already implements LEAN/NautilusTrader/MLflow functionality. Check each framework's current license before reusing any source code.
