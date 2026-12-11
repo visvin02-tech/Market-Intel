@@ -1,0 +1,44 @@
+from datetime import datetime, timezone
+from ipo_demand_intelligence import IpoDemandRequest, assess, WEIGHTS
+
+def evidence():
+    now = datetime.now(timezone.utc).isoformat()
+    return [
+        {"claim": "Audited annual report", "source_url": "https://issuer.example/rhp.pdf",
+         "source_class": "ISSUER_RHP", "published_at": now, "observed_at": now, "primary_source": True},
+        {"claim": "Independent industry demand report", "source_url": "https://research.example/report",
+         "source_class": "INDEPENDENT_RESEARCH", "published_at": now, "observed_at": now}
+    ]
+
+def all_scores():
+    return {k: 4.0 for k in WEIGHTS}
+
+def test_missing_factors_fail_closed():
+    req = IpoDemandRequest(company="Example Ltd", ipo_stage="OPEN",
+        scores={"end_customer_demand": 4.5}, evidence=evidence())
+    result = assess(req)
+    assert result["evidence_complete"] is False
+    assert result["decision"] == "PROVISIONAL — INCOMPLETE EVIDENCE"
+
+def test_anchor_allocation_is_not_live_qib_confirmation():
+    req = IpoDemandRequest(company="Example Ltd", ipo_stage="OPEN",
+        scores=all_scores(), evidence=evidence(),
+        qib={"stage": "PRE_OPEN_ANCHOR", "anchor_allocation_inr": 500000000,
+             "anchor_investor_count": 20, "source_as_of": datetime.now(timezone.utc).isoformat()})
+    result = assess(req)
+    assert result["qib_analysis"]["verified_live_qib_signal"] is False
+    assert "ANCHOR SIGNAL ONLY" in result["qib_analysis"]["interpretation"]
+
+def test_live_qib_requires_non_anchor_verification_and_timestamp():
+    now = datetime.now(timezone.utc).isoformat()
+    req = IpoDemandRequest(company="Example Ltd", ipo_stage="OPEN",
+        scores=all_scores(), evidence=evidence(),
+        qib={"stage": "DAY1", "qib_subscription_x": 2.1,
+             "qib_bid_value_inr": 1000000000, "qib_allocation_value_inr": 500000000,
+             "non_anchor_qib_demand_verified": True, "source_as_of": now})
+    result = assess(req)
+    assert result["qib_analysis"]["verified_live_qib_signal"] is True
+    assert result["evidence_complete"] is True
+
+def test_gmp_not_a_scoring_dimension():
+    assert "gmp" not in WEIGHTS
