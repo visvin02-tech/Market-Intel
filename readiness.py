@@ -1,9 +1,11 @@
 """Read-only production readiness checks; never exposes secret values."""
 import os
+import sqlite3
 from pathlib import Path
 from fastapi import APIRouter
 
 router = APIRouter(prefix="/api/system", tags=["system-readiness"])
+REQUIRED_TABLES = {"direction_ledger", "audit", "schema_migrations"}
 
 def database_probe():
     url = os.getenv("DATABASE_URL", "").strip()
@@ -14,13 +16,59 @@ def database_probe():
                 with conn.cursor() as cur:
                     cur.execute("SELECT 1")
                     cur.fetchone()
-            return {"configured": True, "reachable": True, "engine": "postgresql", "persistence": "database"}
+                    cur.execute(
+                        "SELECT table_name FROM information_schema.tables "
+                        "WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'"
+                    )
+                    tables = sorted(row[0] for row in cur.fetchall())
+                    missing = sorted(REQUIRED_TABLES - set(tables))
+                    migration_version = 0
+                    if "schema_migrations" in tables:
+                        cur.execute("SELECT COALESCE(MAX(version), 0) FROM schema_migrations")
+                        migration_version = int(cur.fetchone()[0])
+            return {
+                "configured": True, "reachable": True, "engine": "postgresql",
+                "persistence": "database", "schema_ready": not missing,
+                "tables": tables, "missing_tables": missing,
+                "migration_version": migration_version,
+            }
         except Exception as exc:
-            return {"configured": True, "reachable": False, "engine": "postgresql", "persistence": "unknown",
-                    "error_class": type(exc).__name__}
+            return {
+                "configured": True, "reachable": False, "engine": "postgresql",
+                "persistence": "unknown", "schema_ready": False,
+                "error_class": type(exc).__name__,
+            }
+
     path = Path(os.getenv("MARKETINTEL_DB", "marketintel_v12.db"))
-    return {"configured": False, "reachable": True, "engine": "sqlite", "persistence": "ephemeral_on_render",
-            "path_exists": path.exists(), "warning": "DATABASE_URL is not configured; Render filesystem is ephemeral."}
+    if not path.exists():
+        return {
+            "configured": False, "reachable": False, "engine": "sqlite",
+            "persistence": "ephemeral_on_render", "schema_ready": False,
+            "path_exists": False,
+            "warning": "DATABASE_URL is not configured; Render filesystem is ephemeral.",
+        }
+    try:
+        conn = sqlite3.connect(str(path))
+        try:
+            rows = conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+            ).fetchall()
+            tables = sorted(row[0] for row in rows)
+        finally:
+            conn.close()
+        missing = sorted(REQUIRED_TABLES - set(tables))
+        return {
+            "configured": False, "reachable": True, "engine": "sqlite",
+            "persistence": "ephemeral_on_render", "schema_ready": not missing,
+            "path_exists": True, "tables": tables, "missing_tables": missing,
+            "warning": "DATABASE_URL is not configured; Render filesystem is ephemeral.",
+        }
+    except Exception as exc:
+        return {
+            "configured": False, "reachable": False, "engine": "sqlite",
+            "persistence": "unknown", "schema_ready": False,
+            "error_class": type(exc).__name__,
+        }
 
 @router.get("/readiness")
 def readiness():
@@ -29,18 +77,28 @@ def readiness():
     token = bool(os.getenv("MARKETINTEL_API_TOKEN", "").strip())
     research = bool(os.getenv("MARKETINTEL_RESEARCH_API_URL", "").strip())
     research_token = bool(os.getenv("MARKETINTEL_RESEARCH_API_TOKEN", "").strip())
+    persistent_db_connected = bool(db.get("configured") and db.get("reachable") and db.get("schema_ready"))
     checks = {
         "market_data_adapter": {"code": "implemented", "connected": provider, "status": "CONFIGURED" if provider else "NOT_CONNECTED"},
-        "persistent_database": {"code": "implemented", "connected": bool(db.get("configured") and db.get("reachable")), "status": "CONNECTED" if db.get("configured") and db.get("reachable") else "NOT_CONNECTED", "details": db},
+        "persistent_database": {
+            "code": "implemented_v2", "connected": persistent_db_connected,
+            "status": "CONNECTED" if persistent_db_connected else "NOT_CONNECTED",
+            "details": db,
+        },
         "api_token": {"code": "implemented", "configured_on_render": token, "status": "CONFIGURED" if token else "MISSING"},
         "scenario_decision_engine": {"code": "implemented_v1", "connected": True, "status": "AVAILABLE", "path": "/api/decision/scenarios", "note": "Probability-weighted BEAR/BASE/BULL Apply-or-Buy vs Wait/Avoid, risk limits, expected rupee outcomes and evidence fail-closed gate. Requires analyst-entered, sourced scenario assumptions."},
         "full_intelligence": {"code": "partial_api_foundation", "connected": research and research_token, "status": "CONNECTED" if research and research_token else "NOT_CONNECTED", "missing": [] if research and research_token else ["authorized research/evidence provider", "automated filings and source ingestion", "independent evidence verification", "historical comparable-outcome probability calibration"]},
         "dashboard": {"code": "deployed_builtin_dashboard", "connected": True, "status": "AVAILABLE", "path": "/dashboard", "features": ["readiness", "scenario decision lab"]},
         "end_to_end_trade": {"code": "fail_closed_preflight", "connected": False, "status": "BLOCKED_NO_TRADE", "missing": ["fresh licensed price feed", "full research engine", "durable database", "validated risk policy", "broker integration is intentionally disabled"]},
-        "github_actions_secret": {"status": "OPERATOR_CHECK_REQUIRED", "note": "This service cannot read GitHub repository secret values. The last monitor reported MARKETINTEL_API_TOKEN missing; verify current Actions secret configuration."}
+        "github_actions_secret": {"status": "OPERATOR_CHECK_REQUIRED", "note": "This service cannot read GitHub repository secret values. Verify current Actions secret configuration."}
     }
-    return {"service": "MarketIntel", "overall": "NOT_PRODUCTION_READY" if any(
-        checks[k].get("status") in {"NOT_CONNECTED", "MISSING", "BLOCKED_NO_TRADE"} for k in
-        ["market_data_adapter", "persistent_database", "api_token", "full_intelligence", "end_to_end_trade"]
-    ) else "READY_FOR_REVIEW", "checks": checks,
-            "policy": "Scenario outputs are calculated from supplied assumptions. This readiness endpoint does not issue a standalone recommendation or place orders; missing/conflicting evidence means NO ACTION."}
+    critical_not_ready = (
+        not persistent_db_connected or not provider or not token or
+        not (research and research_token)
+    )
+    return {
+        "service": "MarketIntel",
+        "overall": "NOT_PRODUCTION_READY" if critical_not_ready else "READY_FOR_REVIEW",
+        "checks": checks,
+        "policy": "Scenario outputs are calculated from supplied assumptions. This readiness endpoint does not issue a standalone recommendation or place orders; missing/conflicting evidence means NO ACTION."
+    }

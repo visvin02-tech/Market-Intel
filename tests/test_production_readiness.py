@@ -24,3 +24,28 @@ def test_trade_preflight_fails_closed_when_data_unconfigured(monkeypatch):
     assert result["verdict"] == "NO TRADE"
     assert result["orders_placed"] is False
     assert result["missing_gates"]
+
+
+def test_startup_schema_bootstrap_is_idempotent_and_creates_required_tables(monkeypatch, tmp_path):
+    import sqlite3
+    import main
+
+    db_path = tmp_path / "marketintel-test.db"
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setattr(main, "DB_PATH", str(db_path))
+
+    main.initialize_database_schema()
+    main.initialize_database_schema()
+
+    conn = sqlite3.connect(str(db_path))
+    try:
+        tables = {
+            row[0] for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+        assert {"direction_ledger", "audit", "schema_migrations"} <= tables
+        versions = conn.execute("SELECT version FROM schema_migrations").fetchall()
+        assert versions == [(1,)]
+    finally:
+        conn.close()
