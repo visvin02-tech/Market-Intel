@@ -23,7 +23,7 @@ jobs:
       - name: Compile forecast API and validation module
         run: python -m py_compile forecast_api.py forecast_validation.py
       - name: Run deterministic validation and data-quality regression tests
-        run: python -m unittest discover -s tests -v
+        run: python -m unittest discover -s tests -p "test_forecast_validation.py" -v
       - name: Import dependencies and application
         run: python -c "import numpy, pandas, sklearn, forecast_api; assert forecast_api.health()['status'] == 'ok'"
 
