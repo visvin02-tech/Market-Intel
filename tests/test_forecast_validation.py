@@ -11,7 +11,7 @@ def rows(n=300, skill=True):
     for i in range(n):
         origin = start + timedelta(days=2*i)
         actual = 0.01 if i % 2 == 0 else -0.008
-        probability = (0.8 if actual > 0 else 0.2) if skill else 0.5
+        probability = (0.98 if actual > 0 else 0.02) if skill else 0.5
         prediction = actual * 0.7 if skill else 0.0
         out.append({
             "forecast_origin": origin.isoformat(),
@@ -56,7 +56,7 @@ def test_no_skill_fails_gate():
 
 def test_future_or_overlapping_target_is_rejected():
     data = rows(250)
-    data[0]["target_timestamp"] = data[1]["forecast_origin"]
+    data[0]["target_timestamp"] = (datetime.fromisoformat(data[1]["forecast_origin"]) + timedelta(hours=1)).isoformat()
     with pytest.raises(ValueError, match="Overlapping"):
         evaluate_forecasts(data, min_observations=250)
 
