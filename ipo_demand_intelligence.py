@@ -208,7 +208,19 @@ def assess(req: IpoDemandRequest) -> dict:
     evidence_supported_factors = {factor for item in req.evidence for factor in item.supports}
     linkage_weight = sum(WEIGHTS[k] for k in present if k in evidence_supported_factors)
     linkage_pct = round(linkage_weight / TOTAL_WEIGHT * 100, 1)
-    complete = bool(all_factors and linkage_weight == TOTAL_WEIGHT and primary >= 1 and independent >= 1 and not req.critical_gaps)
+    ecosystem_evidence_complete = len(req.competitor_benchmarks) >= 2
+    customer_evidence_complete = bool(
+        req.customer_experience.complaint_counts
+        or req.customer_experience.consumer_testimonies
+        or req.customer_experience.resolution_rate_pct is not None
+        or req.customer_experience.average_refund_turnaround_hours is not None
+    )
+    assessment_gaps = list(req.critical_gaps)
+    if "ecosystem_comparative_strength" in present and not ecosystem_evidence_complete:
+        assessment_gaps.append("At least two dated competitor ecosystem benchmarks are required.")
+    if "customer_experience_and_trust" in present and not customer_evidence_complete:
+        assessment_gaps.append("Issuer customer-experience metrics or dated consumer testimonies are required.")
+    complete = bool(all_factors and linkage_weight == TOTAL_WEIGHT and primary >= 1 and independent >= 1 and ecosystem_evidence_complete and customer_evidence_complete and not assessment_gaps)
     benchmark_groups: dict[str, list[dict]] = {}
     for b in req.competitor_benchmarks:
         benchmark_groups.setdefault(b.metric, []).append(b.model_dump())
@@ -314,6 +326,8 @@ def assess(req: IpoDemandRequest) -> dict:
             "primary_source_count": primary,
             "independent_or_regulatory_source_count": independent,
             "factor_evidence_linkage_pct": linkage_pct,
+            "ecosystem_evidence_complete": ecosystem_evidence_complete,
+            "customer_evidence_complete": customer_evidence_complete,
             "limitations": ["HTTPS URL and timestamps are structurally validated; source truth and document contents require independent verification."]
         },
         "competitive_ecosystem": {
@@ -340,7 +354,7 @@ def assess(req: IpoDemandRequest) -> dict:
         "business_thesis": req.business_thesis,
         "valuation_basis": req.valuation_basis,
         "contrary_evidence": req.contrary_evidence,
-        "critical_gaps": req.critical_gaps,
+        "critical_gaps": assessment_gaps,
         "next_checks": [
             "Validate customer demand using category volumes, penetration, replacement/booking frequency and customer retention.",
             "Benchmark distribution using the same unit, period, geography and ownership/control model; distinguish partner storefronts, owned/managed hotels, OTA listings, rooms/keys and homes.",
