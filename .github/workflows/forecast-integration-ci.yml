@@ -6,6 +6,8 @@ on:
     paths:
       - "main.py"
       - "forecast_integration.py"
+      - "risk_plan.py"
+      - "tests/test_risk_plan.py"
       - "requirements.txt"
       - ".github/workflows/forecast-integration-ci.yml"
   push:
@@ -22,6 +24,8 @@ jobs:
       - name: Install application dependencies
         run: python -m pip install --upgrade pip && pip install -r requirements.txt
       - name: Compile application and integration
-        run: python -m py_compile main.py forecast_integration.py
+        run: python -m py_compile main.py forecast_integration.py risk_plan.py
       - name: Import integration routes
-        run: python -c "from forecast_integration import router; assert any(route.path.endswith('/health') for route in router.routes)"
+        run: python -c "import main; from risk_plan import router; assert any(route.path.endswith('/health') for route in router.routes)"
+      - name: Run risk planner tests
+        run: PYTHONPATH=. pytest -q tests/test_risk_plan.py
