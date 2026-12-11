@@ -94,12 +94,14 @@ def evaluate_walk_forward(req):
     minimum=req.min_train_size+req.n_splits*req.test_size+req.horizon_bars
     if len(req.bars)<minimum: raise ValueError(f"Need at least {minimum} bars for this walk-forward design.")
     df=_validate_input(req.bars); f=_features(df)
+    f,factor_features=_attach_factors(f,req.factor_rows)
+    feature_cols=FEATURES+factor_features
     f["forward_return"]=df.close.shift(-req.horizon_bars)/df.close-1; f["target_up"]=(f.forward_return>0).astype(int)
     rows=[]; folds=[]; cost=req.transaction_cost_bps/10000
     for k in range(req.n_splits):
         start=req.min_train_size+k*req.test_size; end=min(start+req.test_size,len(f)-req.horizon_bars)
         train=f.iloc[:start-req.horizon_bars].dropna(subset=feature_cols+["forward_return"])
-        test=f.iloc[list(range(start,end,req.horizon_bars))].dropna(subset=FEATURES+["forward_return"])
+        test=f.iloc[list(range(start,end,req.horizon_bars))].dropna(subset=feature_cols+["forward_return"])
         if len(train)<200 or train.target_up.nunique()<2 or len(test)<5: raise ValueError(f"Fold {k+1} has insufficient train/test observations or target classes.")
         clf=make_pipeline(SimpleImputer(strategy="median"),StandardScaler(),LogisticRegression(max_iter=2000,class_weight="balanced",random_state=17))
         reg=make_pipeline(SimpleImputer(strategy="median"),StandardScaler(),Ridge(alpha=10.0))
@@ -124,7 +126,7 @@ def evaluate_walk_forward(req):
         if m.sum()>=5: regimes[name]={"n":int(m.sum()),"accuracy":float(accuracy_score(y[m],p[m]>=.5)),"brier":float(brier_score_loss(y[m],p[m])),"return_mae":float(mean_absolute_error(a[m],q[m]))}
     checks={"auc_above_0_52":bool(auc is not None and auc>.52),"brier_beats_expanding_base_rate":bool(brier<bb),"return_regression_beats_zero":bool(skill>0 and mae<zero),"net_strategy_beats_buy_hold":bool(sr>br and active.sum()>=5)}
     passed=all(checks.values())
-    return {"status":"EVALUATED","validation_decision":"PASS_RESEARCH_BENCHMARKS" if passed else "FAIL_OR_INCONCLUSIVE","eligible_for_live_trading":False,"data_provenance":"USER_SUPPLIED_NOT_INDEPENDENTLY_AUTHENTICATED","data_source_declared":req.data_source,"factor_features_used":factor_features,"factor_catalog_fields_missing":[x for x in FACTOR_FIELDS if x not in factor_features],
+    return {"status":"EVALUATED","validation_decision":"PASS_RESEARCH_BENCHMARKS" if passed else "FAIL_OR_INCONCLUSIVE","eligible_for_live_trading":False,"data_provenance":"USER_SUPPLIED_NOT_INDEPENDENTLY_AUTHENTICATED","data_source_declared":req.data_source,"factor_features_used":factor_features,"factor_catalog_fields_missing":[x for x in FACTOR_FIELDS if x not in factor_features],"factor_features_used":factor_features,"factor_catalog_fields_missing":[x for x in FACTOR_FIELDS if x not in factor_features],
       "observations":{"bars":len(df),"oos_forecasts":len(rows),"folds":len(folds)},
       "design":{"method":"expanding_window_walk_forward","horizon_bars":req.horizon_bars,"forecast_step_and_label_gap":req.horizon_bars,"round_trip_cost_bps":req.transaction_cost_bps,"features":feature_cols,"technical_features":FEATURES,"point_in_time_factor_features":factor_features,"classification":"LogisticRegression with fold-local preprocessing","return_regression":"Ridge with fold-local preprocessing","baselines":["expanding positive-rate classifier","zero-return regression","buy-and-hold on identical origins"]},
       "classification_metrics":{"accuracy":float(accuracy_score(y,cls)),"balanced_accuracy":float(balanced_accuracy_score(y,cls)),"precision":float(precision_score(y,cls,zero_division=0)),"recall":float(recall_score(y,cls,zero_division=0)),"f1":float(f1_score(y,cls,zero_division=0)),"roc_auc":auc,"brier":brier,"baseline_brier":bb,"brier_skill":float(1-brier/bb) if bb>0 else None,"log_loss":float(log_loss(y,np.clip(p,1e-6,1-1e-6),labels=[0,1])),"ece_10_bins":_ece(y,p)},
