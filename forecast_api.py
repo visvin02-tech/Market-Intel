@@ -73,7 +73,12 @@ def scenarios(req:ScenarioRequest):
     return {"expected_return":ev,"scenarios":[s.model_dump() for s in req.scenarios],"interpretation":"Assumption-driven scenario estimate; not a price forecast unless assumptions are independently sourced."}
 
 @app.post("/decision")
-def decision(req:DecisionRequest):
+def decision_disabled():
+    raise HTTPException(409, detail={
+        "code": "MODEL_DECISION_GATE_DISABLED",
+        "message": "The forecast prototype cannot issue investment or trade decisions. Use MarketIntel independent evidence verification and trade preflight; this service is research-only.",
+        "action": "NO_TRADE",
+    })
     reasons=[]; net=req.expected_return-req.estimated_costs
     if not req.data_fresh: reasons.append("DATA_STALE_OR_UNVERIFIED")
     if not req.evidence_verified: reasons.append("EVIDENCE_NOT_VERIFIED")
