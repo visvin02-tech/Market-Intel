@@ -24,3 +24,63 @@ jobs:
         run: python -m py_compile forecast_api.py
       - name: Import dependencies and application
         run: python -c "import numpy, pandas, sklearn, forecast_api; assert forecast_api.health()['status'] == 'ok'"
+
+  live-deployed-smoke:
+    if: github.event_name == 'push'
+    needs: forecast-engine-smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Wait for deployed forecast service and verify live HTTP API
+        env:
+          FORECAST_URL: https://marketintel-forecast-engine.onrender.com
+        run: |
+          python - <<'PY'
+          import json, math, os, time, urllib.request, urllib.error
+          base = os.environ["FORECAST_URL"].rstrip("/")
+          last_error = None
+          health = None
+          for attempt in range(40):
+              try:
+                  req = urllib.request.Request(base + "/health", headers={"Accept": "application/json"})
+                  with urllib.request.urlopen(req, timeout=15) as response:
+                      health = json.loads(response.read().decode("utf-8"))
+                  if health.get("status") == "ok" and health.get("service") == "marketintel-forecast-engine":
+                      break
+                  last_error = f"Unexpected health payload: {health}"
+              except Exception as exc:
+                  last_error = repr(exc)
+              time.sleep(15)
+          else:
+              raise SystemExit(f"Live forecast health check failed after retries: {last_error}")
+          print("LIVE_HEALTH_PASS", json.dumps(health, sort_keys=True))
+          if health.get("live_market_data") is not False or health.get("broker_execution") is not False:
+              raise SystemExit("Safety contract changed: engine must remain research-only with no live feed or broker execution.")
+          def post(path, payload):
+              data = json.dumps(payload).encode()
+              req = urllib.request.Request(base + path, data=data, headers={"Content-Type":"application/json","Accept":"application/json"}, method="POST")
+              with urllib.request.urlopen(req, timeout=45) as response:
+                  return json.loads(response.read().decode("utf-8"))
+          scenario_payload = {"scenarios":[
+              {"name":"BEAR","probability":0.25,"expected_return":-0.10,"rationale":"synthetic smoke-test input"},
+              {"name":"BASE","probability":0.50,"expected_return":0.03,"rationale":"synthetic smoke-test input"},
+              {"name":"BULL","probability":0.25,"expected_return":0.12,"rationale":"synthetic smoke-test input"}
+          ]}
+          scenario_result = post("/forecast/scenarios", scenario_payload)
+          if not math.isclose(scenario_result.get("expected_return", float("nan")), 0.02, rel_tol=0, abs_tol=1e-9):
+              raise SystemExit(f"Scenario endpoint returned unexpected result: {scenario_result}")
+          print("LIVE_SCENARIOS_PASS", json.dumps(scenario_result, sort_keys=True))
+          bars = []
+          for i in range(320):
+              close = 100 + i * 0.03 + 3 * math.sin(i * 0.17) + 1.2 * math.sin(i * 0.47)
+              bars.append({"timestamp":f"synthetic-{i}","close":close,"high":close+0.8,"low":close-0.8,"volume":1000+150*math.sin(i*0.21)})
+          technical_result = post("/forecast/technical", {"bars":bars,"horizon_bars":5})
+          if technical_result.get("status") not in {"ABSTAIN","MODEL_OUTPUT_NOT_INVESTMENT_ADVICE"}:
+              raise SystemExit(f"Technical endpoint returned unexpected result: {technical_result}")
+          if technical_result.get("status") == "MODEL_OUTPUT_NOT_INVESTMENT_ADVICE" and not {"probability_up","probability_down","signal"}.issubset(technical_result):
+              raise SystemExit(f"Technical model response missing required fields: {technical_result}")
+          print("LIVE_TECHNICAL_PASS", json.dumps(technical_result, sort_keys=True))
+          print("LIVE_FORECAST_SERVICE_SMOKE_PASS")
+          PY
