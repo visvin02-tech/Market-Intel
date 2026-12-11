@@ -1,0 +1,30 @@
+name: MarketIntel exchange evidence ingestion
+on:
+  schedule:
+    - cron: "0 16 * * 1-5"
+  workflow_dispatch:
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate production configuration
+        env:
+          API_TOKEN: ${{ secrets.MARKETINTEL_API_TOKEN }}
+          API_BASE: ${{ vars.MARKETINTEL_API_BASE }}
+        run: |
+          if [ -z "$API_TOKEN" ]; then
+            echo "::error::MARKETINTEL_API_TOKEN repository secret is missing."
+            exit 1
+          fi
+          BASE="${API_BASE:-https://marketintel-v12-o4qc.onrender.com}"
+          echo "API_BASE=$BASE" >> "$GITHUB_ENV"
+      - name: Run scheduled exchange ingestion
+        env:
+          API_TOKEN: ${{ secrets.MARKETINTEL_API_TOKEN }}
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 180 \
+            -X POST "$API_BASE/api/exchange-intelligence/ingest/run" \
+            -H "Authorization: Bearer $API_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{}' | tee ingestion-result.json
+          grep -q '"status":"SUCCESS"' ingestion-result.json
