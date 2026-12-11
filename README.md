@@ -69,3 +69,12 @@ See `EXCHANGE_INGESTION_BACKTESTING.md` for schemas, source rules and limitation
 - Adds issuer complaint histories, complaints per 1,000 bookings/room nights, resolution rate, average complaint resolution time, refund turnaround and refunds as a share of revenue.
 - Captures dated consumer testimony from consumer commissions, review platforms, app stores, Reddit and news interviews, tagged by failure mode (denied check-in, room mismatch, cleanliness, safety, extra charges, refund delay, support, maintenance, overbooking).
 - Public reviews and individual cases are treated as qualitative warning signals, not representative population statistics. Complaint counts must be normalised by booking/room-night denominators wherever available; closure rates are not customer satisfaction.
+
+## Forecast engine integration
+- GET `/api/forecast-engine/health` proxies the isolated forecast service health.
+- POST `/api/forecast-engine/technical` proxies technical feature forecasting.
+- POST `/api/forecast-engine/scenarios` computes assumption-driven scenario outputs.
+- POST `/api/forecast-engine/decision` is intentionally disabled: the prototype accepts caller-supplied verification flags and is not trusted as a production decision gate.
+- The proxy uses `MARKETINTEL_FORECAST_ENGINE_URL` when configured, otherwise the existing forecast service URL. Upstream failures return explicit 502/503 responses; no fallback or fabricated forecast is produced.
+- Model outputs are research-only. Trade decisions must still pass MarketIntel's independent evidence checks and `/api/trade/preflight`. No broker orders are placed.
+- The forecast engine remains a separate Render service; its own deployment and live health must be verified independently before this integration is considered operational.
