@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from typing import Any, Literal
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Body, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 
 router = APIRouter(prefix="/api/neural", tags=["v18-neural-intelligence"])
@@ -349,7 +349,9 @@ def etf_diagnostic(req: ETFIn):
 
 
 @router.post("/brokers/compare")
-def compare_brokers(brokers: list[BrokerIn] = Field(min_length=2, max_length=20)):
+def compare_brokers(brokers: list[BrokerIn] = Body(...)):
+    if len(brokers) < 2 or len(brokers) > 20:
+        raise HTTPException(status_code=422, detail="Provide between 2 and 20 brokers for comparison.")
     rows = []
     for b in brokers:
         missing = [k for k, v in b.model_dump().items() if k not in {"broker","evidence"} and v is None]
