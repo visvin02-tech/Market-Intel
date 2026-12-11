@@ -103,5 +103,6 @@ def readiness():
         "service": "MarketIntel",
         "overall": "NOT_PRODUCTION_READY" if critical_not_ready else "READY_FOR_REVIEW",
         "checks": checks,
-        "storage_architecture": storage,\n        "policy": "Scenario outputs are calculated from supplied assumptions. This readiness endpoint does not issue a standalone recommendation or place orders; missing/conflicting evidence means NO ACTION."
+        "storage_architecture": storage,
+        "policy": "Scenario outputs are calculated from supplied assumptions. This readiness endpoint does not issue a standalone recommendation or place orders; missing/conflicting evidence means NO ACTION."
     }
