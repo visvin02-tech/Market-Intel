@@ -3,6 +3,7 @@
 ## API
 - GET `/api/exchange-intelligence/health`
 - POST `/api/exchange-intelligence/ingest/run` — daily automated ingestion
+- POST `/api/exchange-intelligence/ingest/nse-history` — bounded historical NSE bhavcopy backfill (up to 30 weekday sessions per call; repeat using next_start_date)
 - POST `/api/exchange-intelligence/ingest/bars` — authenticated normalized OHLCV batch
 - POST `/api/exchange-intelligence/ingest/evidence` — authenticated official filing/evidence batch
 - GET `/api/backtest/health`
