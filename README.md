@@ -60,3 +60,12 @@ See `EXCHANGE_INGESTION_BACKTESTING.md` for schemas, source rules and limitation
 - Business demand is weighted more heavily than institutional signals. QIB subscription and anchor participation are confirmation inputs, not standalone reasons to apply. GMP is excluded from the business-pull score.
 - Every factor score is an analyst-supported input with dated evidence. The API structurally validates HTTPS source URLs and timezone-aware timestamps; it does not independently prove source truth or fetch/interpret all evidence documents. Missing factors, primary/independent corroboration or critical gaps result in a provisional, fail-closed assessment.
 - This is an analytical endpoint only; it does not apply to IPOs or place broker orders.
+
+
+### Competitive ecosystem and customer-trust layer (V2)
+- Captures competitor benchmarks with metric definitions, geography, as-of dates, source and ownership/control model.
+- Separates partner/franchise storefronts, owned or managed hotel assets, OTA marketplace listings, homes, rooms/keys, app downloads and loyalty members. Comparisons are grouped by metric and flagged when control models differ; no automatic apples-to-oranges ranking.
+- Adds ecosystem checks for active loyalty members, repeat bookings, direct-channel mix, app engagement, partner churn, property-level economics, PMS/CRM integration and service-control rights.
+- Adds issuer complaint histories, complaints per 1,000 bookings/room nights, resolution rate, average complaint resolution time, refund turnaround and refunds as a share of revenue.
+- Captures dated consumer testimony from consumer commissions, review platforms, app stores, Reddit and news interviews, tagged by failure mode (denied check-in, room mismatch, cleanliness, safety, extra charges, refund delay, support, maintenance, overbooking).
+- Public reviews and individual cases are treated as qualitative warning signals, not representative population statistics. Complaint counts must be normalised by booking/room-night denominators wherever available; closure rates are not customer satisfaction.
