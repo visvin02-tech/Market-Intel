@@ -26,7 +26,7 @@ def test_anchor_allocation_is_not_live_qib_confirmation():
         qib={"stage": "PRE_OPEN_ANCHOR", "anchor_allocation_inr": 500000000,
              "anchor_investor_count": 20, "source_as_of": datetime.now(timezone.utc).isoformat()})
     result = assess(req)
-    assert result["qib_analysis"]["verified_live_qib_signal"] is False
+    assert result["qib_analysis"]["positive_qib_confirmation"] is False
     assert "ANCHOR SIGNAL ONLY" in result["qib_analysis"]["interpretation"]
 
 def test_live_qib_requires_non_anchor_verification_and_timestamp():
@@ -37,8 +37,19 @@ def test_live_qib_requires_non_anchor_verification_and_timestamp():
              "qib_bid_value_inr": 1000000000, "qib_allocation_value_inr": 500000000,
              "non_anchor_qib_demand_verified": True, "source_as_of": now})
     result = assess(req)
-    assert result["qib_analysis"]["verified_live_qib_signal"] is True
+    assert result["qib_analysis"]["positive_qib_confirmation"] is True
     assert result["evidence_complete"] is True
 
 def test_gmp_not_a_scoring_dimension():
     assert "gmp" not in WEIGHTS
+
+def test_zero_live_qib_subscription_is_not_positive_confirmation():
+    now = datetime.now(timezone.utc).isoformat()
+    req = IpoDemandRequest(company="Example Ltd", ipo_stage="OPEN",
+        scores=all_scores(), evidence=evidence(),
+        qib={"stage": "DAY1", "qib_subscription_x": 0.0,
+             "non_anchor_qib_demand_verified": True, "source_as_of": now})
+    result = assess(req)
+    assert result["qib_analysis"]["verified_live_qib_data"] is True
+    assert result["qib_analysis"]["positive_qib_confirmation"] is False
+    assert "BELOW 1.0x" in result["qib_analysis"]["interpretation"]
