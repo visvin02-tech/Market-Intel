@@ -13,7 +13,7 @@ All POST routes inherit MarketIntel's Bearer-token middleware.
 ## Sources and access
 - NSE daily equity prices use the exchange-published full bhavcopy archive at `nsearchives.nseindia.com/products/content/sec_bhavdata_full_DDMMYYYY.csv`.
 - NSE and BSE corporate-filing adapters accept normalized JSON feeds configured through `MARKETINTEL_NSE_FILINGS_JSON_URL` and `MARKETINTEL_BSE_FILINGS_JSON_URL`. Records must link to the corresponding official exchange domain.
-- BSE EOD data uses `MARKETINTEL_BSE_EOD_JSON_URL`, an authorized BSE or licensed-vendor normalized JSON endpoint. BSE information products and historical data are subscription products; no access control is bypassed.
+- BSE EOD data uses `MARKETINTEL_BSE_EOD_JSON_URL`, an authorized BSE or licensed-vendor normalized JSON endpoint. BSE information products and historical data are subscription products; no access control is bypassed. If a licensed provider hosts the normalized feed, explicitly allowlist its hostname in `MARKETINTEL_EXCHANGE_PROVIDER_HOSTS` (comma-separated); filing records must still link to the official exchange domain.
 - Provider JSON schemas: `{"bars":[{"symbol":"ABC","trade_date":"YYYY-MM-DD","open":1,"high":1,"low":1,"close":1,"volume":100,"source_url":"https://www.bseindia.com/..."}]}`; filing schema is `{"items":[{"symbol":"ABC","event_id":"stable-id","category":"RESULTS","headline":"...","details":"...","source_url":"https://www.bseindia.com/...","published_at":"ISO-8601-with-zone","observed_at":"ISO-8601-with-zone","source_class":"EXCHANGE_FILING","primary_source":true}]}`.
 - Configure only HTTPS URLs. The adapter validates the exchange host; it does not crawl arbitrary pages.
 
