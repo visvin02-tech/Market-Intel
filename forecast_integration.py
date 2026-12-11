@@ -98,6 +98,30 @@ async def forecast_scenarios(request: FastAPIRequest):
     }
 
 
+@router.get("/validation/factor-requirements")
+def forecast_factor_requirements():
+    return {
+        "integration": "marketintel-forecast-engine",
+        "result": _forward("/validation/factor-requirements"),
+        "decision_use": "research_only",
+    }
+
+
+@router.post("/validation/walk-forward")
+async def forecast_walk_forward_validation(request: FastAPIRequest):
+    payload = await request.json()
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=422, detail="JSON object required.")
+    result = _forward("/validation/walk-forward", "POST", payload)
+    return {
+        "integration": "marketintel-forecast-engine",
+        "result": result,
+        "decision_use": "historical_model_validation_only",
+        "eligible_for_live_trading": False,
+        "warning": "Historical validation does not authenticate source data or establish future profitability. Keep NO_TRADE until independent source, calibration and risk gates pass.",
+    }
+
+
 @router.post("/decision")
 def forecast_decision_disabled():
     raise HTTPException(status_code=409, detail={
