@@ -35,7 +35,7 @@ def test_live_qib_requires_non_anchor_verification_and_timestamp():
         scores=all_scores(), evidence=evidence(),
         qib={"stage": "DAY1", "qib_subscription_x": 2.1,
              "qib_bid_value_inr": 1000000000, "qib_allocation_value_inr": 500000000,
-             "non_anchor_qib_demand_verified": True, "source_as_of": now})
+             "non_anchor_qib_demand_verified": True, "source_as_of": now, "source_url": "https://www.nseindia.com/ipo-subscription"})
     result = assess(req)
     assert result["qib_analysis"]["positive_qib_confirmation"] is True
     assert result["evidence_complete"] is True
@@ -49,7 +49,8 @@ def test_zero_live_qib_subscription_is_not_positive_confirmation():
         scores=all_scores(), evidence=evidence(),
         qib={"stage": "DAY1", "qib_subscription_x": 0.0, "qib_bid_value_inr": 0.0,
              "qib_allocation_value_inr": 500000000,
-             "non_anchor_qib_demand_verified": True, "source_as_of": now})
+             "non_anchor_qib_demand_verified": True, "source_as_of": now,
+             "source_url": "https://www.nseindia.com/ipo-subscription"})
     result = assess(req)
     assert result["qib_analysis"]["verified_live_qib_data"] is True
     assert result["qib_analysis"]["positive_qib_confirmation"] is False
