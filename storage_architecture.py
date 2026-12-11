@@ -110,7 +110,8 @@ def archive_exchange_bars(
                 source_url VARCHAR, ingested_at VARCHAR
             )""")
             db.executemany("INSERT INTO bars VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", values)
-            db.execute("COPY bars TO ? (FORMAT PARQUET, COMPRESSION ZSTD)", [str(output)])
+            safe_output = str(output).replace("'", "''")
+            db.execute(f"COPY bars TO '{safe_output}' (FORMAT PARQUET, COMPRESSION ZSTD)")
         finally:
             db.close()
 
