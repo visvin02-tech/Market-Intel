@@ -78,3 +78,15 @@ See `EXCHANGE_INGESTION_BACKTESTING.md` for schemas, source rules and limitation
 - The proxy uses `MARKETINTEL_FORECAST_ENGINE_URL` when configured, otherwise the existing forecast service URL. Upstream failures return explicit 502/503 responses; no fallback or fabricated forecast is produced.
 - Model outputs are research-only. Trade decisions must still pass MarketIntel's independent evidence checks and `/api/trade/preflight`. No broker orders are placed.
 - The forecast engine remains a separate Render service; its own deployment and live health must be verified independently before this integration is considered operational.
+
+
+## MarketIntel V18 — Neural Intelligence Engine (additive integration)
+- /neural serves the V18 Neural Intelligence workspace; /api/neural/health reports the mounted specialist layer.
+- Neural Link foundation: dated event ledger, entity relationship graph, bounded scenario propagation, research-quality gate, auditable neural memory, instrument classification, ETF diagnostics and broker-comparison intake.
+- Specialist domains: Macro, Fundamental, Technical, Sector, News, Risk, Scenario, Decision, ETF, Broker and Instrument.
+- V18 schema uses the existing application's connect() adapter and follows the configured application database; it does not create a second database or bypass the V13 schema bootstrap.
+- API routes: POST/GET /api/neural/events, POST /api/neural/edges, GET /api/neural/graph, POST /api/neural/scenarios/propagate, POST /api/neural/research/quality, POST /api/neural/instruments/classify, POST /api/neural/etf/diagnostic, POST /api/neural/brokers/compare, POST/GET /api/neural/memory, GET /api/neural/runs.
+- All write routes require the existing MARKETINTEL_API_TOKEN. Evidence references must be HTTPS. Event/edge verification labels are supplied workflow states, not cryptographic proof.
+- Scenario propagation is illustrative graph arithmetic, not a probability forecast. The quality gate measures submitted coverage and returns NO_TRADE when required evidence is missing. ETF and broker endpoints do not rank incomplete or non-comparable submissions.
+- This is the V18 integration foundation, not a claim that all autonomous agents or live source connectors are operational. Automated market data ingestion, source authenticity/independence verification, trained historical calibration, streaming workers/Redis, and broker execution remain separate work; broker execution stays disabled.
+- Run tests with pytest -q; V18 regression tests cover additive mounting, persistence through the existing adapter, evidence URL validation and fail-closed behaviour.
