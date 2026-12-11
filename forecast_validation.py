@@ -70,7 +70,7 @@ def evaluate_forecasts(
         actual, predicted, prob = float(row["actual_return"]), float(row["predicted_return"]), float(row["probability_up"])
         if target <= origin:
             raise ValueError("Every target_timestamp must be later than forecast_origin.")
-        if not (-1.0 <= prob <= 1.0):
+        if not (0.0 <= prob <= 1.0):
             raise ValueError("probability_up must be between 0 and 1.")
         if not all(map(lambda x: x == x and abs(x) != float("inf"), (actual, predicted, prob))):
             raise ValueError("Forecast values must be finite.")
