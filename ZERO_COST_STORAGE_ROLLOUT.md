@@ -35,6 +35,7 @@ to the archive bucket. Do not expose connection strings in logs or support reque
    a fallback to ephemeral SQLite or a fabricated successful archive.
 
 ## API
+- Archive snapshots are immutable/content-addressed; configure an R2 lifecycle policy separately if retention costs need a hard cap.
 - `GET /api/storage/health`: reports configured/missing state without secret values.
 - `POST /api/storage/archive/exchange-bars?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD&exchange=NSE`:
   writes at most 50,000 PostgreSQL rows to a content-addressed Parquet object in R2.
