@@ -1,7 +1,7 @@
 import unittest
 import numpy as np
 import pandas as pd
-from forecast_validation import ValidationRequest,evaluate_walk_forward,_validate_input
+from forecast_validation import ValidationRequest,evaluate_walk_forward,_validate_input,_features,_attach_factors
 
 def make_bars(n=900,seed=21):
     rng=np.random.default_rng(seed); shock=rng.normal(.0004,.012,n); ret=np.zeros(n)
@@ -17,6 +17,21 @@ class Tests(unittest.TestCase):
         self.assertEqual(r["status"],"EVALUATED"); self.assertEqual(r["observations"]["folds"],4)
         self.assertIn("roc_auc",r["classification_metrics"]); self.assertIn("mae",r["return_regression_metrics"])
         self.assertFalse(r["eligible_for_live_trading"])
+    def test_point_in_time_factor_join_never_uses_future_publication(self):
+        bars=make_bars(40)
+        frame=_features(_validate_input(bars))
+        factor=[{"available_at":bars[15]["timestamp"],"benchmark_return":0.012}]
+        joined,used=_attach_factors(frame,factor)
+        self.assertIn("benchmark_return",used)
+        self.assertTrue(pd.isna(joined.loc[14,"benchmark_return"]))
+        self.assertAlmostEqual(joined.loc[15,"benchmark_return"],0.012)
+        self.assertAlmostEqual(joined.loc[25,"benchmark_return"],0.012)
+    def test_factor_features_enter_walk_forward_model(self):
+        bars=make_bars()
+        factors=[{"available_at":b["timestamp"],"benchmark_return":0.001*np.sin(i/10),"sector_return":0.001*np.cos(i/9)} for i,b in enumerate(bars)]
+        result=evaluate_walk_forward(ValidationRequest(bars=bars,factor_rows=factors,data_source="synthetic-unit-test"))
+        self.assertIn("benchmark_return",result["design"]["features"])
+        self.assertIn("sector_return",result["design"]["point_in_time_factor_features"])
     def test_unsorted(self):
         b=make_bars(30); b[0],b[1]=b[1],b[0]
         with self.assertRaises(ValueError): _validate_input(b)
