@@ -17,6 +17,7 @@ from readiness import router as readiness_router
 from trade_workflow import router as trade_router
 from decision_scenarios import router as decision_scenarios_router
 from marketintel_market_sensing import router as market_sensing_router
+from pre_inflection_intelligence import router as pre_inflection_router
 app.include_router(consumer_voc_router)
 app.include_router(ipo_router)
 app.include_router(ipo_feed_router)
@@ -26,6 +27,7 @@ app.include_router(readiness_router)
 app.include_router(trade_router)
 app.include_router(decision_scenarios_router)
 app.include_router(market_sensing_router)
+app.include_router(pre_inflection_router)
 DB_PATH = os.getenv("MARKETINTEL_DB", "marketintel_v12.db")
 
 @app.middleware("http")
@@ -92,7 +94,7 @@ def dashboard():
 
 @app.get("/api/health")
 def health():
-    return {"status":"ok","service":"MarketIntel","version":"12.8.0","direction_api":"ready","decision_scenarios":"probability-weighted apply/buy vs wait vs avoid; evidence-gated","consumer_voc":"testimony review API ready","ipo_decision_engine":"evidence-gated candidate comparison; public NSE/BSE feed adapter enabled; live source reachability available at /api/ipo/feed","database":"postgres_configured" if os.getenv("DATABASE_URL") else "sqlite_ephemeral","market_data":"provider configured; live validation at /api/market-data/snapshot" if os.getenv("MARKET_DATA_JSON_URL") else "NOT CONNECTED","api_token":"configured" if os.getenv("MARKETINTEL_API_TOKEN") else "MISSING","dashboard":"/dashboard","trade_workflow":"fail-closed preflight only; no broker orders","market_sensing":"/api/market-sensing/health","market_sensing_status":"mounted; inputs remain evidence-gated"}
+    return {"status":"ok","service":"MarketIntel","version":"12.8.0","direction_api":"ready","decision_scenarios":"probability-weighted apply/buy vs wait vs avoid; evidence-gated","consumer_voc":"testimony review API ready","ipo_decision_engine":"evidence-gated candidate comparison; public NSE/BSE feed adapter enabled; live source reachability available at /api/ipo/feed","database":"postgres_configured" if os.getenv("DATABASE_URL") else "sqlite_ephemeral","market_data":"provider configured; live validation at /api/market-data/snapshot" if os.getenv("MARKET_DATA_JSON_URL") else "NOT CONNECTED","api_token":"configured" if os.getenv("MARKETINTEL_API_TOKEN") else "MISSING","dashboard":"/dashboard","trade_workflow":"fail-closed preflight only; no broker orders","market_sensing":"/api/market-sensing/health","market_sensing_status":"mounted; inputs remain evidence-gated","pre_inflection":"/api/pre-inflection/health","pre_inflection_status":"evidence-scoring API mounted; live discovery not connected"}
 
 @app.get("/api/intelligence/directions")
 def list_directions(domain: str|None=None, limit: int=50):
