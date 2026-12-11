@@ -44,6 +44,7 @@ The endpoint computes from supplied analyst inputs. It does not independently va
 
 ## Exchange Evidence Ingestion & Historical Backtesting
 - GET `/api/exchange-intelligence/health`; POST `/api/exchange-intelligence/ingest/run`, `/ingest/bars`, `/ingest/evidence`.
+- POST `/api/exchange-intelligence/ingest/nse-history` backfills bounded historical NSE daily bhavcopy windows.
 - GET `/api/backtest/health`; POST `/api/backtest/run`.
 - NSE official daily full-bhavcopy ingestion is wired. BSE EOD and NSE/BSE filing feeds require authorized HTTPS JSON endpoints configured in Render (`MARKETINTEL_BSE_EOD_JSON_URL`, `MARKETINTEL_NSE_FILINGS_JSON_URL`, `MARKETINTEL_BSE_FILINGS_JSON_URL`). Provider hosts must be explicitly allowlisted with `MARKETINTEL_EXCHANGE_PROVIDER_HOSTS`.
 - GitHub Actions schedule calls the protected ingestion endpoint at 21:30 IST on weekdays; configure repository secret `MARKETINTEL_API_TOKEN` and matching Render token.
