@@ -279,6 +279,39 @@ def run_ingestion():
     output["trade_gate"] = "NO TRADE" if output["status"] != "SUCCESS" else "DATA_INGESTED_REQUIRES_EVIDENCE_VERIFICATION"
     return output
 
+class NSEHistoryRequest(BaseModel):
+    start_date: str
+    end_date: str
+    max_sessions: int = Field(default=10, ge=1, le=30)
+
+@router.post("/ingest/nse-history")
+def ingest_nse_history(req: NSEHistoryRequest):
+    """Bounded historical bhavcopy backfill; repeat with the next date window."""
+    start, end = date.fromisoformat(_parse_date(req.start_date)), date.fromisoformat(_parse_date(req.end_date))
+    if start >= end or (end-start).days > 365:
+        raise HTTPException(422, "Choose an ordered date range no longer than 366 calendar days.")
+    if end > date.today():
+        raise HTTPException(422, "Historical backfill end_date cannot be in the future.")
+    output = {"exchange": "NSE", "requested_start": start.isoformat(),
+              "requested_end": end.isoformat(), "days_checked": 0,
+              "trading_days_attempted": 0, "rows_ingested": 0, "errors": []}
+    day = start
+    while day <= end and output["trading_days_attempted"] < req.max_sessions:
+        if day.weekday() < 5:
+            output["trading_days_attempted"] += 1
+            try:
+                rows, meta = _nse_bhavcopy(day)
+                saved = _upsert_bars(rows)
+                output["rows_ingested"] += saved["accepted_rows"]
+            except Exception as exc:
+                output["errors"].append({"date": day.isoformat(), "reason": str(exc)})
+        output["days_checked"] += 1
+        day += timedelta(days=1)
+    output["next_start_date"] = day.isoformat() if day <= end else None
+    output["status"] = "PARTIAL" if output["errors"] else "SUCCESS"
+    output["persistence"] = "PostgreSQL" if os.getenv("DATABASE_URL") else "SQLite (ephemeral on Render)"
+    return output
+
 @router.get("/health")
 def exchange_health():
     c, pg = _db()
@@ -358,8 +391,8 @@ def _run_symbol(rows, req, costs):
     avg = sum(rets)/len(rets)
     variance = sum((x-avg)**2 for x in rets)/len(rets)
     sharpe = (avg / (variance**0.5) * (252/req.holding_days)**0.5) if variance > 1e-12 else None
-    first = datetime.fromisoformat(trades[0]["entry_date"])
-    last = datetime.fromisoformat(trades[-1]["exit_date"])
+    first = datetime.fromisoformat(rows[split]["trade_date"])
+    last = datetime.fromisoformat(rows[-1]["trade_date"])
     years = max((last-first).days/365.25, 1/252)
     cagr = (equity ** (1/years)-1)*100 if equity > 0 else -100
     return {"status": "BACKTESTED", "bars": n, "train_bars": split,
