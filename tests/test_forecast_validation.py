@@ -27,5 +27,5 @@ class Tests(unittest.TestCase):
         b=make_bars(30); b[5]["high"]=b[5]["close"]-1
         with self.assertRaises(ValueError): _validate_input(b)
     def test_insufficient_history(self):
-        with self.assertRaises(ValueError): evaluate_walk_forward(ValidationRequest(bars=make_bars(625),data_source="synthetic-unit-test"))
+        with self.assertRaises(ValueError): evaluate_walk_forward(ValidationRequest(bars=make_bars(625),data_source="synthetic-unit-test",test_size=81))
 if __name__=="__main__": unittest.main()
