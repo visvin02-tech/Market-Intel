@@ -47,7 +47,8 @@ def test_zero_live_qib_subscription_is_not_positive_confirmation():
     now = datetime.now(timezone.utc).isoformat()
     req = IpoDemandRequest(company="Example Ltd", ipo_stage="OPEN",
         scores=all_scores(), evidence=evidence(),
-        qib={"stage": "DAY1", "qib_subscription_x": 0.0,
+        qib={"stage": "DAY1", "qib_subscription_x": 0.0, "qib_bid_value_inr": 0.0,
+             "qib_allocation_value_inr": 500000000,
              "non_anchor_qib_demand_verified": True, "source_as_of": now})
     result = assess(req)
     assert result["qib_analysis"]["verified_live_qib_data"] is True
