@@ -10,18 +10,18 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LogisticRegression
 
 app=FastAPI(title="MarketIntel Forecast Engine",version="0.3.0",description="Research forecasting and chronological validation; no live feed or order execution.")
-from forecast_validation import router as validation_router
+from forecast_validation import router as validation_router, ValidationRequest, evaluate_walk_forward
 app.include_router(validation_router)
 FEATURES=["ret_1","ret_5","ret_20","ma_20_gap","ma_50_gap","rsi_14","volatility_20","volume_z_20","atr_proxy"]
 
 class Bar(BaseModel):
-    timestamp:str|None=None
+    timestamp:str
     close:float=Field(gt=0)
     high:float=Field(gt=0)
     low:float=Field(gt=0)
     volume:float=Field(ge=0)
 class TechnicalRequest(BaseModel):
-    bars:list[Bar]=Field(min_length=80)
+    bars:list[Bar]=Field(min_length=625)
     horizon_bars:int=Field(default=5,ge=1,le=60)
 class Scenario(BaseModel):
     name:str
@@ -58,14 +58,61 @@ def features(df):
 def technical(req:TechnicalRequest):
     df=pd.DataFrame([b.model_dump() for b in req.bars])
     if (df.high<df.low).any(): raise HTTPException(422,"Invalid OHLC: high below low")
+    # Mandatory nested time-ordered validation before any model probability is emitted.
+    try:
+        validation=evaluate_walk_forward(ValidationRequest(
+            bars=[b.model_dump() for b in req.bars],
+            data_source="caller_supplied_unverified",
+            horizon_bars=req.horizon_bars,
+            n_splits=4,
+            min_train_size=300,
+            test_size=80,
+            transaction_cost_bps=20.0,
+        ))
+    except ValueError as exc:
+        raise HTTPException(422,detail={"code":"FORECAST_VALIDATION_INPUT_REJECTED","message":str(exc)}) from exc
+    if validation.get("validation_decision") != "PASS_RESEARCH_BENCHMARKS":
+        return {
+            "status":"ABSTAIN",
+            "reason":"Chronological out-of-sample research gates did not all pass.",
+            "validation_decision":validation.get("validation_decision"),
+            "validation_metrics":{
+                "roc_auc":validation.get("classification_metrics",{}).get("roc_auc"),
+                "brier":validation.get("classification_metrics",{}).get("brier"),
+                "brier_skill":validation.get("classification_metrics",{}).get("brier_skill"),
+                "return_skill_vs_zero":validation.get("return_regression_metrics",{}).get("skill_vs_zero"),
+                "net_strategy_return":validation.get("strategy_diagnostic",{}).get("compounded_strategy_return"),
+                "buy_hold_return":validation.get("strategy_diagnostic",{}).get("compounded_buy_hold_same_origins"),
+            },
+            "eligible_for_live_trading":False,
+            "action":"NO_TRADE",
+        }
     x=features(df); x["target"]=(x.close.shift(-req.horizon_bars)/x.close-1>0).astype(int)
     train=x.iloc[:-req.horizon_bars].dropna(subset=FEATURES+["target"])
     latest=x.dropna(subset=FEATURES).tail(1)
     if len(train)<250 or train.target.nunique()<2 or latest.empty:
-        return {"status":"ABSTAIN","reason":"Insufficient history or target classes","observations":len(train)}
+        return {"status":"ABSTAIN","reason":"Insufficient history or target classes","observations":len(train),"action":"NO_TRADE"}
     model=make_pipeline(SimpleImputer(strategy="median"),StandardScaler(),LogisticRegression(max_iter=1500,class_weight="balanced"))
     model.fit(train[FEATURES],train.target); p=float(model.predict_proba(latest[FEATURES])[0,1])
-    return {"status":"MODEL_OUTPUT_NOT_INVESTMENT_ADVICE","horizon_bars":req.horizon_bars,"probability_up":round(p,4),"probability_down":round(1-p,4),"signal":"BULLISH_BIAS" if p>=.55 else "BEARISH_BIAS" if p<=.45 else "NEUTRAL","features_as_of_index":str(latest.index[0]),"warning":"In-sample training baseline; validate with walk-forward tests and real costs before use."}
+    return {
+        "status":"MODEL_OUTPUT_NOT_INVESTMENT_ADVICE",
+        "horizon_bars":req.horizon_bars,
+        "probability_up":round(p,4),
+        "probability_down":round(1-p,4),
+        "signal":"BULLISH_BIAS" if p>=.55 else "BEARISH_BIAS" if p<=.45 else "NEUTRAL",
+        "validation_decision":validation["validation_decision"],
+        "validation_metrics":{
+            "roc_auc":validation["classification_metrics"]["roc_auc"],
+            "brier":validation["classification_metrics"]["brier"],
+            "brier_skill":validation["classification_metrics"]["brier_skill"],
+            "return_skill_vs_zero":validation["return_regression_metrics"]["skill_vs_zero"],
+            "net_strategy_return":validation["strategy_diagnostic"]["compounded_strategy_return"],
+            "buy_hold_return":validation["strategy_diagnostic"]["compounded_buy_hold_same_origins"],
+        },
+        "data_provenance":"CALLER_SUPPLIED_NOT_INDEPENDENTLY_AUTHENTICATED",
+        "eligible_for_live_trading":False,
+        "warning":"A research benchmark pass is not proof of future profitability, probability calibration, or authorization to trade.",
+    }
 
 @app.post("/forecast/scenarios")
 def scenarios(req:ScenarioRequest):
