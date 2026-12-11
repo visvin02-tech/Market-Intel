@@ -215,7 +215,8 @@ def add_event(req: EventIn):
 
 
 @router.get("/events")
-def list_events(limit: int = Query(default=50, ge=1, le=200)):
+def list_events(limit: int = 50):
+    limit = max(1, min(limit, 200))
     initialize_neural_schema()
     c = _db()
     try:
@@ -244,7 +245,8 @@ def add_edge(req: EdgeIn):
 
 
 @router.get("/graph")
-def get_graph(limit: int = Query(default=250, ge=1, le=1000)):
+def get_graph(limit: int = 250):
+    limit = max(1, min(limit, 1000))
     initialize_neural_schema()
     c = _db()
     try:
@@ -380,7 +382,8 @@ def add_memory(domain: str, subject: str, lesson: str, evidence: list[str] = [],
 
 
 @router.get("/memory")
-def list_memory(domain: str | None = None, limit: int = Query(default=50, ge=1, le=200)):
+def list_memory(domain: str | None = None, limit: int = 50):
+    limit = max(1, min(limit, 200))
     initialize_neural_schema()
     c = _db()
     try:
@@ -396,7 +399,8 @@ def list_memory(domain: str | None = None, limit: int = Query(default=50, ge=1, 
 
 
 @router.get("/runs")
-def list_runs(limit: int = Query(default=50, ge=1, le=200)):
+def list_runs(limit: int = 50):
+    limit = max(1, min(limit, 200))
     initialize_neural_schema()
     c = _db()
     try:
