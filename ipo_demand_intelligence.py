@@ -30,7 +30,7 @@ WEIGHTS = {
     "qib_demand_quality": 7,
     "institutional_diversity": 3,
     "fresh_issue_usefulness": 4,
-    "ofS_pressure": 3,
+    "ofs_pressure": 3,
     "governance_and_promoter_alignment": 7,
     "market_liquidity": 3,
 }
@@ -70,6 +70,7 @@ class QibSignals(BaseModel):
     anchor_lock_in_days: list[int] = Field(default_factory=list)
     non_anchor_qib_demand_verified: bool = False
     source_as_of: str = ""
+    source_url: str = ""
 
     @model_validator(mode="after")
     def validate_qib_timestamp(self):
@@ -77,6 +78,10 @@ class QibSignals(BaseModel):
             stamp = datetime.fromisoformat(self.source_as_of.replace("Z", "+00:00"))
             if stamp.tzinfo is None or stamp > datetime.now(timezone.utc):
                 raise ValueError("QIB source_as_of must be a timezone-aware, non-future timestamp.")
+        if self.source_url:
+            u = urlparse(self.source_url)
+            if u.scheme != "https" or (u.hostname or "").lower() not in {"nseindia.com", "www.nseindia.com", "bseindia.com", "www.bseindia.com"}:
+                raise ValueError("Live QIB source must be an official NSE or BSE HTTPS URL.")
         return self
 
 class IpoDemandRequest(BaseModel):
@@ -130,7 +135,7 @@ def assess(req: IpoDemandRequest) -> dict:
         and qib_age_hours is not None and qib_age_hours <= 6
         and q["qib_subscription_x"] is not None
         and q["qib_bid_value_inr"] is not None and q["qib_allocation_value_inr"] is not None
-        and qib_ratio_consistent and q["non_anchor_qib_demand_verified"]
+        and q["source_url"] and qib_ratio_consistent and q["non_anchor_qib_demand_verified"]
     )
     qib_positive = bool(qib_data_verified and q["qib_subscription_x"] >= 1.0)
     if q["stage"] == "PRE_OPEN_ANCHOR":
