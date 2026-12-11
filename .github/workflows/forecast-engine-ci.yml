@@ -40,7 +40,8 @@ jobs:
           FORECAST_URL: https://marketintel-forecast-engine.onrender.com
         run: |
           python - <<'PY'
-          import json, math, os, time, urllib.request, urllib.error\n          from datetime import datetime, timedelta
+          import json, math, os, time, urllib.request, urllib.error
+          from datetime import datetime, timedelta
           base = os.environ["FORECAST_URL"].rstrip("/")
           last_error = None
           health = None
