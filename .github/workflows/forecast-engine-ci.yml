@@ -82,6 +82,15 @@ jobs:
           if technical_result.get("status") == "MODEL_OUTPUT_NOT_INVESTMENT_ADVICE" and not {"probability_up","probability_down","signal"}.issubset(technical_result):
               raise SystemExit(f"Technical model response missing required fields: {technical_result}")
           print("LIVE_TECHNICAL_PASS", json.dumps(technical_result, sort_keys=True))
+          decision_req = urllib.request.Request(base + "/decision", data=json.dumps({}).encode(), headers={"Content-Type":"application/json","Accept":"application/json"}, method="POST")
+          try:
+              with urllib.request.urlopen(decision_req, timeout=20) as response:
+                  raise SystemExit(f"Unsafe decision endpoint unexpectedly returned HTTP {response.status}")
+          except urllib.error.HTTPError as exc:
+              detail = json.loads(exc.read().decode("utf-8")).get("detail", {})
+              if exc.code != 409 or detail.get("action") != "NO_TRADE" or detail.get("code") != "MODEL_DECISION_GATE_DISABLED":
+                  raise SystemExit(f"Decision endpoint did not fail closed: HTTP {exc.code}, {detail}")
+          print("LIVE_DECISION_DISABLED_PASS")
           print("LIVE_FORECAST_SERVICE_SMOKE_PASS")
           main_base = "https://marketintel-v12-o4qc.onrender.com"
           proxy_result = None
