@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse, FileResponse
 from pydantic import BaseModel, Field
 from marketintel_direction import build_direction
 
-app = FastAPI(title="MarketIntel", version="13.0.0")
+app = FastAPI(title="MarketIntel", version="18.0.0")
 from consumer_voc import router as consumer_voc_router
 from ipo_decision import router as ipo_router
 from ipo_demand_intelligence import router as ipo_demand_router
@@ -121,7 +121,7 @@ class DirectionRequest(BaseModel):
 
 @app.get("/")
 def root():
-    return {"service":"MarketIntel","version":"13.0.0","status":"running","dashboard":"/dashboard","docs":"/docs","health":"/api/health","market_open_verification":["/api/market-open/sources","/api/market-open/verify"],"readiness":"/api/system/readiness","trade_preflight":"/api/trade/preflight","decision_scenarios":"/api/decision/scenarios","exchange_intelligence":"/api/exchange-intelligence/health","backtesting":"/api/backtest/health","consumer_voc":["/api/consumer/testimony","/api/consumer/reviews/run","/api/consumer/problem-statements","/api/consumer/research-queue"],"ipo":["/api/ipo/health","/api/ipo/feed","/api/ipo/feed/health","/api/ipo/feed/refresh","/api/ipo/apply-vs-wait","/api/ipo/rank","/api/ipo/demand-health","/api/ipo/demand-assessment"]}
+    return {"service":"MarketIntel","version":"18.0.0","status":"running","dashboard":"/dashboard","docs":"/docs","health":"/api/health","market_open_verification":["/api/market-open/sources","/api/market-open/verify"],"readiness":"/api/system/readiness","trade_preflight":"/api/trade/preflight","decision_scenarios":"/api/decision/scenarios","exchange_intelligence":"/api/exchange-intelligence/health","backtesting":"/api/backtest/health","consumer_voc":["/api/consumer/testimony","/api/consumer/reviews/run","/api/consumer/problem-statements","/api/consumer/research-queue"],"ipo":["/api/ipo/health","/api/ipo/feed","/api/ipo/feed/health","/api/ipo/feed/refresh","/api/ipo/apply-vs-wait","/api/ipo/rank","/api/ipo/demand-health","/api/ipo/demand-assessment"]}
 
 @app.get("/dashboard")
 def dashboard():
