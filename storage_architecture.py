@@ -52,6 +52,94 @@ def storage_health():
     return storage_status()
 
 
+@router.post("/verify")
+def verify_storage_connections():
+    """Perform live, read-only connectivity checks without exposing credentials."""
+    result = {
+        "database": {"configured": False, "connected": False, "schema_ready": False},
+        "r2": {"configured": False, "connected": False, "bucket_accessible": False},
+        "overall": "NOT_CONNECTED",
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+    database_url = os.getenv("DATABASE_URL", "").strip()
+    result["database"]["configured"] = bool(database_url)
+    if database_url:
+        try:
+            import psycopg
+            with psycopg.connect(database_url, connect_timeout=8, sslmode="require") as conn:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT 1")
+                    cur.fetchone()
+                    cur.execute(
+                        "SELECT table_name FROM information_schema.tables "
+                        "WHERE table_schema = current_schema() AND table_name = 'mi_exchange_bars'"
+                    )
+                    result["database"]["schema_ready"] = cur.fetchone() is not None
+            result["database"]["connected"] = True
+        except Exception as exc:
+            result["database"]["error_class"] = type(exc).__name__
+
+    cfg = r2_config()
+    result["r2"]["configured"] = cfg["configured"]
+    if cfg["configured"]:
+        try:
+            import boto3
+            client = boto3.client(
+                "s3", endpoint_url=cfg["endpoint"],
+                aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"],
+                aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"],
+                region_name="auto",
+            )
+            client.head_bucket(Bucket=os.environ["R2_BUCKET"])
+            result["r2"]["connected"] = True
+            result["r2"]["bucket_accessible"] = True
+        except Exception as exc:
+            result["r2"]["error_class"] = type(exc).__name__
+
+    ready = (
+        result["database"]["connected"] and result["database"]["schema_ready"]
+        and result["r2"]["connected"] and result["r2"]["bucket_accessible"]
+    )
+    result["overall"] = "CONNECTED" if ready else "NOT_CONNECTED"
+    result["policy"] = "Read-only connectivity check; no migration, writes, or production cutover performed."
+    return result
+
+
+@router.get("/archive/verify")
+def verify_archive_object(object_key: str = Query(..., min_length=1, max_length=1024),
+                          expected_sha256: str = Query(..., min_length=64, max_length=64)):
+    """Verify existence and SHA-256 metadata of a previously archived object."""
+    if not re.fullmatch(r"[a-fA-F0-9]{64}", expected_sha256):
+        raise HTTPException(422, "expected_sha256 must be a 64-character hexadecimal digest.")
+    if not object_key.startswith("marketintel/exchange-bars/") or ".." in object_key.split("/"):
+        raise HTTPException(422, "Object key is outside the approved MarketIntel archive prefix.")
+    cfg = r2_config()
+    if not cfg["configured"]:
+        raise HTTPException(503, {"detail": "R2 archive is not configured", "missing": cfg["missing"]})
+    try:
+        import boto3
+        client = boto3.client(
+            "s3", endpoint_url=cfg["endpoint"],
+            aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"],
+            aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"],
+            region_name="auto",
+        )
+        meta = client.head_object(Bucket=os.environ["R2_BUCKET"], Key=object_key)
+    except Exception as exc:
+        raise HTTPException(502, "R2 object verification failed: " + type(exc).__name__)
+    actual = (meta.get("Metadata") or {}).get("sha256", "")
+    matches = actual.lower() == expected_sha256.lower()
+    return {
+        "exists": True, "sha256_metadata_present": bool(actual),
+        "sha256_matches": matches, "expected_sha256": expected_sha256.lower(),
+        "object_size_bytes": meta.get("ContentLength"),
+        "content_type": meta.get("ContentType"),
+        "verified_at": datetime.now(timezone.utc).isoformat(),
+        "status": "VERIFIED" if matches else "CHECKSUM_MISMATCH",
+    }
+
+
 @router.post("/archive/exchange-bars")
 def archive_exchange_bars(
     start_date: date = Query(...),
