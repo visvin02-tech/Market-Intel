@@ -21,7 +21,8 @@ FACTOR_CATALOG={
 }
 FACTOR_FIELDS=[v for group in FACTOR_CATALOG.values() for v in group]
 class ValidationRequest(BaseModel):
-    bars:list[dict[str,Any]]=Field(min_length=625)\n    factor_rows:list[dict[str,Any]]=Field(default_factory=list)
+    bars:list[dict[str,Any]]=Field(min_length=625)
+    factor_rows:list[dict[str,Any]]=Field(default_factory=list)
     data_source:str=Field(min_length=3,max_length=160)
     horizon_bars:int=Field(default=5,ge=1,le=60)
     n_splits:int=Field(default=4,ge=2,le=8)
