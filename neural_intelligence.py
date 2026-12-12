@@ -191,9 +191,9 @@ def neural_health():
         "specialists": SPECIALISTS,
         "capabilities": ["event_ledger", "relationship_graph", "scenario_propagation",
                          "research_quality_gate", "neural_memory", "instrument_classification",
-                         "etf_diagnostics", "broker_comparison"],
+                         "etf_diagnostics", "broker_comparison", "historical_only_predictive_decisions"],
         "limitations": ["no_live_feed_claim", "no_source_authentication", "no_probability_claim",
-                        "no_broker_execution"],
+                        "no_broker_execution", "historical_bars_require_independent_provenance"],
     }
 
 
