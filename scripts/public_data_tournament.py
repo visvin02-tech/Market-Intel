@@ -19,6 +19,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor, HistGradientBoostingClassifier, HistGradientBoostingRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, accuracy_score, brier_score_loss
+from sklearn.ensemble import ExtraTreesClassifier, ExtraTreesRegressor, GradientBoostingClassifier, GradientBoostingRegressor
 
 NSE_FULL = "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_{d}.csv"
 NSE_UDIFF = "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_{d}_F_0000.csv.zip"
@@ -189,6 +190,16 @@ def score_series(df, label, group, out_rows):
             "RANDOM_FOREST": ("forest", None),
             "HIST_GRADIENT_BOOSTING": ("hgb", None),
             "ARIMA_1_0_0": ("arima", None),
+            "EXTRA_TREES": ("extra_trees", None),
+            "GRADIENT_BOOSTING": ("gradient_boosting", None),
+            "XGBOOST": ("xgboost", None),
+            "LIGHTGBM": ("lightgbm", None),
+            "CATBOOST": ("catboost", None),
+            "AUTO_ARIMA": ("auto_arima", None),
+            "AUTO_ETS": ("auto_ets", None),
+            "THETA": ("theta", None),
+            "GARCH": ("garch", None),
+            "EGARCH": ("egarch", None),
         }
         for factor_set, cols in {
             "TECHNICAL_ONLY": [c for c in features if c not in {"nifty50_chg","usd_inr_chg","brent_chg","sp500_chg","vix_us_chg"}],
@@ -224,6 +235,55 @@ def score_series(df, label, group, out_rows):
                             clf.fit(Xtr,train.up); reg.fit(Xtr,ytr)
                             p_up = clf.predict_proba(Xte)[:,list(clf.classes_).index(1)]
                             pred = reg.predict(Xte)
+                        elif kind == "extra_trees":
+                            clf = make_pipeline(SimpleImputer(strategy="median"), ExtraTreesClassifier(n_estimators=180,min_samples_leaf=4,max_features="sqrt",class_weight="balanced",random_state=17,n_jobs=1))
+                            reg = make_pipeline(SimpleImputer(strategy="median"), ExtraTreesRegressor(n_estimators=180,min_samples_leaf=4,max_features="sqrt",random_state=17,n_jobs=1))
+                            clf.fit(Xtr,train.up); reg.fit(Xtr,ytr)
+                            p_up = clf.predict_proba(Xte)[:,list(clf.classes_).index(1)]; pred = reg.predict(Xte)
+                        elif kind == "gradient_boosting":
+                            clf = make_pipeline(SimpleImputer(strategy="median"), GradientBoostingClassifier(n_estimators=100,max_depth=2,learning_rate=.03,random_state=17))
+                            reg = make_pipeline(SimpleImputer(strategy="median"), GradientBoostingRegressor(n_estimators=100,max_depth=2,learning_rate=.03,loss="huber",random_state=17))
+                            clf.fit(Xtr,train.up); reg.fit(Xtr,ytr)
+                            p_up = clf.predict_proba(Xte)[:,list(clf.classes_).index(1)]; pred = reg.predict(Xte)
+                        elif kind in ("xgboost","lightgbm","catboost"):
+                            if kind == "xgboost":
+                                from xgboost import XGBClassifier, XGBRegressor
+                                clf=XGBClassifier(n_estimators=140,max_depth=3,learning_rate=.03,subsample=.8,colsample_bytree=.8,reg_lambda=5,eval_metric="logloss",random_state=17,n_jobs=1)
+                                reg=XGBRegressor(n_estimators=140,max_depth=3,learning_rate=.03,subsample=.8,colsample_bytree=.8,reg_lambda=5,random_state=17,n_jobs=1)
+                            elif kind == "lightgbm":
+                                from lightgbm import LGBMClassifier, LGBMRegressor
+                                clf=LGBMClassifier(n_estimators=140,max_depth=3,learning_rate=.03,num_leaves=7,verbosity=-1,random_state=17,n_jobs=1)
+                                reg=LGBMRegressor(n_estimators=140,max_depth=3,learning_rate=.03,num_leaves=7,verbosity=-1,random_state=17,n_jobs=1)
+                            else:
+                                from catboost import CatBoostClassifier, CatBoostRegressor
+                                clf=CatBoostClassifier(iterations=140,depth=4,learning_rate=.03,verbose=False,random_seed=17,thread_count=1,allow_writing_files=False)
+                                reg=CatBoostRegressor(iterations=140,depth=4,learning_rate=.03,verbose=False,random_seed=17,thread_count=1,allow_writing_files=False,loss_function="RMSE")
+                            imputer=SimpleImputer(strategy="median")
+                            A=imputer.fit_transform(Xtr); B=imputer.transform(Xte)
+                            clf.fit(A,train.up); reg.fit(A,ytr)
+                            p_up=clf.predict_proba(B)[:,list(clf.classes_).index(1)]; pred=reg.predict(B)
+                        elif kind in ("auto_arima","auto_ets","theta"):
+                            from statsforecast import StatsForecast
+                            from statsforecast.models import AutoARIMA, AutoETS, AutoTheta
+                            model_cls={"auto_arima":AutoARIMA,"auto_ets":AutoETS,"theta":AutoTheta}[kind]
+                            series=pd.DataFrame({"unique_id":"series","ds":pd.to_datetime(train.date),"y":train.close.astype(float)})
+                            model=model_cls(season_length=5) if kind=="auto_ets" else model_cls()
+                            sf=StatsForecast(models=[model],freq="B",n_jobs=1)
+                            sf.fit(series)
+                            fc=sf.predict(h=horizon)
+                            forecast_col=[z for z in fc.columns if z not in ("unique_id","ds")][0]
+                            terminal=float(fc[forecast_col].iloc[-1])
+                            pred=np.repeat(terminal/float(train.close.iloc[-1])-1,len(test_idx))
+                            p_up=np.repeat(float(np.mean(ytr>0)),len(test_idx))
+                        elif kind in ("garch","egarch"):
+                            from arch import arch_model
+                            returns=100*np.log(train.close.astype(float)).diff().dropna()
+                            vol_model=arch_model(returns,mean="AR",lags=1,vol="GARCH" if kind=="garch" else "EGARCH",p=1,o=0 if kind=="garch" else 1,q=1,dist="t",rescale=False)
+                            fit=vol_model.fit(disp="off",show_warning=False)
+                            fc=fit.forecast(horizon=horizon,reindex=False)
+                            mu=float(fc.mean.iloc[-1].sum())/100.0
+                            pred=np.repeat(float(np.expm1(mu)),len(test_idx))
+                            p_up=np.repeat(float(np.mean(ytr>0)),len(test_idx))
                         else:
                             from statsmodels.tsa.ar_model import AutoReg
                             r = np.log(train.close).diff().dropna()
@@ -336,7 +396,7 @@ def main():
         "failures":failures[:1000],
         "available_factor_groups":["price_volume","market_sector","global_macro"],
         "not_available_or_not_yet_point_in_time":["FII_DII_historical_flows","company_fundamentals_vintage","company_filings_event_timestamps","derivatives_OI_PCR_IV","historical_sector_constituent_mapping","split_dividend_total_return_adjustments","intraday_order_book"],
-        "model_candidates":{"executed":["MarketIntel Logistic/Ridge control","Random Forest","HistGradientBoosting","AR(1) return baseline"],"not_executed":["GARCH/EGARCH and HAR-RV: requires validated intraday/realized-volatility series","N-BEATS/N-HiTS/TFT/TCN: not yet provisioned in this lightweight reproducible runner","Chronos-3: separate large pretrained model runtime/weights not yet provisioned","TimesFM 3: separate license/runtime review required before use beyond research","TimeGPT 2.1: hosted API credentials and terms required"]},
+        "model_candidates":{"executed":["MarketIntel Logistic/Ridge control","Random Forest","HistGradientBoosting","AR(1) return baseline","Extra Trees","Gradient Boosting","XGBoost","LightGBM","CatBoost","StatsForecast AutoARIMA","StatsForecast AutoETS","StatsForecast AutoTheta","ARCH GARCH","ARCH EGARCH"],"registered_not_executed":["HAR-RV","N-BEATS","N-HiTS","TFT","TCN","Chronos-3","TimesFM 3","TimeGPT 2.1"],"registered_execution_blockers":{"HAR-RV":"Validated intraday realized-volatility observations are not in the EOD collector","N-BEATS/N-HiTS/TFT/TCN":"Separate NeuralForecast training experiment not yet provisioned in this CPU benchmark","Chronos-3":"Pretrained weights/runtime and reproducible version pin required","TimesFM 3":"Pretrained weights/runtime and reproducible version pin required","TimeGPT 2.1":"Hosted API key and acceptable API terms required"}},
         "limitations":["NSE bhavcopy is EOD and raw prices are not adjusted for corporate actions.",
                        "Top-five selection is retrospective and must not be interpreted as a prospective stock recommendation.",
                        "FRED macro series are secondary/official US Federal Reserve Economic Data, not RBI vintage data.",
