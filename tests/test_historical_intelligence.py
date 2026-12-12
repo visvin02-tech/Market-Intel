@@ -81,3 +81,11 @@ def test_hac_lower_bound_is_not_above_mean():
 def test_insufficient_history_rejected():
     with pytest.raises(ValueError):
         HistoricalDecisionRequest(symbol="TEST", bars=make_bars(599))
+
+
+def test_main_application_mounts_historical_only_routes():
+    from main import app as marketintel_app
+    paths = set(marketintel_app.openapi()["paths"])
+    assert "/api/historical/health" in paths
+    assert "/api/historical/decision" in paths
+    assert "/api/historical/decision/{symbol}" in paths
