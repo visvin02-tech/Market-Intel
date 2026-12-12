@@ -13,7 +13,7 @@ from math import sqrt
 from statistics import mean
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field, model_validator
 
 router = APIRouter(prefix="/api/historical", tags=["Historical Predictive Decisions"])
