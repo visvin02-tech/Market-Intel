@@ -159,7 +159,9 @@ def make_features(df, market, macro):
     for c in ("usd_inr","brent","sp500","vix_us","nifty50"):
         if c in x:
             x[f"{c}_chg"] = x[c].pct_change()
-    return x.replace([np.inf,-np.inf],np.nan)
+    for name in ("nifty50_chg","usd_inr_chg","brent_chg","sp500_chg","vix_us_chg"):
+        if name not in x: x[name] = np.nan
+    return x.replace([np.inf,-np.inf],np.nan).sort_values("date").ffill()
 
 def score_series(df, label, group, out_rows):
     df = df.sort_values("date").reset_index(drop=True)
@@ -167,6 +169,8 @@ def score_series(df, label, group, out_rows):
     features = ["ret1","ret5","ret20","ret60","ma20_gap","ma50_gap","vol20",
                 "nifty50_chg","usd_inr_chg","brent_chg","sp500_chg","vix_us_chg"]
     if "volume_z20" in df: features.append("volume_z20")
+    features = [c for c in features if c in df.columns and df[c].notna().mean() >= .20]
+    if len(features) < 4: return
     for horizon in (5,21):
         work = df.copy()
         work["target"] = work.close.shift(-horizon)/work.close-1
@@ -337,7 +341,7 @@ def main():
                        "Top-five selection is retrospective and must not be interpreted as a prospective stock recommendation.",
                        "FRED macro series are secondary/official US Federal Reserve Economic Data, not RBI vintage data.",
                        "This first run compares research baselines; it does not authorize production decisions.",
-                       "Long-horizon 252-session labels are not matured in the 2026 test period; this run is limited to 5/21-session horizons."]],
+                       "Long-horizon 252-session labels are not matured in the 2026 test period; this run is limited to 5/21-session horizons."],
         "source_urls":{"nse":"https://www.nseindia.com/all-reports","nifty_indices":"https://www.niftyindices.com/reports/historical-data","fred":"https://fred.stlouisfed.org/"},
     }
     (outdir/"coverage.json").write_text(json.dumps(coverage,indent=2))
