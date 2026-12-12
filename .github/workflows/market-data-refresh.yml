@@ -7,14 +7,12 @@ jobs:
   refresh-sources:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Validate required configuration
         env:
           API_TOKEN: ${{ secrets.MARKETINTEL_API_TOKEN }}
         run: |
-          if [ -z "$API_TOKEN" ]; then
-            echo "::error::MARKETINTEL_API_TOKEN is required; refusing to report a skipped refresh as success."
-            exit 1
-          fi
+          python -c 'import os; from market_data_refresh_guard import require_api_token; require_api_token(os.environ.get("API_TOKEN"))'
       - name: Refresh configured market/news adapters
         env:
           API_TOKEN: ${{ secrets.MARKETINTEL_API_TOKEN }}
