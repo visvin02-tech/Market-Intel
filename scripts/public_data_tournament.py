@@ -385,7 +385,25 @@ def main():
                 g=indices[indices["index"]==ix][["date","close"]].sort_values("date")
                 f=make_features(g,market,macro_wide)
                 score_series(f,str(ix),"MARKET_AND_SECTORS",results)
-    pd.DataFrame(results).to_csv(outdir/"model_factor_scorecard.csv",index=False)
+    scorecard=pd.DataFrame(results)
+    scorecard.to_csv(outdir/"model_factor_scorecard.csv",index=False)
+    implemented=["MI_LOGISTIC_RIDGE","RANDOM_FOREST","HIST_GRADIENT_BOOSTING","ARIMA_1_0_0","EXTRA_TREES","GRADIENT_BOOSTING","XGBOOST","LIGHTGBM","CATBOOST","AUTO_ARIMA","AUTO_ETS","THETA","GARCH","EGARCH"]
+    model_status=[]
+    scored=set(scorecard["model"].unique()) if not scorecard.empty else set()
+    for model in implemented:
+        model_status.append({"model":model,"status":"SCORED" if model in scored else "IMPLEMENTED_NO_VALID_SCORE",
+                             "scorecard_rows":int((scorecard["model"]==model).sum()) if not scorecard.empty else 0})
+    blocked={"HAR_RV":"Intraday realized-volatility data is not yet ingested; EOD proxy must not be mislabeled as true HAR-RV.",
+             "N_BEATS":"NeuralForecast training is not installed in this reproducible CPU run.",
+             "N_HITS":"NeuralForecast training is not installed in this reproducible CPU run.",
+             "TFT":"NeuralForecast training is not installed in this reproducible CPU run.",
+             "TCN":"NeuralForecast training is not installed in this reproducible CPU run.",
+             "CHRONOS_3":"Requires pinned pretrained weights/runtime; not loaded in this run.",
+             "TIMESFM_3":"Requires pinned pretrained weights/runtime and version/license verification; not loaded in this run.",
+             "TIMEGPT_2_1":"Requires user-authorized hosted API credentials and terms; no key is available to this runner."}
+    for model,reason in blocked.items():
+        model_status.append({"model":model,"status":"BLOCKED_NOT_EXECUTED","scorecard_rows":0,"reason":reason})
+    pd.DataFrame(model_status).to_csv(outdir/"model_execution_status.csv",index=False)
     coverage={
         "status":"COLLECTED_WITH_GAPS" if failures else "COLLECTED",
         "period":{"start":args.start,"end":args.end},
@@ -396,7 +414,7 @@ def main():
         "failures":failures[:1000],
         "available_factor_groups":["price_volume","market_sector","global_macro"],
         "not_available_or_not_yet_point_in_time":["FII_DII_historical_flows","company_fundamentals_vintage","company_filings_event_timestamps","derivatives_OI_PCR_IV","historical_sector_constituent_mapping","split_dividend_total_return_adjustments","intraday_order_book"],
-        "model_candidates":{"executed":["MarketIntel Logistic/Ridge control","Random Forest","HistGradientBoosting","AR(1) return baseline","Extra Trees","Gradient Boosting","XGBoost","LightGBM","CatBoost","StatsForecast AutoARIMA","StatsForecast AutoETS","StatsForecast AutoTheta","ARCH GARCH","ARCH EGARCH"],"registered_not_executed":["HAR-RV","N-BEATS","N-HiTS","TFT","TCN","Chronos-3","TimesFM 3","TimeGPT 2.1"],"registered_execution_blockers":{"HAR-RV":"Validated intraday realized-volatility observations are not in the EOD collector","N-BEATS/N-HiTS/TFT/TCN":"Separate NeuralForecast training experiment not yet provisioned in this CPU benchmark","Chronos-3":"Pretrained weights/runtime and reproducible version pin required","TimesFM 3":"Pretrained weights/runtime and reproducible version pin required","TimeGPT 2.1":"Hosted API key and acceptable API terms required"}},
+        "model_candidates":{"implemented_candidates":implemented,"scored_candidates":sorted(scored),"blocked_not_executed":blocked,"execution_status_file":"model_execution_status.csv","scoring_rule":"A candidate is marked SCORED only when at least one valid out-of-sample scorecard row exists."},
         "limitations":["NSE bhavcopy is EOD and raw prices are not adjusted for corporate actions.",
                        "Top-five selection is retrospective and must not be interpreted as a prospective stock recommendation.",
                        "FRED macro series are secondary/official US Federal Reserve Economic Data, not RBI vintage data.",
