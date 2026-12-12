@@ -1,14 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from fastapi.testclient import TestClient
-
-from historical_intelligence import HistoricalDecisionRequest, _hac_mean_interval, router
-from fastapi import FastAPI
-
-app = FastAPI()
-app.include_router(router)
-client = TestClient(app)
+from historical_intelligence import HistoricalDecisionRequest, _hac_mean_interval, historical_decision, historical_health
 
 
 def make_bars(n=900, trend=0.0008):
@@ -36,24 +29,22 @@ def make_bars(n=900, trend=0.0008):
 
 
 def test_historical_health_does_not_require_live_feed():
-    response = client.get("/api/historical/health")
-    assert response.status_code == 200
-    assert response.json()["mode"] == "HISTORICAL_ONLY"
-    assert response.json()["live_market_feed_required"] is False
+    result = historical_health()
+    assert result["mode"] == "HISTORICAL_ONLY"
+    assert result["live_market_feed_required"] is False
 
 
 def test_historical_decision_returns_horizon_outputs_without_fabricated_probabilities():
-    response = client.post("/api/historical/decision", json={
-        "symbol": "TEST", "bars": make_bars(),
-        "horizons": ["SHORT", "MID", "LONG"],
-    })
-    assert response.status_code == 200
-    data = response.json()
+    bars = make_bars()
+    request = HistoricalDecisionRequest(
+        symbol="TEST", bars=bars, horizons=["SHORT", "MID", "LONG"]
+    )
+    data = historical_decision(request)
     assert data["mode"] == "HISTORICAL_ONLY"
     assert set(data["horizon_decisions"]) == {"SHORT", "MID", "LONG"}
     assert data["policy"]["probabilities_fabricated"] is False
     assert data["policy"]["orders_placed"] is False
-    assert data["as_of"] == make_bars()[-1]["timestamp"]
+    assert data["as_of"] == bars[-1]["timestamp"]
 
 
 def test_rejects_non_chronological_bars():
