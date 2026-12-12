@@ -7,7 +7,8 @@ The output is a research decision, never an order instruction.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timezone, time as dt_time
+from zoneinfo import ZoneInfo
 from math import sqrt
 from statistics import mean
 from typing import Literal
@@ -231,3 +232,53 @@ def historical_decision(req: HistoricalDecisionRequest):
             "execution_status": "NOT_EXECUTABLE_WITHOUT_CURRENT_PRICE_AND_SEPARATE_ORDER_AUTHORIZATION",
         },
     }
+
+
+@router.get("/decision/{symbol}")
+def historical_decision_from_store(
+    symbol: str,
+    exchange: Literal["NSE", "BSE"] = "NSE",
+    horizon: Literal["SHORT", "MID", "LONG"] = "SHORT",
+    minimum_signals: int = 30,
+    cost_bps_round_trip: float = 20.0,
+):
+    """Run the historical model directly on already-ingested exchange EOD bars."""
+    from exchange_intelligence import _bars
+
+    clean_symbol = "".join(ch for ch in symbol.upper() if ch.isalnum() or ch in "._-")[:32]
+    if not clean_symbol:
+        from fastapi import HTTPException
+        raise HTTPException(422, "A valid exchange symbol is required.")
+    try:
+        rows = _bars(exchange, clean_symbol, "1900-01-01", "9999-12-31")
+    except Exception as exc:
+        from fastapi import HTTPException
+        raise HTTPException(503, "Historical bar store unavailable: " + type(exc).__name__) from exc
+    if len(rows) < 600:
+        from fastapi import HTTPException
+        raise HTTPException(422, {
+            "code": "INSUFFICIENT_HISTORICAL_BARS",
+            "symbol": clean_symbol, "exchange": exchange, "available_bars": len(rows),
+            "required_bars": 600,
+            "next_step": "Ingest at least 600 completed daily sessions using /api/exchange-intelligence/ingest/nse-history or the authorized exchange data adapter."
+        })
+    rows = rows[-10000:]
+    bars = []
+    for row in rows:
+        day = datetime.fromisoformat(str(row["trade_date"])).date()
+        timestamp = datetime.combine(day, dt_time(15, 30), tzinfo=ZoneInfo("Asia/Kolkata")).isoformat()
+        bars.append(DailyBar(
+            timestamp=timestamp, open=row["open"], high=row["high"], low=row["low"],
+            close=row["close"], volume=row["volume"]
+        ))
+    req = HistoricalDecisionRequest(
+        symbol=clean_symbol, bars=bars, horizons=[horizon],
+        minimum_signals=minimum_signals, cost_bps_round_trip=cost_bps_round_trip,
+        source_references=sorted({str(x.get("source_url", "")) for x in rows if x.get("source_url")})[:20]
+    )
+    result = historical_decision(req)
+    result["exchange"] = exchange
+    result["data_source"] = "MarketIntel exchange EOD historical store"
+    result["historical_rows_available"] = len(rows)
+    result["data_provenance"]["storage_source"] = "mi_exchange_bars"
+    return result
