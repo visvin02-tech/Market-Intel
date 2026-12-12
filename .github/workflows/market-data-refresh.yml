@@ -20,4 +20,4 @@ jobs:
           response=$(curl --fail-with-body --silent --show-error --max-time 30 \
             -X POST "https://marketintel-v12-o4qc.onrender.com/api/market-data/refresh" \
             -H "Authorization: Bearer $API_TOKEN" -H "Accept: application/json")
-          echo "$response" | python -m json.tool
+          printf '%s' "$response" | python -c 'import json,sys; from market_data_refresh_guard import require_fresh_price_response; count=require_fresh_price_response(json.load(sys.stdin)); print(f"Verified fresh connected price batch: {count} symbols.")'
