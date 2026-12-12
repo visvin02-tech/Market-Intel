@@ -150,7 +150,7 @@ jobs:
           python -m compileall -q . > barrier-results/final-compile.log 2>&1; c=$?
           PYTHONPATH=. python -c "import main, market_data_sources, ipo_decision" > barrier-results/final-import.log 2>&1; i=$?
           PYTHONPATH=. pytest -vv --tb=long > barrier-results/final-tests.log 2>&1; t=$?
-          python -c "from main import app; p=set(app.openapi()['paths']); required={'/api/market-data/status','/api/market-data/snapshot','/api/market-data/news','/api/market-data/refresh','/api/exchange-intelligence/health','/api/exchange-intelligence/ingest/run','/api/exchange-intelligence/ingest/nse-history','/api/backtest/health','/api/backtest/run','/api/historical/health','/api/historical/decision'}; assert required <= p, sorted(required-p)" > barrier-results/final-api.log 2>&1; a=$?
+          python -c "from main import app; p=set(app.openapi()['paths']); required={'/api/market-data/status','/api/market-data/snapshot','/api/market-data/news','/api/market-data/refresh','/api/exchange-intelligence/health','/api/exchange-intelligence/ingest/run','/api/exchange-intelligence/ingest/nse-history','/api/backtest/health','/api/backtest/run','/api/historical/health','/api/historical/decision','/api/historical/decision/{symbol}'}; assert required <= p, sorted(required-p)" > barrier-results/final-api.log 2>&1; a=$?
           printf 'compile=%s import=%s tests=%s api=%s\\n' "$c" "$i" "$t" "$a" | tee barrier-results/barrier3-summary.txt
           [ "$c" -eq 0 ] && [ "$i" -eq 0 ] && [ "$t" -eq 0 ] && [ "$a" -eq 0 ]
       - id: result
