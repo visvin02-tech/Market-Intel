@@ -7,23 +7,17 @@ jobs:
   refresh-sources:
     runs-on: ubuntu-latest
     steps:
-      - name: Check configuration
-        id: config
+      - uses: actions/checkout@v4
+      - name: Validate required configuration
         env:
           API_TOKEN: ${{ secrets.MARKETINTEL_API_TOKEN }}
         run: |
-          if [ -z "$API_TOKEN" ]; then
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::MARKETINTEL_API_TOKEN missing; source refresh skipped."
-          else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          fi
+          python -c 'import os; from market_data_refresh_guard import require_api_token; require_api_token(os.environ.get("API_TOKEN"))'
       - name: Refresh configured market/news adapters
-        if: steps.config.outputs.configured == 'true'
         env:
           API_TOKEN: ${{ secrets.MARKETINTEL_API_TOKEN }}
         run: |
           response=$(curl --fail-with-body --silent --show-error --max-time 30 \
             -X POST "https://marketintel-v12-o4qc.onrender.com/api/market-data/refresh" \
             -H "Authorization: Bearer $API_TOKEN" -H "Accept: application/json")
-          echo "$response" | python -m json.tool
+          printf '%s' "$response" | python -c 'import json,sys; from market_data_refresh_guard import require_fresh_price_response; count=require_fresh_price_response(json.load(sys.stdin)); print(f"Verified fresh connected price batch: {count} symbols.")'
