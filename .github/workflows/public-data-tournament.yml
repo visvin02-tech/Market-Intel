@@ -23,6 +23,8 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install requests numpy pandas scikit-learn statsmodels arch statsforecast xgboost lightgbm catboost
+      - name: Compile research runner
+        run: python -m py_compile scripts/public_data_tournament.py
       - name: Collect published data and run chronological benchmark
         run: |
           python scripts/public_data_tournament.py --start 2024-01-01 --end 2026-11-11 --out artifacts
