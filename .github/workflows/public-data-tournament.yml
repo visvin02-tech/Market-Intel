@@ -1,11 +1,8 @@
 name: Public-source India market model tournament
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - scripts/public_data_tournament.py
-      - scripts/marketintel_advanced_research.py
-      - .github/workflows/public-data-tournament.yml
+  push:
+    branches:
+      - research/public-market-data-tournament-2026
 permissions:
   contents: read
 concurrency:

@@ -149,6 +149,10 @@ def collect_nse_company_feeds(start=START,end=END):
     """Try official NSE announcement/results/corporate-action JSON routes and retain raw payloads."""
     sdate=start.strftime("%d-%m-%Y"); edate=end.strftime("%d-%m-%Y")
     base="https://www.nseindia.com/api/"
+    try:
+        S.get("https://www.nseindia.com",timeout=15)
+        S.get("https://www.nseindia.com/all-reports",timeout=15)
+    except Exception: pass
     endpoints={
       "corporate_announcements":f"corporates-announcements?index=equities&from_date={sdate}&to_date={edate}",
       "corporate_actions":f"corporates-corporateActions?index=equities&from_date={sdate}&to_date={edate}",
