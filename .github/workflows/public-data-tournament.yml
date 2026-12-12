@@ -20,13 +20,15 @@ jobs:
       - name: Install research dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install requests numpy pandas scikit-learn statsmodels arch statsforecast xgboost lightgbm catboost xlrd yfinance neuralforecast chronos-forecasting
+          pip install requests numpy pandas scikit-learn statsmodels arch statsforecast xgboost lightgbm catboost xlrd yfinance neuralforecast 'chronos-forecasting[extras]>=3.0' 'timesfm[torch]' nixtla
       - name: Compile research runner
-        run: python -m py_compile scripts/public_data_tournament.py
+        run: python -m py_compile scripts/public_data_tournament.py scripts/marketintel_advanced_research.py
       - name: Collect published data and run chronological benchmark
         run: |
           python scripts/public_data_tournament.py --start 2024-01-01 --end 2026-11-11 --out artifacts
       - name: Collect auxiliary datasets and execute advanced models
+        env:
+          TIMEGPT_API_KEY: ${{ secrets.TIMEGPT_API_KEY }}
         run: python scripts/marketintel_advanced_research.py
       - name: Upload raw observations, coverage audit and model scorecard
         if: always()
