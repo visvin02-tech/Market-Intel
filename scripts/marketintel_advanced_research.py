@@ -134,15 +134,28 @@ def collect_archive_pages():
     return status
 
 def collect_nse_company_feeds(start=START,end=END):
+    """Capture NSE filings and current FII/DII API snapshot; API snapshot is not backfill."""
+    flows={}
+    try:
+        S.get("https://www.nseindia.com",timeout=15)
+        S.get("https://www.nseindia.com/reports/fii-dii",timeout=15)
+        raw=get("https://www.nseindia.com/api/fiidiiTradeReact")
+        obj=json.loads(raw.decode("utf-8-sig"))
+        (OUT/"nse_fii_dii_recent_snapshot.json").write_text(json.dumps(obj,ensure_ascii=False))
+        flows={"status":"FETCHED_RECENT_ONLY","records":len(obj) if isinstance(obj,list) else None,
+               "warning":"NSE endpoint returns a recent rolling snapshot, not a complete historical backfill."}
+    except Exception as e:
+        flows={"status":"BLOCKED_OR_UNAVAILABLE","error":str(e)[:300]}
     """Try official NSE announcement/results/corporate-action JSON routes and retain raw payloads."""
     sdate=start.strftime("%d-%m-%Y"); edate=end.strftime("%d-%m-%Y")
     base="https://www.nseindia.com/api/"
     endpoints={
       "corporate_announcements":f"corporates-announcements?index=equities&from_date={sdate}&to_date={edate}",
       "corporate_actions":f"corporates-corporateActions?index=equities&from_date={sdate}&to_date={edate}",
-      "financial_results":f"corporates-financial-results?index=equities&from_date={sdate}&to_date={edate}&period=Quarterly",
+      "financial_results":f"integrated-filing-results?index=equities&from_date={sdate}&to_date={edate}",
+      "financial_results_legacy":f"corporates-financial-results?index=equities&from_date={sdate}&to_date={edate}&period=Quarterly",
     }
-    out={}
+    out={"fii_dii_recent":flows}
     for name,path in endpoints.items():
         try:
             raw=get(base+path)
@@ -317,7 +330,25 @@ def advanced_forecasts():
     except Exception as e: statuses.extend([{"model":m,"status":"BLOCKED_NOT_EXECUTED","reason":str(e)[:500]} for m in ["NBEATS","NHITS","TFT","TCN"]])
     # TimeGPT 2.1 is an authenticated hosted service; no credential is fabricated.
     if os.getenv("TIMEGPT_API_KEY"):
-        statuses.append({"model":"TIMEGPT_2_1","status":"API_KEY_PRESENT_NOT_YET_BENCHMARKED"})
+        try:
+            from nixtla import NixtlaClient
+            client=NixtlaClient(api_key=os.getenv("TIMEGPT_API_KEY"))
+            for name,g in folds.items():
+                y=g.close.astype(float).to_numpy()
+                for h in (5,21):
+                    for frac in (.70,.82):
+                        cut=int(len(y)*frac); train=pd.DataFrame({"unique_id":name,"ds":g.date.iloc[:cut],"y":y[:cut]})
+                        if cut<180 or len(y)<cut+h: continue
+                        try:
+                            fc=client.forecast(train,h=h,freq="B",model="timegpt-2.1")
+                            predcol=[c for c in fc.columns if c not in ("unique_id","ds")][0]
+                            forecast=float(fc[predcol].iloc[-1])
+                            actual=float(y[cut+h-1]/y[cut-1]-1); predicted=float(forecast/y[cut-1]-1)
+                            rows.append({"model":"TIMEGPT_2_1","series":name,"horizon":h,"origin_fraction":frac,
+                                         "actual_return":actual,"predicted_return":predicted,"abs_error":abs(actual-predicted),"device":"hosted_api"})
+                        except Exception as e: statuses.append({"model":"TIMEGPT_2_1","series":name,"horizon":h,"status":"FOLD_FAILED","reason":str(e)[:300]})
+            statuses.append({"model":"TIMEGPT_2_1","status":"EXECUTED_API"})
+        except Exception as e: statuses.append({"model":"TIMEGPT_2_1","status":"API_EXECUTION_FAILED","reason":str(e)[:500]})
     else:
         statuses.append({"model":"TIMEGPT_2_1","status":"BLOCKED_CREDENTIAL_REQUIRED","reason":"Set GitHub Actions secret TIMEGPT_API_KEY after obtaining authorized Nixtla access."})
     save_table(rows,"foundation_and_neural_scorecard.csv")

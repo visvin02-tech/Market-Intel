@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - scripts/public_data_tournament.py
+      - scripts/marketintel_advanced_research.py
       - .github/workflows/public-data-tournament.yml
 permissions:
   contents: read
