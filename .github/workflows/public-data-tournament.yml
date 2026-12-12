@@ -1,8 +1,5 @@
 name: Public-source India market model tournament
 on:
-  push:
-    branches:
-      - research/public-market-data-tournament-2026
   pull_request:
     branches: [main]
     paths:

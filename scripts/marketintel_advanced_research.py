@@ -15,7 +15,7 @@ import requests
 
 START = date(2024, 7, 8)
 END = date(2026, 11, 11)
-BASES = ["https://nsearchives.nseindia.com/content/fo/", "https://nsearchives.nseindia.com/content/fo/"]
+BASES = ["https://nsearchives.nseindia.com/content/fo/", "https://archives.nseindia.com/content/fo/"]
 UA = {"User-Agent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
       "Accept":"*/*","Referer":"https://www.nseindia.com/all-reports-derivatives"}
 OUT = Path("artifacts/advanced"); OUT.mkdir(parents=True, exist_ok=True)
@@ -23,14 +23,18 @@ S = requests.Session(); S.headers.update(UA)
 
 def get(url, tries=3):
     err=None
-    for i in range(tries):
-        try:
-            r=S.get(url,timeout=22)
-            r.raise_for_status()
-            if not r.content: raise ValueError("empty body")
-            return r.content
-        except Exception as e:
-            err=e; time.sleep(.5*(i+1))
+    candidates=[url]
+    if "nsearchives.nseindia.com" in url:
+        candidates.append(url.replace("nsearchives.nseindia.com","archives.nseindia.com"))
+    for candidate in candidates:
+        for i in range(tries):
+            try:
+                r=S.get(candidate,timeout=22)
+                r.raise_for_status()
+                if not r.content: raise ValueError("empty body")
+                return r.content
+            except Exception as e:
+                err=e; time.sleep(.5*(i+1))
     raise RuntimeError(str(err))
 
 def save_table(rows, name):
@@ -46,7 +50,7 @@ def pick(df, *names):
         if k in df.columns: return k
     return None
 
-def collect_fo(start=START,end=END):
+def collect_fo(target_symbols, start=START,end=END):
     """NSE UDiFF FO bhavcopy + participant files; legacy archive fallback."""
     daily=[]; participant=[]; failures=[]
     d=start
@@ -76,12 +80,12 @@ def collect_fo(start=START,end=END):
                     vol=pick(df,"TTLTRDQNTY","TOTTRDQTY","TOTALTRADEDQUANTITY")
                     opt=pick(df,"OPTNTP","OPTIONTYPE","OPTIONTYPE")
                     if not all([sym,oi,vol]): raise ValueError(f"unknown FO columns: {list(df.columns)[:25]}")
-                    keep=df[df[sym].astype(str).str.upper().isin(["NIFTY","BANKNIFTY","FINNIFTY","MIDCPNIFTY"])].copy()
+                    keep=df[df[sym].astype(str).str.upper().isin(set(x.upper() for x in target_symbols)|{"NIFTY","BANKNIFTY","FINNIFTY","MIDCPNIFTY"})].copy()
                     if keep.empty: keep=df.head(0).copy()
                     keep["source_date"]=d.isoformat(); keep["source_file"]=filename
                     for col in [oi,doi,vol]:
                         if col in keep: keep[col]=pd.to_numeric(keep[col],errors="coerce")
-                    grp=[sym]+([inst] if inst else [])
+                    grp=[sym]+([inst] if inst else [])+([opt] if opt else [])
                     agg=keep.groupby(grp,dropna=False).agg(
                       open_interest=(oi,"sum"), traded_quantity=(vol,"sum"),
                       change_open_interest=(doi,"sum") if doi else (oi,"sum")
@@ -250,7 +254,7 @@ def advanced_forecasts():
                         inp=pd.DataFrame({"item_id":[name]*len(train),"timestamp":g.date.iloc[:cut].values,"target":train})
                         pred=chrono.predict_df(inp,prediction_length=h,quantile_levels=[.5])
                         pcol="0.5" if "0.5" in pred else "predictions"
-                        forecast=float(pred[pcol].iloc[-h:].median())
+                        forecast=float(pred[pcol].iloc[-1])
                         actual=float(y[cut+h-1]/y[cut-1]-1)
                         predicted=float(forecast/y[cut-1]-1)
                         rows.append({"model":"CHRONOS3_TINY","series":name,"horizon":h,"origin_fraction":frac,
@@ -272,7 +276,7 @@ def advanced_forecasts():
                     if len(train)<180 or len(y)<cut+h: continue
                     try:
                         out=list(fm.predict_batch([train.astype(np.float32)],horizon=h,return_quantiles=True,use_symmetric_averaging=False))[0]
-                        forecast=float(np.median(out.forecast))
+                        forecast=float(out.forecast[-1])
                         actual=float(y[cut+h-1]/y[cut-1]-1); predicted=float(forecast/y[cut-1]-1)
                         rows.append({"model":"TIMESFM3","series":name,"horizon":h,"origin_fraction":frac,
                                      "actual_return":actual,"predicted_return":predicted,"abs_error":abs(actual-predicted),"device":device,
@@ -291,7 +295,7 @@ def advanced_forecasts():
                 for frac in (.70,.82):
                     cut=int(len(y)*frac)
                     if cut<180 or len(y)<cut+h: continue
-                    train=pd.DataFrame({"unique_id":name,"ds":g.date.iloc[:cut],"y":y[:cut]})
+                    train=pd.DataFrame({"unique_id":name,"ds":pd.date_range("2000-01-01",periods=cut,freq="D"),"y":y[:cut]})
                     configs=[
                       ("NBEATS",NBEATS(h=h,input_size=120,max_steps=60,learning_rate=1e-3,scaler_type="robust",random_seed=17)),
                       ("NHITS",NHITS(h=h,input_size=120,max_steps=60,learning_rate=1e-3,scaler_type="robust",random_seed=17)),
@@ -300,7 +304,7 @@ def advanced_forecasts():
                     ]
                     for model,instance in configs:
                         try:
-                            nf=NeuralForecast(models=[instance],freq="B")
+                            nf=NeuralForecast(models=[instance],freq="D")
                             nf.fit(df=train)
                             fc=nf.predict()
                             col=[c for c in fc.columns if c not in ("unique_id","ds")][0]
@@ -321,7 +325,6 @@ def advanced_forecasts():
     return {"series_tested":list(folds),"forecast_rows":len(rows),"model_status_rows":len(statuses)}
 
 def main():
-    aux=collect_fo()
     pages=collect_archive_pages()
     company=collect_nse_company_feeds()
     symbols=["^NSEI"]
@@ -331,6 +334,7 @@ def main():
         g=g.sort_values("date")
         if len(g)>100: stats.append((sym,float(g.volume.median())))
     symbols += [s for s,v in sorted(stats,key=lambda x:x[1],reverse=True)[:5]]
+    aux=collect_fo(symbols)
     intraday=collect_hourly_fallback(symbols)
     har=har_rv_benchmark()
     models=advanced_forecasts()
