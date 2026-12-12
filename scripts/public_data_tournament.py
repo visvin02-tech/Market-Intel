@@ -175,7 +175,11 @@ def score_series(df, label, group, out_rows):
         if len(work) < 130: continue
         # Expanding, chronological four-block evaluation. Each test origin is
         # spaced by the forecast horizon to avoid overlapping target windows.
-        n = len(work); test_starts = [max(100, int(n*.55)), int(n*.65), int(n*.75), int(n*.85)]
+        n = len(work); first = max(120, int(n*.48)); test_starts = []
+        cursor = first
+        while cursor + 60 < n - horizon and len(test_starts) < 4:
+            test_starts.append(cursor)
+            cursor += 75
         model_specs = {
             "MI_LOGISTIC_RIDGE": ("linear", None),
             "RANDOM_FOREST": ("forest", None),
@@ -192,7 +196,7 @@ def score_series(df, label, group, out_rows):
                 for start in test_starts:
                     if start >= n-2: continue
                     train = work.iloc[:start-horizon].copy()
-                    test_idx = list(range(start, min(start+20,n-horizon), horizon))
+                    test_idx = list(range(start, min(start+60,n-horizon), horizon))
                     if len(train)<80 or len(test_idx)<3: continue
                     Xtr, Xte = train[cols], work.iloc[test_idx][cols]
                     ytr, yte = train.target.values, work.iloc[test_idx].target.values
@@ -243,7 +247,7 @@ def score_series(df, label, group, out_rows):
 
 def main():
     ap=argparse.ArgumentParser()
-    ap.add_argument("--start",default="2026-01-01")
+    ap.add_argument("--start",default="2024-01-01")
     ap.add_argument("--end",default="2026-11-11")
     ap.add_argument("--out",default="artifacts")
     args=ap.parse_args()
@@ -295,7 +299,8 @@ def main():
     # Rank winners using raw close only; split/bonus/dividend adjustments are not
     # applied, so this is a screening diagnostic and never a total-return claim.
     stock_stats=[]
-    for sym,g in bars.groupby("symbol"):
+    ranking_bars = bars[(bars.date >= "2026-01-01") & (bars.date <= args.end)]
+    for sym,g in ranking_bars.groupby("symbol"):
         g=g.sort_values("date")
         if len(g)>=100 and g.close.iloc[0]>0:
             stock_stats.append({"symbol":sym,"observations":len(g),
@@ -327,11 +332,12 @@ def main():
         "failures":failures[:1000],
         "available_factor_groups":["price_volume","market_sector","global_macro"],
         "not_available_or_not_yet_point_in_time":["FII_DII_historical_flows","company_fundamentals_vintage","company_filings_event_timestamps","derivatives_OI_PCR_IV","historical_sector_constituent_mapping","split_dividend_total_return_adjustments","intraday_order_book"],
+        "model_candidates":{"executed":["MarketIntel Logistic/Ridge control","Random Forest","HistGradientBoosting","AR(1) return baseline"],"not_executed":["GARCH/EGARCH and HAR-RV: requires validated intraday/realized-volatility series","N-BEATS/N-HiTS/TFT/TCN: not yet provisioned in this lightweight reproducible runner","Chronos-3: separate large pretrained model runtime/weights not yet provisioned","TimesFM 3: separate license/runtime review required before use beyond research","TimeGPT 2.1: hosted API credentials and terms required"]},
         "limitations":["NSE bhavcopy is EOD and raw prices are not adjusted for corporate actions.",
                        "Top-five selection is retrospective and must not be interpreted as a prospective stock recommendation.",
                        "FRED macro series are secondary/official US Federal Reserve Economic Data, not RBI vintage data.",
                        "This first run compares research baselines; it does not authorize production decisions.",
-                       "The 2026 window cannot mature a 252-session forward label; long-horizon results require older forecast origins and a longer history."],
+                       "Long-horizon 252-session labels are not matured in the 2026 test period; this run is limited to 5/21-session horizons."]],
         "source_urls":{"nse":"https://www.nseindia.com/all-reports","nifty_indices":"https://www.niftyindices.com/reports/historical-data","fred":"https://fred.stlouisfed.org/"},
     }
     (outdir/"coverage.json").write_text(json.dumps(coverage,indent=2))
