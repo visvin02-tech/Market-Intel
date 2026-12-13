@@ -62,9 +62,17 @@ def database_probe():
                     migration_version = 0
                     market_data_bar_rows = 0
                     market_data_evidence_rows = 0
+                    market_data_bar_rows = 0
+                    market_data_evidence_rows = 0
                     if "schema_migrations" in tables:
                         cur.execute("SELECT COALESCE(MAX(version), 0) FROM schema_migrations")
                         migration_version = int(cur.fetchone()[0])
+                    if "mi_exchange_bars" in tables:
+                        cur.execute("SELECT COUNT(*) FROM mi_exchange_bars")
+                        market_data_bar_rows = int(cur.fetchone()[0])
+                    if "mi_exchange_evidence" in tables:
+                        cur.execute("SELECT COUNT(*) FROM mi_exchange_evidence")
+                        market_data_evidence_rows = int(cur.fetchone()[0])
                     if "mi_exchange_bars" in tables:
                         cur.execute("SELECT COUNT(*) FROM mi_exchange_bars")
                         market_data_bar_rows = int(cur.fetchone()[0])
@@ -92,6 +100,8 @@ def database_probe():
                 "tables": tables, "missing_tables": missing,
                 "migration_version": migration_version,
                 "logbook_tables": logbook_info,
+                "market_data_bar_rows": market_data_bar_rows,
+                "market_data_evidence_rows": market_data_evidence_rows,
                 "market_data_bar_rows": market_data_bar_rows,
                 "market_data_evidence_rows": market_data_evidence_rows,
             }
@@ -170,6 +180,12 @@ def readiness():
             "code": "implemented_v2", "connected": persistent_db_connected,
             "status": "CONNECTED" if persistent_db_connected else "NOT_CONNECTED",
             "details": db,
+        },
+        "development_logbook": {
+            "code": "append_only_v2",
+            "connected": development_logbook_ready,
+            "status": "CONNECTED" if development_logbook_ready else "MISSING_OR_EMPTY",
+            "details": {"rows": development_logbook_rows, "append_only": True}
         },
         "development_logbook": {
             "code": "append_only_v2",
