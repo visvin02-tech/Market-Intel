@@ -560,12 +560,18 @@ def backtest_health():
         _init(c, pg)
         count = c.execute("SELECT COUNT(*) AS n FROM mi_exchange_bars").fetchone()["n"]
         quality = c.execute("""SELECT
-            COALESCE(SUM(CASE WHEN adjustment_status='RAW_UNADJUSTED' THEN 1 ELSE 0 END),0) AS raw_unadjusted_rows,
             COALESCE(SUM(CASE WHEN adjustment_status='ADJUSTED_TOTAL_RETURN'
-                AND adjusted_close IS NOT NULL AND adjustment_manifest_sha256<>'' THEN 1 ELSE 0 END),0) AS adjusted_total_return_rows
+                AND adjusted_close IS NOT NULL AND adjustment_manifest_sha256<>'' THEN 1 ELSE 0 END),0) AS adjusted_candidates
             FROM mi_exchange_bars""").fetchone()
+        verified = c.execute("""SELECT COUNT(*) AS n FROM mi_exchange_bars b
+            JOIN mi_data_manifests m ON b.adjustment_manifest_sha256=m.manifest_sha256
+            WHERE b.adjustment_status='ADJUSTED_TOTAL_RETURN' AND b.adjusted_close IS NOT NULL
+            AND m.adjustment_status='ADJUSTED_TOTAL_RETURN' AND m.validation_status='VERIFIED'""").fetchone()["n"]
+        quality = {"raw_unadjusted_rows": max(0, int(count)-int(verified)),
+                   "adjusted_total_return_candidate_rows": int(quality["adjusted_candidates"] or 0),
+                   "adjusted_total_return_rows": int(verified)}
         return {"status": "implemented", "available_bars": count,
-                "data_quality": dict(quality),
+                "data_quality": quality,
                 "database": "PostgreSQL" if pg else "SQLite_EPHEMERAL_NOT_PRODUCTION_SAFE",
                 "minimum_history": "80+ daily bars per symbol; longer is preferable",
                 "model_validation": "not certified; run walk-forward/out-of-sample and benchmark tests",
