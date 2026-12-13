@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 from fastapi import APIRouter
 
 router = APIRouter(prefix="/api/system", tags=["system-readiness"])
-REQUIRED_TABLES = {"direction_ledger", "audit", "schema_migrations"}
+REQUIRED_TABLES = {"direction_ledger", "audit", "schema_migrations", "development_logbook"}
 
 
 def database_identity(url):
@@ -60,9 +60,17 @@ def database_probe():
                     tables = sorted(row[0] for row in cur.fetchall())
                     missing = sorted(REQUIRED_TABLES - set(tables))
                     migration_version = 0
+                    market_data_bar_rows = 0
+                    market_data_evidence_rows = 0
                     if "schema_migrations" in tables:
                         cur.execute("SELECT COALESCE(MAX(version), 0) FROM schema_migrations")
                         migration_version = int(cur.fetchone()[0])
+                    if "mi_exchange_bars" in tables:
+                        cur.execute("SELECT COUNT(*) FROM mi_exchange_bars")
+                        market_data_bar_rows = int(cur.fetchone()[0])
+                    if "mi_exchange_evidence" in tables:
+                        cur.execute("SELECT COUNT(*) FROM mi_exchange_evidence")
+                        market_data_evidence_rows = int(cur.fetchone()[0])
             logbook_info = {}
             for table_name in ("development_logbook", "programme_logbook"):
                 if table_name in tables:
@@ -84,6 +92,8 @@ def database_probe():
                 "tables": tables, "missing_tables": missing,
                 "migration_version": migration_version,
                 "logbook_tables": logbook_info,
+                "market_data_bar_rows": market_data_bar_rows,
+                "market_data_evidence_rows": market_data_evidence_rows,
             }
         except Exception as exc:
             return {
@@ -107,6 +117,8 @@ def database_probe():
                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
             ).fetchall()
             tables = sorted(row[0] for row in rows)
+            market_data_bar_rows = conn.execute("SELECT COUNT(*) FROM mi_exchange_bars").fetchone()[0] if "mi_exchange_bars" in tables else 0
+            market_data_evidence_rows = conn.execute("SELECT COUNT(*) FROM mi_exchange_evidence").fetchone()[0] if "mi_exchange_evidence" in tables else 0
         finally:
             conn.close()
         missing = sorted(REQUIRED_TABLES - set(tables))
@@ -114,6 +126,8 @@ def database_probe():
             "configured": False, "reachable": True, "engine": "sqlite",
             "persistence": "ephemeral_on_render", "schema_ready": not missing,
             "path_exists": True, "tables": tables, "missing_tables": missing,
+            "market_data_bar_rows": market_data_bar_rows,
+            "market_data_evidence_rows": market_data_evidence_rows,
             "warning": "DATABASE_URL is not configured; Render filesystem is ephemeral.",
         }
     except Exception as exc:
@@ -133,24 +147,53 @@ def readiness():
     from storage_architecture import storage_status
     storage = storage_status()
     persistent_db_connected = bool(db.get("configured") and db.get("reachable") and db.get("schema_ready"))
+    logbook_info = db.get("logbook_tables", {}).get("development_logbook", {})
+    development_logbook_rows = int(logbook_info.get("rows", 0) or 0)
+    development_logbook_ready = bool(persistent_db_connected and development_logbook_rows >= 1)
+    stored_market_bars = int(db.get("market_data_bar_rows", 0) or 0)
+    stored_market_evidence = int(db.get("market_data_evidence_rows", 0) or 0)
     checks = {
         "object_archive": {"code": "optional_r2_parquet_archive", "connected": storage["object_archive"] == "CONFIGURED", "status": storage["object_archive"], "details": {"missing_variables": storage["r2_missing_variables"], "format": storage["archive_format"]}},
-        "market_data_adapter": {"code": "implemented", "connected": provider, "status": "CONFIGURED" if provider else "NOT_CONNECTED"},
+        "market_data_adapter": {
+            "code": "official_eod_connector_v1",
+            "connected": provider or stored_market_bars > 0,
+            "status": "CONFIGURED" if provider else ("EOD_HISTORY_INGESTED" if stored_market_bars > 0 else "IMPLEMENTED_NOT_INGESTED"),
+            "details": {
+                "external_provider_url_configured": provider,
+                "official_nse_eod_backfill": "AVAILABLE",
+                "stored_bar_rows": stored_market_bars,
+                "stored_evidence_rows": stored_market_evidence,
+                "note": "Official public EOD backfill is implemented; the production database currently has no stored bars."
+            }
+        },
         "persistent_database": {
             "code": "implemented_v2", "connected": persistent_db_connected,
             "status": "CONNECTED" if persistent_db_connected else "NOT_CONNECTED",
             "details": db,
+        },
+        "development_logbook": {
+            "code": "append_only_v2",
+            "connected": development_logbook_ready,
+            "status": "CONNECTED" if development_logbook_ready else "MISSING_OR_EMPTY",
+            "details": {"rows": development_logbook_rows, "append_only": True}
         },
         "api_token": {"code": "implemented", "configured_on_render": token, "status": "CONFIGURED" if token else "MISSING"},
         "historical_predictive_decisions": {"code": "historical_only_v1", "connected": True, "status": "AVAILABLE", "path": "/api/historical/decision", "live_market_feed_required": False, "note": "Historical-only OHLCV forecasting is available independently of the live price adapter; caller-supplied provenance remains unauthenticated."},
         "scenario_decision_engine": {"code": "implemented_v1", "connected": True, "status": "AVAILABLE", "path": "/api/decision/scenarios", "note": "Probability-weighted BEAR/BASE/BULL Apply-or-Buy vs Wait/Avoid, risk limits, expected rupee outcomes and evidence fail-closed gate. Requires analyst-entered, sourced scenario assumptions."},
         "full_intelligence": {"code": "partial_api_foundation", "connected": research and research_token, "status": "CONNECTED" if research and research_token else "NOT_CONNECTED", "missing": [] if research and research_token else ["authorized research/evidence provider", "automated filings and source ingestion", "independent evidence verification", "historical comparable-outcome probability calibration"]},
         "dashboard": {"code": "deployed_builtin_dashboard", "connected": True, "status": "AVAILABLE", "path": "/dashboard", "features": ["readiness", "scenario decision lab"]},
-        "end_to_end_trade": {"code": "fail_closed_preflight", "connected": False, "status": "BLOCKED_NO_TRADE", "missing": ["fresh licensed price feed", "full research engine", "durable database", "validated risk policy", "broker integration is intentionally disabled"]},
+        "end_to_end_trade": {
+            "code": "fail_closed_preflight", "connected": False, "status": "BLOCKED_NO_TRADE",
+            "missing": (["fresh licensed price feed"] if not provider else [])
+                      + (["full research engine"] if not (research and research_token) else [])
+                      + (["durable database"] if not persistent_db_connected else [])
+                      + (["development logbook"] if not development_logbook_ready else [])
+                      + ["validated risk policy", "broker integration is intentionally disabled"]
+        },
         "github_actions_secret": {"status": "OPERATOR_CHECK_REQUIRED", "note": "This service cannot read GitHub repository secret values. Verify current Actions secret configuration."}
     }
     critical_not_ready = (
-        not persistent_db_connected or not provider or not token or
+        not persistent_db_connected or not development_logbook_ready or not provider or not token or
         not (research and research_token)
     )
     return {
