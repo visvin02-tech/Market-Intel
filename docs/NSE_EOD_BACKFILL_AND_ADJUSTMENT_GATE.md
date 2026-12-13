@@ -68,3 +68,14 @@ The workflow artifact contains the run summary and batch errors for 30 days. API
 - The manifest registry is intentionally empty until a complete adjustment pipeline passes those checks.
 - No historical decision or backtest is accepted from raw/unverified data.
 - The backfill workflow may skip if the existing GitHub secret is unavailable; this is a configuration dependency, not a reason to bypass authentication.
+
+## Free-source forecasting research tournament
+
+The repository now includes:
+- `scripts/public_data_tournament.py`: NSE EOD and public Nifty index history, public FRED macro series, chronological rolling evaluation and baseline models including logistic/ridge, random forest, histogram gradient boosting, extra trees, gradient boosting, XGBoost, LightGBM, CatBoost, ARIMA, AutoARIMA, AutoETS, Theta, GARCH and EGARCH.
+- `scripts/marketintel_advanced_research.py`: official NSE derivatives/company/regulator archive collection, local Chronos-3 Tiny and NeuralForecast NBEATS/NHITS/TFT/TCN experiments.
+- `tests/test_public_data_tournament.py` and `tests/test_advanced_research_sources.py`: parser fallback and fail-closed intraday source tests.
+
+TimeGPT hosted inference is excluded because it is paid. TimesFM 3.0 weights are excluded because the applicable model licence is not suitable for the intended use. HAR-RV remains blocked because no authorised open intraday dataset has passed provenance and terms review.
+
+These experiments are research diagnostics only. The source scripts explicitly mark prices RAW_UNADJUSTED, set promotion eligibility to BLOCKED, and keep trade permission at NO_TRADE. A model being executed or scored is not evidence of predictive edge or production acceptance. The tournament must still complete point-in-time total-return adjustment, symbol/ISIN history, delisted coverage, source reconciliation, realistic costs, and untouched holdout/statistical acceptance before any model can be promoted.
