@@ -55,7 +55,7 @@ def choose_window(mode: str, start_text: str, end_text: str) -> tuple[date, date
     return start, end, 30, "historical_validation_dataset"
 
 
-def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, requester=request_json) -> dict:
+def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, requester=request_json, max_sessions: int = 30) -> dict:
     if not token:
         raise RuntimeError("MARKETINTEL_API_TOKEN is required; no unauthenticated ingest will be attempted.")
     base = api_base.rstrip("/")
@@ -75,7 +75,7 @@ def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, r
     while cursor <= end:
         window_end = min(cursor + timedelta(days=364), end)
         while cursor <= window_end:
-            payload = {"start_date": cursor.isoformat(), "end_date": window_end.isoformat(), "max_sessions": 30}
+            payload = {"start_date": cursor.isoformat(), "end_date": window_end.isoformat(), "max_sessions": max_sessions}
             result = requester("POST", base + "/api/exchange-intelligence/ingest/nse-history", token, payload)
             batch = {
                 "requested_start": result.get("requested_start", cursor.isoformat()),
@@ -145,8 +145,8 @@ def main() -> int:
     mode = os.getenv("MODE", "daily" if event_name == "schedule" else "backfill").strip().lower()
     if mode not in {"backfill", "daily"}:
         raise SystemExit("MODE must be backfill or daily")
-    start, end, _, dataset_class = choose_window(mode, os.getenv("START_DATE", ""), os.getenv("END_DATE", ""))
-    result = run_backfill(start, end, mode, api_base, token)
+    start, end, max_sessions, dataset_class = choose_window(mode, os.getenv("START_DATE", ""), os.getenv("END_DATE", ""))
+    result = run_backfill(start, end, mode, api_base, token, max_sessions=max_sessions)
     result["dataset_class"] = dataset_class
     out = Path("artifacts")
     out.mkdir(parents=True, exist_ok=True)
