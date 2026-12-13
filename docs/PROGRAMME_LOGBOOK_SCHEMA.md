@@ -4,7 +4,7 @@
 Provide a durable, append-only record of development, validation and deployment events. The GitHub logbook remains the version-controlled source record; this database table is its runtime audit mirror after a durable PostgreSQL connection is configured.
 
 ## Migration
-- Schema migration version: 2.
+- Schema migration version: 2.\n- Migration is gated by MARKETINTEL_ENABLE_PROGRAMME_LOGBOOK=true. The API append/verify endpoints also require DATABASE_URL to be configured; ephemeral SQLite is not accepted for runtime logbook persistence.
 - Table: programme_logbook.
 - Fields: id, created_at, event_type, summary, status, repo_branch, commit_sha, deploy_id, workflow_run_id, source_manifest_sha256, details, previous_hash, entry_hash.
 - PostgreSQL uses BIGSERIAL; SQLite test fallback uses INTEGER PRIMARY KEY AUTOINCREMENT.
