@@ -18,6 +18,7 @@ def test_har_rv_never_substitutes_eod_or_unverified_hourly_data(monkeypatch, tmp
     result = research.har_rv_benchmark()
     assert result["status"] == "BLOCKED_NO_AUTHORISED_OPEN_INTRADAY_SOURCE"
     assert result["rows"] == 0
+    assert result["method"] is None
 
 
 def test_advanced_research_contains_no_yahoo_fallback_or_provider_reference():
