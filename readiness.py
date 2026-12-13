@@ -2,10 +2,47 @@
 import os
 import sqlite3
 from pathlib import Path
+from urllib.parse import urlparse
 from fastapi import APIRouter
 
 router = APIRouter(prefix="/api/system", tags=["system-readiness"])
 REQUIRED_TABLES = {"direction_ledger", "audit", "schema_migrations"}
+
+
+def database_identity(url):
+    host = (urlparse(url).hostname or "").lower()
+    provider = "PostgreSQL-compatible"
+    detected_region = ""
+    if host.endswith(".neon.tech"):
+        provider = "Neon"
+        region_map = {
+            "us-west-2": "oregon", "us-east-2": "ohio",
+            "eu-central-1": "frankfurt", "ap-southeast-1": "singapore",
+            "us-east-1": "virginia", "eu-west-1": "ireland",
+        }
+        for marker, region in region_map.items():
+            if marker in host:
+                detected_region = region
+                break
+    elif host.endswith(".supabase.co"):
+        provider = "Supabase"
+    elif host.endswith(".render.com"):
+        provider = "Render"
+        for region in ("oregon", "singapore", "frankfurt", "ohio", "virginia"):
+            if region in host:
+                detected_region = region
+                break
+    elif "prisma-data.net" in host:
+        provider = "Prisma Postgres"
+    elif "aivencloud.com" in host:
+        provider = "Aiven"
+    override = os.getenv("MARKETINTEL_DATABASE_REGION", "").strip().lower()
+    region = override or detected_region or "UNKNOWN"
+    return {
+        "provider": provider,
+        "region": region,
+        "region_source": "environment_override" if override else ("hostname" if detected_region else "not_exposed_by_provider_hostname"),
+    }
 
 def database_probe():
     url = os.getenv("DATABASE_URL", "").strip()
@@ -26,11 +63,27 @@ def database_probe():
                     if "schema_migrations" in tables:
                         cur.execute("SELECT COALESCE(MAX(version), 0) FROM schema_migrations")
                         migration_version = int(cur.fetchone()[0])
+            logbook_info = {}
+            for table_name in ("development_logbook", "programme_logbook"):
+                if table_name in tables:
+                    with psycopg.connect(url, connect_timeout=5, sslmode="require") as log_conn:
+                        with log_conn.cursor() as log_cur:
+                            log_cur.execute(f"SELECT COUNT(*) FROM {table_name}")
+                            row_count = int(log_cur.fetchone()[0])
+                            log_cur.execute(
+                                "SELECT column_name, data_type FROM information_schema.columns "
+                                "WHERE table_schema = current_schema() AND table_name = %s "
+                                "ORDER BY ordinal_position", (table_name,)
+                            )
+                            columns = [{"name": row[0], "type": row[1]} for row in log_cur.fetchall()]
+                    logbook_info[table_name] = {"rows": row_count, "columns": columns}
             return {
                 "configured": True, "reachable": True, "engine": "postgresql",
                 "persistence": "database", "schema_ready": not missing,
+                "provider_region": database_identity(url),
                 "tables": tables, "missing_tables": missing,
                 "migration_version": migration_version,
+                "logbook_tables": logbook_info,
             }
         except Exception as exc:
             return {
