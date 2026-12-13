@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "scripts/ingest_nse_history_via_api.py"
+      - "ops/ingest_nse_history_via_api.py"
       - ".github/workflows/nse-history-backfill.yml"
   workflow_dispatch:
     inputs:
@@ -54,7 +54,7 @@ jobs:
           fi
       - name: Run bounded official NSE backfill
         if: steps.gate.outputs.enabled == 'true'
-        run: python scripts/ingest_nse_history_via_api.py
+        run: python ops/ingest_nse_history_via_api.py
       - name: Upload ingestion manifest
         if: always()
         uses: actions/upload-artifact@v4
