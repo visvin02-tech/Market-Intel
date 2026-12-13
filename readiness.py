@@ -204,7 +204,7 @@ def readiness():
                 "adjusted_total_return_rows": adjusted_total_return_rows,
                 "historical_validation_rows": historical_validation_rows,
                 "post_cutoff_monitoring_rows": post_cutoff_monitoring_rows,
-                "promotion_eligible": adjusted_total_return_rows >= 600,
+                "adjusted_history_threshold_met": adjusted_total_return_rows >= 600,
                 "note": "Raw NSE EOD observations are never accepted for stored decisions/backtests; point-in-time total-return adjustment and a manifest are required."
             }
         },
