@@ -71,8 +71,8 @@ def initialize_database_schema():
                     source_manifest_sha256 TEXT NOT NULL, details TEXT NOT NULL,
                     previous_hash TEXT NOT NULL, entry_hash TEXT NOT NULL UNIQUE)""")
                 c.execute("""CREATE OR REPLACE FUNCTION mi_programme_logbook_reject_mutation()
-                    RETURNS trigger LANGUAGE plpgsql AS $
-                    BEGIN RAISE EXCEPTION 'programme_logbook is append-only'; END; $""")
+                    RETURNS trigger LANGUAGE plpgsql AS $$
+                    BEGIN RAISE EXCEPTION 'programme_logbook is append-only'; END; $$""")
                 c.execute("DROP TRIGGER IF EXISTS mi_programme_logbook_no_mutation ON programme_logbook")
                 c.execute("""CREATE TRIGGER mi_programme_logbook_no_mutation
                     BEFORE UPDATE OR DELETE ON programme_logbook
