@@ -502,10 +502,12 @@ def run_backtest(req: BacktestRequest):
             continue
         rows = [r for r in _bars(req.exchange, symbol, start, end)
                 if r.get("dataset_class") == "historical_validation_dataset"]
+        manifest_hashes = {str(r.get("adjustment_manifest_sha256") or "") for r in rows}
+        verified_manifests = {h: verify_adjustment_manifest(h) for h in manifest_hashes if h}
         raw_rows = [r for r in rows if r.get("adjustment_status") != "ADJUSTED_TOTAL_RETURN"
                     or not r.get("adjustment_manifest_sha256")
                     or len(str(r.get("adjustment_manifest_sha256"))) != 64
-                    or not verify_adjustment_manifest(str(r.get("adjustment_manifest_sha256")))
+                    or not verified_manifests.get(str(r.get("adjustment_manifest_sha256")))
                     or any(r.get(k) is None for k in ("adjusted_open","adjusted_high","adjusted_low","adjusted_close"))]
         if raw_rows:
             results[symbol] = {"status": "BLOCKED_UNADJUSTED_DATA", "bars": len(rows),
@@ -521,10 +523,12 @@ def run_backtest(req: BacktestRequest):
     if req.benchmark_symbol:
         b = [r for r in _bars(req.exchange, _clean_symbol(req.benchmark_symbol), start, end)
              if r.get("dataset_class") == "historical_validation_dataset"]
+        benchmark_hashes = {str(r.get("adjustment_manifest_sha256") or "") for r in b}
+        verified_benchmark_manifests = {h: verify_adjustment_manifest(h) for h in benchmark_hashes if h}
         bad_benchmark = [r for r in b if r.get("adjustment_status") != "ADJUSTED_TOTAL_RETURN"
                          or not r.get("adjustment_manifest_sha256")
                          or len(str(r.get("adjustment_manifest_sha256"))) != 64
-                         or not verify_adjustment_manifest(str(r.get("adjustment_manifest_sha256")))
+                         or not verified_benchmark_manifests.get(str(r.get("adjustment_manifest_sha256")))
                          or r.get("adjusted_close") is None]
         if bad_benchmark:
             benchmark = {"symbol": _clean_symbol(req.benchmark_symbol),
