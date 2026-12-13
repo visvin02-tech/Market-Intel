@@ -41,6 +41,8 @@ jobs:
               "/api/backtest/health",
               "/api/system/readiness",
               "/api/historical/health",
+              "/api/programme/logbook/health",
+              "/api/programme/logbook/verify",
           ]
           last = {}
           for attempt in range(60):
@@ -64,6 +66,14 @@ jobs:
                               failures.append(path + ":status")
                           if path == "/api/forecast-engine/health" and payload.get("status") != "ok":
                               failures.append(path + ":status")
+                          if path == "/api/historical/health" and payload.get("status") != "ready":
+                              failures.append(path + ":status")
+                          if path == "/api/programme/logbook/health":
+                              if payload.get("status") != "ok" or payload.get("database") != "postgres_configured" or int(payload.get("entry_count", 0)) < 1:
+                                  failures.append(path + ":not_ready")
+                          if path == "/api/programme/logbook/verify":
+                              if payload.get("status") != "ok" or payload.get("valid") is not True or int(payload.get("verified_entries", 0)) < 1:
+                                  failures.append(path + ":integrity_check_failed")
                   except Exception as exc:
                       failures.append(path + ":" + type(exc).__name__ + ":" + str(exc)[:160])
               # Verify historical router is mounted and its stored-data path fails closed.
@@ -92,6 +102,17 @@ jobs:
               results["unauthenticated_write_guard"] = {"http_status": auth_status}
               if auth_status not in (401, 503):
                   failures.append("unauthenticated_write_guard:expected_401_or_503")
+              # Programme logbook writes must remain authenticated.
+              try:
+                  body = json.dumps({"event_type":"SMOKE_UNAUTH_TEST","summary":"Unauthenticated production smoke write must be rejected","status":"PASS"}).encode("utf-8")
+                  req = urllib.request.Request(base + "/api/programme/logbook", data=body, headers={"Content-Type":"application/json"}, method="POST")
+                  with urllib.request.urlopen(req, timeout=20) as response:
+                      logbook_write_status = response.status
+              except urllib.error.HTTPError as exc:
+                  logbook_write_status = exc.code
+              results["programme_logbook_unauthenticated_write"] = {"http_status": logbook_write_status}
+              if logbook_write_status not in (401, 503):
+                  failures.append("programme_logbook_unauthenticated_write:expected_401_or_503")
               last = results
               if not failures:
                   db_state = results.get("/api/health", {}).get("database", "UNKNOWN")
