@@ -1,4 +1,5 @@
 name: MarketIntel production route smoke
+# Execution probe: run expanded route and mutation-guard checks against live production.
 on:
   push:
     branches:
