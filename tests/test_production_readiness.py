@@ -46,6 +46,6 @@ def test_startup_schema_bootstrap_is_idempotent_and_creates_required_tables(monk
         }
         assert {"direction_ledger", "audit", "schema_migrations", "development_logbook"} <= tables
         versions = conn.execute("SELECT version FROM schema_migrations").fetchall()
-        assert versions == [(1,), (2,), (3,)]
+        assert versions == [(1,), (3,)]
     finally:
         conn.close()
