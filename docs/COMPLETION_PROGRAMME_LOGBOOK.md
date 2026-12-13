@@ -227,3 +227,12 @@ This section supersedes earlier baseline statements where explicitly noted; earl
 - Tournament run #53 / `49074295156` remains PENDING with no jobs or artifacts at this inspection. It was created on the source-policy-corrected PR head `9808ec6e914803e939b18c6a21a3991399c179d6`; the subsequent requirements/test-only commits do not change the tournament script. Do not merge or claim a completed tournament.
 - Added a PR #47 comment with the root cause, exact correction commits and outstanding acceptance requirements.
 - **Outcome:** CI defect diagnosed and dependency fix committed; corrected CI acceptance PENDING. Full tournament PENDING. All platform-level data, model, decision-engine and security gaps remain open.
+
+
+## 13. Corrected-head CI rerun — 2026-12-13 06:01–06:03 UTC / 11:31–11:33 IST
+
+- PR #47 head advanced to `ef2567f5eff547a9969b2b280e0e3405054b139b` (commit message: `Keep scikit-learn out of parser-only test environment`). The current `scripts/public_data_tournament.py` no longer imports scikit-learn at module import; parser tests can run with the lightweight `requirements-test.txt`. The earlier diagnostic from run #245 remains valid for its tested commit, but its dependency fix was superseded by this import-boundary correction; current `requirements-test.txt` intentionally does not install scikit-learn. Full tournament workflow still installs scikit-learn for model execution.
+- Corrected-head three-barrier CI run #250 / `49074498562`: Barrier 1 PASS; Barrier 2 IN_PROGRESS (dependency install); Barrier 3 not yet started/completed. Artifact `16659691082` is Barrier 1 only. Do not mark full CI accepted yet.
+- Corrected-head public-data tournament run #54 / `49074498563`: PENDING, no jobs and no artifacts at this inspection. Run #53 is superseded by the newer head. No fresh dataset or scorecard artifact is available.
+- PR #47 remains OPEN/unmerged. Current PR base SHA remains the pre-PR-52 commit `5858be2cfa1de12f96e5651d0c2a82ea05d91bac`; current main has PR #52 logbook/migration v3. Reconcile branch with main before merge.
+- **Outcome:** source-policy fix committed; corrected CI partial PASS; tournament pending; model/data acceptance remains open. Production decision engine remains unaccepted and production market bars/evidence remain zero.
