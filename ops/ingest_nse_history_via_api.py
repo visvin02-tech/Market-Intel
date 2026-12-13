@@ -106,7 +106,11 @@ def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, r
     summary["database"] = after.get("database", "UNKNOWN")
     error_rate = len(summary["errors"]) / max(summary["sessions_attempted"], 1)
     summary["error_rate"] = round(error_rate, 4)
-    if summary["rows_ingested"] <= 0:
+    database_name = str(summary["database"]).lower()
+    durable_postgres = "postgres" in database_name
+    if summary["rows_ingested"] <= 0 or summary["bar_rows_after"] <= 0:
+        status = "FAIL"
+    elif summary["bar_rows_after"] < before_rows or not durable_postgres:
         status = "FAIL"
     elif error_rate > 0.25:
         status = "PARTIAL"
