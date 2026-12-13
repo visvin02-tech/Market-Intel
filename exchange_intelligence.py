@@ -329,7 +329,7 @@ def ingest_nse_history(req: NSEHistoryRequest):
     """Bounded historical bhavcopy backfill; repeat with the next date window."""
     start, end = date.fromisoformat(_parse_date(req.start_date)), date.fromisoformat(_parse_date(req.end_date))
     cutoff = date(2026, 11, 11)
-    if start >= end or (end-start).days > 365:
+    if start > end or (end-start).days > 365:
         raise HTTPException(422, "Choose an ordered date range no longer than 366 calendar days.")
     if end > date.today():
         raise HTTPException(422, "Historical backfill end_date cannot be in the future.")
