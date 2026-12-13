@@ -1,0 +1,169 @@
+# MarketIntel Completion Programme Logbook
+
+**Record date:** 2026-12-13 (Asia/Kolkata)  
+**Repository:** https://github.com/visvin02-tech/Market-Intel  
+**Branch:** `marketintel-completion-logbook-2026-12-13`  
+**Status:** Active engineering record; not a production-readiness certificate.
+
+## 1. Binding programme decisions
+
+| Area | Decision | Implementation rule |
+|---|---|---|
+| Database | `same_region` | Prefer database and application in the same region, but only use a genuinely free option. Preserve source data and rollback path. |
+| Market data | `existing` | Prefer already-authorised sources and public/open datasets. No new paid data feeds. |
+| Spending | `approval_required` | No purchases, paid trials requiring payment details, paid upgrades, or paid service activation. |
+
+**Global cost guard:** Free to inspect does not mean free to operate. Any provider with a paid tier must be kept to public documentation/review unless its free tier is explicit, no-card, and adequate for the test. Do not cross quotas or trigger paid usage.
+
+## 2. Baseline audit — 2026-12-13
+
+### Verified infrastructure
+- Main Render service: `srv-dc7rcbvlk1mc73fk1j1g`, Oregon, Free plan, branch `main`, auto-deploy enabled, health path `/api/health`.
+- Forecast service: `srv-dcai65p7lnhs73bkr7ng`, Singapore, Free plan, branch `marketintel-forecast-engine-deploy`, auto-deploy enabled.
+- Both services currently allow `0.0.0.0/0`; this is a security-review item. No allowlist changes made.
+- Main service direct environment key listing contains `MARKETINTEL_API_TOKEN` and `PYTHONUNBUFFERED`. Forecast service direct listing contains `PYTHONUNBUFFERED`. Linked environment groups are not represented in these lists; do not infer their absence.
+- Existing Render PostgreSQL: `dpg-dc7rebl9el5s7390udi0-a`, PostgreSQL 16, Singapore, Free plan, status available, expiry 2027-01-01 06:14:06 UTC; no HA, pool, or read replicas.
+- Read-only database inspection found zero tables in the public schema. This does not establish whether another schema is used, but application persistence is not demonstrated.
+- Existing database and main app are in different regions. Forecast service and existing DB are currently co-located in Singapore; main app is in Oregon.
+- Render main live deployment: `dep-dce26pl9fdbs73en8gm0`, SHA `fb276c4018d0255b4832cfcfb3952f47953a3927`.
+- Forecast live deployment: `dep-dce26ogn74is738pe56g`, SHA `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`.
+- GitHub main HEAD recorded in repository handoff: `a0f36b7395036fb58e05bbf859404d93197651a0`.
+- Historical intelligence implementation commit: `4857ec635d0357cb12da1de866cc3fcdb609fd87`. It contains `historical_intelligence.py`, route wiring, readiness changes and tests. CI runs #133 (three-barrier recovery) and #3 (production route smoke) passed on this commit. This SHA is five commits ahead of the deployed main SHA in the observed comparison. It is **not** yet proven to be the main branch's deployed code; inspect ancestry/PR state and verify the live release before claiming closure.
+- Main branch code inspection shows historical router import and inclusion in the current main file, but the deployed service SHA is behind current main. The live HTTP endpoints could not be fetched through the available web inspection path in this audit. No fresh HTTP success is claimed.
+
+### Current acceptance status
+- Production integrity: **OPEN** — deployment drift, live HTTP/readiness verification, service auth/network review, and post-deploy smoke still required.
+- Database: **OPEN** — existing DB is temporary, different-region, uninitialised in public schema; app connection via linked groups/runtime not confirmed.
+- Market data: **OPEN** — public EOD sources are candidates; freshness, coverage, corporate-action treatment, source rights and ingestion reproducibility must be tested.
+- Forecasting: **RESEARCH ONLY / NO TRADE** — CI success is not evidence of predictive edge.
+- Intelligence modules: **CODE-PRESENT DOES NOT EQUAL ACCEPTED** — each module needs route, data, provenance, persistence and end-to-end tests.
+- Audit trail: this repository logbook is version-controlled. Runtime DB audit persistence is not yet verified.
+
+## 3. Free/open data-source exploration
+
+### Candidate A — official NSE daily bhavcopy
+- Official exchange-published EOD source is already referenced in `EXCHANGE_INGESTION_BACKTESTING.md`.
+- Suitable as a primary source for daily OHLCV when the archive is accessible and the format is validated.
+- Does not supply a complete, adjusted, point-in-time fundamental/event dataset by itself.
+- Respect exchange terms; no scraping restrictions or access controls may be bypassed.
+
+### Candidate B — TejHQ open pipeline and Hugging Face dataset
+- Public repository: https://github.com/tejhq/tej-bazaar
+- Public dataset: https://huggingface.co/datasets/tejhq/indian-markets
+- Public project documentation describes NSE EOD coverage from 2010 and BSE from 2024-07-08, with raw prices, corporate actions, adjusted prices, symbol history and delivery data in Parquet.
+- Repository code is described as MIT; exchange-originated data is not thereby relicensed under MIT. Review the dataset's own terms and provenance before operational use or redistribution.
+- Use as an **independent candidate / cross-check**, not as a sole authoritative truth source. Verify hashes, timestamps, symbol identity, corporate actions, gaps and samples against official exchange records.
+- No paid API tier is required for reviewing the public repository/dataset. Do not call paid API endpoints or purchase keys.
+
+### Candidate C — other public historical datasets
+- Public repository: https://github.com/aswinv90/indian-market-historical-data
+- Its stated license restricts use to non-commercial research/personal use. Treat as a research-only candidate; do not integrate into a commercial/proprietary production workflow unless the licence is confirmed compatible.
+- Do not use Yahoo/yfinance as the authoritative exchange feed; it is an unofficial source and redistribution/usage terms need separate review.
+
+## 4. Free database and storage alternatives
+
+| Option | Cost posture | Strength | Limitation / decision |
+|---|---|---|---|
+| Existing Render PostgreSQL | Free but expiring 2027-01-01 | Already provisioned; no new account needed | Singapore vs Oregon; empty public schema; expiry; not accepted as durable production DB. Keep read-only/temporary until safely retired. |
+| Self-managed PostgreSQL on an already-owned always-on host | No hosted database bill; hardware/network still has operating cost | Full region/control choice; open-source PostgreSQL | Only viable if a stable host, power, network, backups and access controls already exist. Do not assume this exists. |
+| Supabase Free | $0 stated; 500 MB; pauses after one week inactivity; no automatic backups on Free | Managed PostgreSQL, easy prototype | Suitable for staging/experiments only, not a production system-of-record without tested backup/restore and pause constraints. |
+| Neon Free | Evaluate only if currently no-card and adequate in Oregon | PostgreSQL-compatible managed option | Verify current free-tier region, quotas, suspension, storage and retention before choosing; never assume paid production guarantees. |
+| GitHub + Hugging Face public Parquet + DuckDB | Public/free access subject to platform limits and data terms | Excellent for immutable datasets, reproducible research and versioned artifacts | Not a transactional app database; public data must contain no secrets or private user records. |
+| SQLite/DuckDB local | Open source, no hosted service cost | Offline research, unit tests, reproducible backtests | Not durable on ephemeral Render filesystem; do not claim production persistence. |
+
+**Preferred zero-purchase architecture for now**
+1. Keep PostgreSQL as the target relational design, but do not cut over to the expiring Render database.
+2. Use DuckDB/Parquet for research datasets and reproducible historical experiments.
+3. Store public dataset snapshots, manifests, checksums, schema versions and experiment outputs in a public or private repository with no secrets. Use Git LFS/artifact limits carefully; do not commit large raw datasets blindly.
+4. Store source code, migrations, model cards, tests, configuration templates, release manifests and logbook in Git.
+5. For runtime audit persistence, require a verified durable database. If no reliable free managed database or existing always-on host is available, label runtime persistence **NOT ACCEPTED** rather than silently falling back to ephemeral SQLite.
+6. Evaluate free same-region PostgreSQL candidates with a benchmark and backup/restore test before any production cutover.
+
+## 5. Engineering and validation protocol
+
+### Production integrity
+1. Reconcile `main` ancestry, the historical engine commit, PR merge status and Render deployment SHA.
+2. Run CI, dependency/security checks and the production route smoke after the exact release is deployed.
+3. Probe health, readiness, storage, market-data, exchange, backtest, forecast-proxy, risk and historical routes.
+4. Verify unauthenticated writes are rejected, authenticated writes are gated, and secrets never appear in logs.
+5. Review public network allowlists; narrow only after confirming legitimate caller paths and a rollback plan.
+6. Confirm startup schema migration, restart persistence and audit-log durability.
+
+### Data integration
+1. Build a source registry with source class, official URL, license/terms, update cadence, coverage, timestamp convention, corporate-action policy, rate limits and fallback rank.
+2. Ingest official NSE EOD first; cross-check sample days/symbols against independent public Parquet sources.
+3. Record raw payload hash, retrieval time, source URL, parser version, schema version and row counts.
+4. Add data-quality gates for duplicates, missing sessions, stale observations, split/dividend discontinuities, symbol changes, outliers and impossible OHLC relationships.
+5. Treat BSE, fundamentals, filings, macro and IPO demand as separate source classes; no fabricated or inferred coverage.
+6. Every feed failure or conflict must be visible and fail closed.
+
+### Forecast and historical validation
+- Information cutoff: **2026-11-11** for the specified historical evaluation.
+- Preserve point-in-time availability timestamps; no future leakage from filings, revised macro values, constituents, corporate actions or symbol mappings.
+- Require adjusted total-return prices and explicit treatment of dividends, splits, delistings, suspensions, survivorship and liquidity.
+- Compare simple baselines (buy/hold, equal-weight, momentum, mean reversion) with regularised linear models, tree ensembles and any neural models; keep model families isolated and reproducible.
+- Use expanding/rolling walk-forward folds, purging/embargo where labels overlap, nested model selection, and a final untouched holdout.
+- Include brokerage, taxes/fees, spread, slippage, market impact, turnover, capacity and execution timing assumptions.
+- Report CAGR, volatility, Sharpe/Sortino, max drawdown, hit rate, payoff, turnover, exposure, tail loss, calibration, confidence intervals and benchmark-relative metrics.
+- Test regimes, sectors, liquidity buckets, long/short directions, and robustness to parameter perturbation.
+- Record model version, code commit, dataset manifest hash, parameters, seed, folds, metrics and failure reasons.
+- No strategy promotion unless it beats appropriate baselines after costs, survives holdout/stress tests and has reproducible evidence. Otherwise return **NO TRADE / RESEARCH ONLY**.
+
+### Intelligence-module acceptance
+For IPO, sector-to-company, pre-inflection, market sensing, neural intelligence, consumer VOC and risk modules:
+- route mounted and reachable;
+- input schema and validation tests;
+- source evidence with timestamps and provenance;
+- independent corroboration and contrary evidence;
+- stale/missing/conflicting data tests;
+- persistence and audit trail tests;
+- deterministic replay and versioned output;
+- UI reflects the same backend state;
+- no unsupported conclusion or automatic order/application.
+A module is accepted only when every applicable test is green and evidence is attached to the logbook.
+
+## 6. Development and deployment record convention
+
+Every work unit must append an entry here or in a linked dated addendum:
+- timestamp (UTC and Asia/Kolkata);
+- owner/agent;
+- objective and acceptance criteria;
+- repository branch, commit SHA and changed files;
+- dependencies and license review;
+- commands/workflows/tests run and exact run IDs;
+- deployment ID, deployed SHA and smoke results (if deployed);
+- dataset/source version and checksum (if applicable);
+- DB migration version and backup/restore evidence (if applicable);
+- outcome: PASS / PARTIAL / BLOCKED / FAIL;
+- residual risk, rollback path and next action.
+
+Never record API keys, database URLs, passwords, private customer data or other secrets. Record variable names and secret-presence status only.
+
+## 7. Append-only activity log
+
+### 2026-12-13 — Baseline and policy reset
+- Confirmed user decisions: same-region DB preference; existing data sources first; no spend without approval.
+- Expanded operating policy: open-source/free only; public review of paid products is permitted, but no paid access or purchase.
+- Audited Render services, deployment SHAs, direct environment key names and existing PostgreSQL metadata.
+- Queried existing PostgreSQL read-only: zero public-schema tables.
+- Compared deployed main SHA with historical intelligence implementation SHA; CI runs #133 and #3 passed, but live deployment of the historical SHA remains unverified.
+- Checked current app URLs via web inspection; endpoints were inaccessible through that inspection channel. No live HTTP pass claimed.
+- Created this version-controlled programme logbook on a non-production branch. No production configuration, data, credentials or billing was changed.
+
+## 8. Immediate work queue
+
+| ID | Work | Acceptance evidence | Status |
+|---|---|---|---|
+| MI-P0-01 | Verify PR/branch ancestry and exact main release content | commit graph and PR state | OPEN |
+| MI-P0-02 | Verify live routes and post-deploy smoke for exact SHA | route matrix and run ID | OPEN |
+| MI-P0-03 | Security review for public service allowlists and forecast auth | auth matrix, safe rollback | OPEN |
+| MI-DB-01 | Inventory all free Oregon PostgreSQL options and an already-owned host option | quota/region/retention comparison | OPEN |
+| MI-DB-02 | Verify linked environment groups and runtime DB fingerprint | redacted diagnostics | OPEN |
+| MI-DATA-01 | Build official NSE + open Parquet cross-check prototype | coverage, checksum, source lineage report | OPEN |
+| MI-DATA-02 | Confirm data license/terms and adjusted-price semantics | documented source approval | OPEN |
+| MI-VAL-01 | Run cutoff-safe historical dataset audit | point-in-time data quality report | OPEN |
+| MI-VAL-02 | Run reproducible walk-forward/holdout benchmarks | model scorecards and cost assumptions | OPEN |
+| MI-INT-01 | Execute module-by-module integration acceptance | endpoint/test/provenance matrix | OPEN |
+| MI-OPS-01 | Confirm durable audit-log architecture and backup/restore | persistence and recovery evidence | OPEN |
+
+**Release gate:** Until MI-P0, MI-DB, MI-DATA and MI-VAL critical acceptance checks pass, MarketIntel remains RESEARCH ONLY / NO TRADE.
