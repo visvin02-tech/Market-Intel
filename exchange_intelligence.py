@@ -55,6 +55,10 @@ def _init(c, pg):
       source_class TEXT NOT NULL, primary_source INTEGER NOT NULL,
       payload_hash TEXT NOT NULL, ingested_at TEXT NOT NULL,
       PRIMARY KEY(exchange,event_id))""")
+    c.execute("""CREATE TABLE IF NOT EXISTS mi_data_manifests (
+      manifest_sha256 TEXT PRIMARY KEY, source TEXT NOT NULL, dataset_class TEXT NOT NULL,
+      adjustment_status TEXT NOT NULL, validation_status TEXT NOT NULL,
+      as_of_date TEXT NOT NULL, created_at TEXT NOT NULL, details TEXT NOT NULL)""")
     if pg:
         existing = {r["column_name"] for r in c.execute(
             "SELECT column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='mi_exchange_bars'"
@@ -164,6 +168,20 @@ def _nse_bhavcopy(day):
     if not rows:
         raise ValueError(f"No usable NSE EQ/BE/BZ rows found; rejected rows={errors}.")
     return rows, {"source": "NSE official full bhavcopy", "url": url, "rows": len(rows), "rejected_rows": errors}
+
+def verify_adjustment_manifest(manifest_sha256):
+    if not isinstance(manifest_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", manifest_sha256):
+        return False
+    c, pg = _db()
+    try:
+        _init(c, pg)
+        q = _sql(pg, "SELECT adjustment_status,validation_status FROM mi_data_manifests WHERE manifest_sha256=?")
+        row = c.execute(q, (manifest_sha256,)).fetchone()
+        return bool(row and row["adjustment_status"] == "ADJUSTED_TOTAL_RETURN"
+                    and row["validation_status"] == "VERIFIED")
+    finally:
+        c.close()
+
 
 def _upsert_bars(rows, dataset_class="historical_validation_dataset"):
     c, pg = _db()
@@ -368,12 +386,21 @@ def exchange_health():
         quality = c.execute("""SELECT
             COALESCE(SUM(CASE WHEN adjustment_status='RAW_UNADJUSTED' THEN 1 ELSE 0 END),0) AS raw_unadjusted_rows,
             COALESCE(SUM(CASE WHEN adjustment_status='ADJUSTED_TOTAL_RETURN'
-                AND adjusted_close IS NOT NULL AND adjustment_manifest_sha256<>'' THEN 1 ELSE 0 END),0) AS adjusted_total_return_rows,
+                AND adjusted_close IS NOT NULL AND length(adjustment_manifest_sha256)=64 THEN 1 ELSE 0 END),0) AS adjusted_total_return_candidate_rows,
             COALESCE(SUM(CASE WHEN dataset_class='historical_validation_dataset' THEN 1 ELSE 0 END),0) AS historical_validation_rows,
             COALESCE(SUM(CASE WHEN dataset_class='post_cutoff_monitoring' THEN 1 ELSE 0 END),0) AS post_cutoff_monitoring_rows
             FROM mi_exchange_bars""").fetchone()
+        verified = c.execute("""SELECT COUNT(*) AS n FROM mi_exchange_bars b
+            JOIN mi_data_manifests m ON b.adjustment_manifest_sha256=m.manifest_sha256
+            WHERE b.adjustment_status='ADJUSTED_TOTAL_RETURN' AND b.adjusted_close IS NOT NULL
+            AND m.adjustment_status='ADJUSTED_TOTAL_RETURN' AND m.validation_status='VERIFIED'""").fetchone()["n"]
+        quality = dict(quality)
+        quality["adjusted_total_return_rows"] = int(verified)
+        quality["verified_manifest_count"] = c.execute(
+            "SELECT COUNT(*) AS n FROM mi_data_manifests WHERE adjustment_status='ADJUSTED_TOTAL_RETURN' AND validation_status='VERIFIED'"
+        ).fetchone()["n"]
         return {"status": "implemented", "bar_rows": bars, "evidence_rows": ev,
-                "data_quality": dict(quality), "schema_version": 4,
+                "data_quality": quality, "schema_version": 4,
                 "database": "PostgreSQL" if pg else "SQLite_EPHEMERAL_NOT_PRODUCTION_SAFE",
                 "nse_bhavcopy": "official EOD full-bhavcopy connector",
                 "bse_feed": "authorized JSON adapter " + ("configured" if os.getenv("MARKETINTEL_BSE_EOD_JSON_URL") else "NOT_CONFIGURED"),
