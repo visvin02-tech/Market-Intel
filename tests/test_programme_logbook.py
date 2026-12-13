@@ -79,3 +79,33 @@ def test_programme_logbook_detects_hash_chain_tampering(monkeypatch, tmp_path):
 
     verification = main.verify_programme_logbook()
     assert verification["valid"] is False
+
+
+
+def test_runtime_logbook_requires_durable_postgres(monkeypatch, tmp_path):
+    main = _load_main(monkeypatch, tmp_path)
+    main.initialize_database_schema()
+    req = main.ProgrammeLogbookRequest(
+        event_type="DEPLOYMENT",
+        summary="Should not write to ephemeral SQLite.",
+        status="BLOCKED",
+    )
+    with pytest.raises(HTTPException) as exc:
+        main.programme_logbook_append(req)
+    assert exc.value.status_code == 503
+    assert main.programme_logbook_health()["status"] == "blocked"
+
+
+def test_logbook_schema_is_not_created_without_feature_flag(monkeypatch, tmp_path):
+    monkeypatch.setenv("MARKETINTEL_DB", str(tmp_path / "disabled-logbook.db"))
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("MARKETINTEL_ENABLE_PROGRAMME_LOGBOOK", raising=False)
+    import main
+    main = importlib.reload(main)
+    main.initialize_database_schema()
+    conn = sqlite3.connect(str(tmp_path / "disabled-logbook.db"))
+    try:
+        tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        assert "programme_logbook" not in tables
+    finally:
+        conn.close()
