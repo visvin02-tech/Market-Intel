@@ -1,5 +1,5 @@
 """MarketIntel evidence-gated intelligence API."""
-import os, sqlite3, json, secrets
+import os, sqlite3, json, secrets, re
 from datetime import datetime, timezone
 from pathlib import Path
 from fastapi import FastAPI, Request
@@ -204,9 +204,41 @@ class DevelopmentLogEntry(BaseModel):
     status: str = Field(pattern="^(PASS|PARTIAL|BLOCKED|FAIL)$")
     details: dict = Field(default_factory=dict)
 
+def _contains_secret_key(value):
+    forbidden = ("token", "password", "secret", "credential", "connection_string",
+                 "database_url", "api_key", "private_key", "authorization")
+    if isinstance(value, dict):
+        for key, child in value.items():
+            if any(term in str(key).lower() for term in forbidden) or _contains_secret_key(child):
+                return True
+    elif isinstance(value, list):
+        return any(_contains_secret_key(item) for item in value)
+    return False
+
+
+def _contains_secret_value(value):
+    patterns = (
+        re.compile(r"(?i)\\bbearer\\s+[A-Za-z0-9._~+/=-]{16,}"),
+        re.compile(r"(?i)postgres(?:ql)?://[^\\s]+"),
+        re.compile(r"(?i)(?:api[_-]?key|token|password|secret)\\s*[:=]\\s*[^,\\s]+"),
+    )
+    if isinstance(value, dict):
+        return any(_contains_secret_value(child) for child in value.values())
+    if isinstance(value, list):
+        return any(_contains_secret_value(item) for item in value)
+    if isinstance(value, str):
+        return any(pattern.search(value) for pattern in patterns)
+    return False
+
+
 @app.post("/api/admin/development-logbook")
 def append_development_log(entry: DevelopmentLogEntry):
     """Append one immutable engineering/deployment event to the database logbook."""
+    if _contains_secret_key(entry.details) or _contains_secret_value(entry.details):
+        raise HTTPException(status_code=422, detail="Secret-like logbook fields or values are not permitted.")
+    details_json = json.dumps(entry.details, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    if len(details_json.encode("utf-8")) > 12000:
+        raise HTTPException(status_code=413, detail="Logbook details exceed the 12 KB limit.")
     now = datetime.now(timezone.utc).isoformat()
     details_placeholder = "?::jsonb" if os.getenv("DATABASE_URL", "").strip() else "?"
     with connect() as c:
@@ -217,7 +249,7 @@ def append_development_log(entry: DevelopmentLogEntry):
             ) VALUES(?,?,?,?,?,?,?,?,?,{details_placeholder}) RETURNING id""",
             (now, entry.event_type, entry.actor, entry.repository, entry.branch,
              entry.commit_sha, entry.deployment_id, entry.workflow_run_id,
-             entry.status, json.dumps(entry.details, ensure_ascii=False)),
+             entry.status, details_json),
         ).fetchone()
         c.execute(
             "INSERT INTO audit(created_at,event,payload) VALUES(?,?,?)",
