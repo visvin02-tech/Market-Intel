@@ -396,6 +396,7 @@ def exchange_health():
             AND m.adjustment_status='ADJUSTED_TOTAL_RETURN' AND m.validation_status='VERIFIED'""").fetchone()["n"]
         quality = dict(quality)
         quality["adjusted_total_return_rows"] = int(verified)
+        quality["raw_unadjusted_rows"] = max(0, int(bars) - int(verified))
         quality["verified_manifest_count"] = c.execute(
             "SELECT COUNT(*) AS n FROM mi_data_manifests WHERE adjustment_status='ADJUSTED_TOTAL_RETURN' AND validation_status='VERIFIED'"
         ).fetchone()["n"]
@@ -504,6 +505,7 @@ def run_backtest(req: BacktestRequest):
         raw_rows = [r for r in rows if r.get("adjustment_status") != "ADJUSTED_TOTAL_RETURN"
                     or not r.get("adjustment_manifest_sha256")
                     or len(str(r.get("adjustment_manifest_sha256"))) != 64
+                    or not verify_adjustment_manifest(str(r.get("adjustment_manifest_sha256")))
                     or any(r.get(k) is None for k in ("adjusted_open","adjusted_high","adjusted_low","adjusted_close"))]
         if raw_rows:
             results[symbol] = {"status": "BLOCKED_UNADJUSTED_DATA", "bars": len(rows),
@@ -522,6 +524,7 @@ def run_backtest(req: BacktestRequest):
         bad_benchmark = [r for r in b if r.get("adjustment_status") != "ADJUSTED_TOTAL_RETURN"
                          or not r.get("adjustment_manifest_sha256")
                          or len(str(r.get("adjustment_manifest_sha256"))) != 64
+                         or not verify_adjustment_manifest(str(r.get("adjustment_manifest_sha256")))
                          or r.get("adjusted_close") is None]
         if bad_benchmark:
             benchmark = {"symbol": _clean_symbol(req.benchmark_symbol),
