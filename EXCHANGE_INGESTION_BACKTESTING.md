@@ -31,3 +31,7 @@ The baseline momentum strategy uses prior close data for signals and next-sessio
 - This baseline is not yet an institutionally validated backtest: adjusted total-return prices, point-in-time historical constituents, delisted companies, corporate actions, delisting returns, liquidity/impact modeling, and independently verified benchmarks remain necessary to claim survivorship-free validation.
 - SQLite on Render Free is ephemeral. Use durable PostgreSQL before production ingestion; health explicitly reports the storage mode.
 - Ingestion is not an investment recommendation. All signals remain evidence-gated and NO TRADE applies when required sources or checks are missing.
+
+
+## Historical NSE EOD backfill (2020-01-01 to 2026-11-11)
+The workflow `.github/workflows/nse-history-backfill.yml` calls the authenticated MarketIntel ingestion API; it never reads a direct database credential. It uses the existing `MARKETINTEL_API_TOKEN` GitHub Actions secret only. If the secret is absent, the workflow writes a `BLOCKED_MISSING_GITHUB_ACTIONS_SECRET` manifest and performs no ingestion. Configure the existing token directly in GitHub repository Settings → Secrets and variables → Actions; never paste it into chat or source control. The workflow records RAW_UNADJUSTED prices as research-only and does not change the frozen 2026-11-11 model cutoff.
