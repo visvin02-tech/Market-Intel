@@ -1,0 +1,65 @@
+name: MarketIntel official NSE history backfill
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/ingest_nse_history_via_api.py"
+      - ".github/workflows/nse-history-backfill.yml"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Historical backfill or recent EOD monitoring"
+        type: choice
+        options: [backfill, daily]
+        default: backfill
+      start_date:
+        description: "Backfill start date (YYYY-MM-DD)"
+        required: false
+        default: "2020-01-01"
+      end_date:
+        description: "Backfill end date; historical cutoff is 2026-11-11"
+        required: false
+        default: "2026-11-11"
+  schedule:
+    - cron: "30 16 * * 1-5"
+concurrency:
+  group: marketintel-official-nse-history
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 299
+    env:
+      MARKETINTEL_API_BASE_URL: https://marketintel-v12-o4qc.onrender.com
+      MARKETINTEL_API_TOKEN: ${{ secrets.MARKETINTEL_API_TOKEN }}
+      MODE: ${{ github.event_name == 'schedule' && 'daily' || github.event.inputs.mode || 'backfill' }}
+      START_DATE: ${{ github.event.inputs.start_date || '2020-01-01' }}
+      END_DATE: ${{ github.event.inputs.end_date || '2026-11-11' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check ingestion credential without exposing it
+        id: gate
+        shell: bash
+        run: |
+          if [ -z "$MARKETINTEL_API_TOKEN" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Repository secret MARKETINTEL_API_TOKEN is not configured; no ingest was attempted."
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run bounded official NSE backfill
+        if: steps.gate.outputs.enabled == 'true'
+        run: python scripts/ingest_nse_history_via_api.py
+      - name: Upload ingestion manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marketintel-nse-history-${{ github.run_id }}
+          path: artifacts/nse_history_backfill.json
+          if-no-files-found: ignore
+          retention-days: 30
