@@ -472,14 +472,38 @@ def run_backtest(req: BacktestRequest):
         symbol = _clean_symbol(raw)
         if not symbol:
             continue
-        rows = _bars(req.exchange, symbol, start, end)
-        results[symbol] = _run_symbol(rows, req, cost)
+        rows = [r for r in _bars(req.exchange, symbol, start, end)
+                if r.get("dataset_class") == "historical_validation_dataset"]
+        raw_rows = [r for r in rows if r.get("adjustment_status") != "ADJUSTED_TOTAL_RETURN"
+                    or not r.get("adjustment_manifest_sha256")
+                    or len(str(r.get("adjustment_manifest_sha256"))) != 64
+                    or any(r.get(k) is None for k in ("adjusted_open","adjusted_high","adjusted_low","adjusted_close"))]
+        if raw_rows:
+            results[symbol] = {"status": "BLOCKED_UNADJUSTED_DATA", "bars": len(rows),
+                               "unadjusted_rows": len(raw_rows),
+                               "required_adjustment": "ADJUSTED_TOTAL_RETURN",
+                               "required_manifest": "SHA-256 manifest hash",
+                               "trade_execution": False}
+        else:
+            adjusted = [{**r, "open":r["adjusted_open"], "high":r["adjusted_high"],
+                         "low":r["adjusted_low"], "close":r["adjusted_close"]} for r in rows]
+            results[symbol] = _run_symbol(adjusted, req, cost)
     benchmark = None
     if req.benchmark_symbol:
-        b = _bars(req.exchange, _clean_symbol(req.benchmark_symbol), start, end)
-        if len(b) >= 2:
+        b = [r for r in _bars(req.exchange, _clean_symbol(req.benchmark_symbol), start, end)
+             if r.get("dataset_class") == "historical_validation_dataset"]
+        bad_benchmark = [r for r in b if r.get("adjustment_status") != "ADJUSTED_TOTAL_RETURN"
+                         or not r.get("adjustment_manifest_sha256")
+                         or len(str(r.get("adjustment_manifest_sha256"))) != 64
+                         or r.get("adjusted_close") is None]
+        if bad_benchmark:
             benchmark = {"symbol": _clean_symbol(req.benchmark_symbol),
-                         "buy_hold_return_pct": round((b[-1]["close"]/b[0]["close"]-1)*100,3),
+                         "status": "BLOCKED_UNADJUSTED_DATA", "bars": len(b),
+                         "unadjusted_rows": len(bad_benchmark)}
+        elif len(b) >= 2:
+            benchmark = {"symbol": _clean_symbol(req.benchmark_symbol),
+                         "status": "ADJUSTED_TOTAL_RETURN",
+                         "buy_hold_return_pct": round((b[-1]["adjusted_close"]/b[0]["adjusted_close"]-1)*100,3),
                          "bars": len(b)}
     return {"generated_at": now_utc().isoformat(), "exchange": req.exchange,
             "period": {"start": start, "end": end}, "strategy": "lookback momentum threshold; next-session open entry; threshold/holding exit",
@@ -488,7 +512,7 @@ def run_backtest(req: BacktestRequest):
             "results": results, "benchmark": benchmark,
             "bias_controls": {"signal_uses_only_prior_and_current_close": True,
               "execution_at_next_session_open": True, "chronological_out_of_sample_split": True,
-              "survivorship_bias_free_universe": False, "corporate_action_adjustment": "NOT_GUARANTEED",
+              "survivorship_bias_free_universe": False, "corporate_action_adjustment": "REQUIRED_ADJUSTED_TOTAL_RETURN; RAW_UNADJUSTED_BLOCKED",
               "delisted_symbols": "include explicitly where historical data exists"},
             "limitations": ["This is a baseline research backtest, not a validated investment model.",
               "Historical universe membership and corporate-action adjusted total-return series are required for robust survivorship/dividend control.",
@@ -501,7 +525,13 @@ def backtest_health():
     try:
         _init(c, pg)
         count = c.execute("SELECT COUNT(*) AS n FROM mi_exchange_bars").fetchone()["n"]
+        quality = c.execute("""SELECT
+            COALESCE(SUM(CASE WHEN adjustment_status='RAW_UNADJUSTED' THEN 1 ELSE 0 END),0) AS raw_unadjusted_rows,
+            COALESCE(SUM(CASE WHEN adjustment_status='ADJUSTED_TOTAL_RETURN'
+                AND adjusted_close IS NOT NULL AND adjustment_manifest_sha256<>'' THEN 1 ELSE 0 END),0) AS adjusted_total_return_rows
+            FROM mi_exchange_bars""").fetchone()
         return {"status": "implemented", "available_bars": count,
+                "data_quality": dict(quality),
                 "database": "PostgreSQL" if pg else "SQLite_EPHEMERAL_NOT_PRODUCTION_SAFE",
                 "minimum_history": "80+ daily bars per symbol; longer is preferable",
                 "model_validation": "not certified; run walk-forward/out-of-sample and benchmark tests",
