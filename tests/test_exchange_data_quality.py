@@ -1,3 +1,4 @@
+# CI revalidation marker: schema-v4, manifest, and fail-closed exchange-data acceptance tests.
 from datetime import date, timedelta
 import sqlite3
 
