@@ -2,6 +2,8 @@ import sqlite3
 
 import pytest
 
+# Runtime production persistence is PostgreSQL; SQLite is isolated test coverage only.
+
 
 def test_development_logbook_is_append_only_and_persisted(tmp_path, monkeypatch):
     import main
