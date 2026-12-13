@@ -61,18 +61,26 @@ jobs:
                               failures.append(path + ":status")
                           if path == "/api/historical/health" and payload.get("status") != "ready":
                               failures.append(path + ":status")
+                          if path == "/api/exchange-intelligence/health":
+                              if int(payload.get("schema_version", 0)) < 4:
+                                  failures.append(path + ":schema_v4_missing")
+                          if path == "/api/backtest/health" and payload.get("trade_execution") is not False:
+                              failures.append(path + ":trade_execution_not_disabled")
                           if path == "/api/system/readiness":
                               checks = payload.get("checks", {})
                               database = checks.get("persistent_database", {})
                               details = database.get("details", {})
                               region = details.get("provider_region", {}).get("region")
                               logbook_rows = details.get("logbook_tables", {}).get("development_logbook", {}).get("rows", 0)
-                              if database.get("status") != "CONNECTED" or details.get("schema_ready") is not True or int(details.get("migration_version", 0)) < 3:
+                              if database.get("status") != "CONNECTED" or details.get("schema_ready") is not True or int(details.get("migration_version", 0)) < 4:
                                   failures.append(path + ":database_not_ready")
                               if region != "oregon":
                                   failures.append(path + ":database_region_not_oregon")
                               if int(logbook_rows) < 7:
                                   failures.append(path + ":development_logbook_rows_below_7")
+                              historical = checks.get("historical_predictive_decisions", {})
+                              if historical.get("execution_eligible") is not False:
+                                  failures.append(path + ":historical_execution_gate_not_closed")
                   except Exception as exc:
                       failures.append(path + ":" + type(exc).__name__ + ":" + str(exc)[:160])
               # Verify historical router is mounted and its stored-data path fails closed.
@@ -87,10 +95,15 @@ jobs:
                   except Exception: payload = {}
                   results["/api/historical/decision/RELIANCE"] = {"http_status": exc.code, "payload": payload}
                   detail = payload.get("detail", {}) if isinstance(payload, dict) else {}
-                  if exc.code != 422 or not isinstance(detail, dict) or detail.get("code") != "INSUFFICIENT_HISTORICAL_BARS":
+                  if exc.code != 422 or not isinstance(detail, dict) or detail.get("code") not in {"INSUFFICIENT_HISTORICAL_BARS", "UNADJUSTED_DATA", "ADJUSTMENT_MANIFEST_MISMATCH"}:
                       failures.append("/api/historical/decision/RELIANCE:unexpected_http_" + str(exc.code))
               except Exception as exc:
                   failures.append("/api/historical/decision/RELIANCE:" + type(exc).__name__ + ":" + str(exc)[:160])
+              decision_result = last.get("/api/historical/decision/RELIANCE", {})
+              if decision_result.get("http_status") == 200:
+                  payload = decision_result.get("payload", {})
+                  if payload.get("execution_eligible") is not False or payload.get("trade_permission") != "NO_TRADE":
+                      failures.append("/api/historical/decision/RELIANCE:trade_gate_not_closed")
               # Unauthenticated write must be rejected by the mutation guard.
               try:
                   req = urllib.request.Request(base + "/api/historical/decision", data=b"{}", headers={"Content-Type":"application/json"}, method="POST")
