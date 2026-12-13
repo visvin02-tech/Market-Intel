@@ -12,6 +12,7 @@ import os
 import sys
 import time
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -43,8 +44,8 @@ def request_json(method: str, url: str, token: str, payload: dict | None = None,
 
 def choose_window(mode: str, start_text: str, end_text: str) -> tuple[date, date, int, str]:
     if mode == "daily":
-        end = datetime.now(timezone.utc).date() - timedelta(days=1)
-        start = end - timedelta(days=7)
+        end = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+        start = max(end - timedelta(days=7), MODEL_CUTOFF + timedelta(days=1))
         return start, end, 10, "post_cutoff_monitoring"
     start = date.fromisoformat(start_text or "2020-01-01")
     end = date.fromisoformat(end_text or MODEL_CUTOFF.isoformat())
@@ -55,18 +56,23 @@ def choose_window(mode: str, start_text: str, end_text: str) -> tuple[date, date
     return start, end, 30, "historical_validation_dataset"
 
 
-def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, requester=request_json, max_sessions: int = 30) -> dict:
+def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, requester=request_json, max_sessions: int = 30, dataset_class: str | None = None) -> dict:
     if not token:
         raise RuntimeError("MARKETINTEL_API_TOKEN is required; no unauthenticated ingest will be attempted.")
     base = api_base.rstrip("/")
+    dataset_class = dataset_class or ("post_cutoff_monitoring" if mode == "daily" else "historical_validation_dataset")
+    if dataset_class not in {"historical_validation_dataset", "post_cutoff_monitoring"}:
+        raise ValueError("unsupported dataset class")
     admin = requester("GET", base + "/api/admin/development-logbook?limit=1", token)
     if not isinstance(admin, dict) or "items" not in admin:
         raise RuntimeError("Authenticated development logbook preflight did not return the expected response.")
     before = requester("GET", base + "/api/exchange-intelligence/health", "")
+    if before.get("database") != "PostgreSQL":
+        raise RuntimeError("MarketIntel ingestion target is not durable PostgreSQL.")
     before_rows = int(before.get("bar_rows", 0))
     summary = {
         "mode": mode, "start_date": start.isoformat(), "end_date": end.isoformat(),
-        "cutoff": MODEL_CUTOFF.isoformat(), "dataset_class": "post_cutoff_monitoring" if mode == "daily" else "historical_validation_dataset",
+        "cutoff": MODEL_CUTOFF.isoformat(), "dataset_class": dataset_class,
         "source": "Official NSE EOD full-bhavcopy API", "price_adjustment": "RAW_UNADJUSTED",
         "bar_rows_before": before_rows, "rows_ingested": 0, "sessions_attempted": 0,
         "errors": [], "batches": [],
@@ -75,7 +81,7 @@ def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, r
     while cursor <= end:
         window_end = min(cursor + timedelta(days=364), end)
         while cursor <= window_end:
-            payload = {"start_date": cursor.isoformat(), "end_date": window_end.isoformat(), "max_sessions": max_sessions}
+            payload = {"start_date": cursor.isoformat(), "end_date": window_end.isoformat(), "max_sessions": max_sessions, "dataset_class": dataset_class}
             result = requester("POST", base + "/api/exchange-intelligence/ingest/nse-history", token, payload)
             batch = {
                 "requested_start": result.get("requested_start", cursor.isoformat()),
@@ -83,9 +89,15 @@ def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, r
                 "trading_days_attempted": int(result.get("trading_days_attempted", 0)),
                 "rows_ingested": int(result.get("rows_ingested", 0)),
                 "status": result.get("status", "UNKNOWN"),
+                "dataset_class": result.get("dataset_class"),
+                "adjustment_status": result.get("adjustment_status"),
                 "errors": result.get("errors", []),
                 "next_start_date": result.get("next_start_date"),
             }
+            if batch["status"] not in {"SUCCESS", "PARTIAL"}:
+                raise RuntimeError("NSE ingestion API returned an unsuccessful batch status.")
+            if batch["dataset_class"] != dataset_class or batch["adjustment_status"] != "RAW_UNADJUSTED":
+                raise RuntimeError("NSE ingestion API returned unexpected dataset or adjustment metadata.")
             summary["batches"].append(batch)
             summary["rows_ingested"] += batch["rows_ingested"]
             summary["sessions_attempted"] += batch["trading_days_attempted"]
@@ -104,6 +116,11 @@ def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, r
     summary["bar_rows_after"] = int(after.get("bar_rows", 0))
     summary["evidence_rows_after"] = int(after.get("evidence_rows", 0))
     summary["database"] = after.get("database", "UNKNOWN")
+    summary["data_quality_after"] = after.get("data_quality", {})
+    if summary["database"] != "PostgreSQL":
+        raise RuntimeError("Post-ingestion verification did not confirm PostgreSQL persistence.")
+    if summary["bar_rows_after"] < before_rows or summary["bar_rows_after"] <= 0:
+        raise RuntimeError("Post-ingestion bar count did not verify durable persistence.")
     error_rate = len(summary["errors"]) / max(summary["sessions_attempted"], 1)
     summary["error_rate"] = round(error_rate, 4)
     if summary["rows_ingested"] <= 0:
@@ -135,6 +152,8 @@ def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, r
         },
     }
     summary["logbook_append"] = requester("POST", base + "/api/admin/development-logbook", token, log_entry)
+    if not isinstance(summary["logbook_append"], dict) or not summary["logbook_append"].get("id"):
+        raise RuntimeError("Development logbook append did not return a persisted record ID.")
     return summary
 
 
@@ -146,8 +165,7 @@ def main() -> int:
     if mode not in {"backfill", "daily"}:
         raise SystemExit("MODE must be backfill or daily")
     start, end, max_sessions, dataset_class = choose_window(mode, os.getenv("START_DATE", ""), os.getenv("END_DATE", ""))
-    result = run_backfill(start, end, mode, api_base, token, max_sessions=max_sessions)
-    result["dataset_class"] = dataset_class
+    result = run_backfill(start, end, mode, api_base, token, max_sessions=max_sessions, dataset_class=dataset_class)
     out = Path("artifacts")
     out.mkdir(parents=True, exist_ok=True)
     (out / "nse_history_backfill.json").write_text(json.dumps(result, indent=2, sort_keys=True), encoding="utf-8")
