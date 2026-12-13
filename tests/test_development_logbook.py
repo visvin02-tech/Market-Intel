@@ -13,7 +13,7 @@ def test_development_logbook_is_append_only_and_persisted(tmp_path, monkeypatch)
     main.initialize_database_schema()
     with main.connect() as conn:
         versions = {row["version"] for row in conn.execute("SELECT version FROM schema_migrations").fetchall()}
-    assert 1 in versions and 2 in versions
+    assert {1, 2, 3} <= versions
 
     entry = main.DevelopmentLogEntry(
         event_type="TEST_EVENT",
