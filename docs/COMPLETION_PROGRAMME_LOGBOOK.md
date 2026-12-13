@@ -263,3 +263,17 @@ No new competitive code change was warranted in this interval. Continue the prev
 
 ## Outcome and next action
 Outcome PARTIAL. Main internal health requests and Neon persistence inventory are current; production external readiness remains unverified. Next critical action is a clean, current-main forensic-fix branch with regression tests and a bounded research artifact, while the owner resolves the Actions secret dependency. Then validate schema v4 and ingestion only after deployment/readiness checks. Maintain $0 spend, same-region Oregon PostgreSQL, RESEARCH ONLY / NO TRADE. Deadline remains 2027-01-01; do not relax acceptance gates.
+
+
+## 2026-12-14 04:16 IST / 2026-12-13 22:46 UTC — hourly control-loop recheck
+
+- Actor: MarketIntel Completion Programme; main baseline `9ed3b3b6bff3d770b5c044ca7a0c1300ffe3a4aa`; detailed addendum [04:16 IST](https://github.com/visvin02-tech/Market-Intel/blob/main/docs/addenda/2026-12-14-hourly-surveillance-0416-ist.md).
+- Main CI run `49161853678` SUCCESS across barriers 1–3 and final aggregation. CI pass does not certify production readiness.
+- PR #68 remains open/non-mergeable at head `6f4ab59553669b3271d034ad70ab79e614a7f284`; older competing research PRs remain open. No merge/closure.
+- Render main and forecast services remain Free with public `0.0.0.0/0`. Current main route smoke NOT TESTED (no request rows in queried page); forecast logs stale, last available orderly shutdown, current health/auth NOT TESTED.
+- Neon read-only SQL: Oregon PostgreSQL 16.16, schema v3, `development_logbook` 22, exchange bars 0, evidence 0, `mi_data_manifests` absent. No DB writes/migrations.
+- Model artifacts remain NON-PROMOTABLE due to holdout overlap, swallowed FRED failures/empty macro, prevalence-baseline probability misuse, Chronos frequency failures and one-origin NBEATS. No corrected artifact accepted.
+- Prior monitor reported Actions secret `MARKETINTEL_API_TOKEN` missing. Owner must add the already-authorised Render token as repository Actions secret with exactly that name. No secret value accessed. Ingestion blocked pending owner secret and schema-v4 gate.
+- Competitive gap register: DVC SHA manifests (adapt lightweight manifest); MLflow lineage (defer runtime); LEAN deterministic replay (adapt narrow contract); Freqtrade lookahead-analysis concept (independent perturbation test only; no GPL code copied). Full details in dated addendum.
+- Acceptance: main CI PASS; same-region DB/logbook PASS; current main/forecast route smoke NOT TESTED; schema v4 and ingestion BLOCKED; PIT data and predictive edge NOT ACCEPTED; intelligence E2E NOT TESTED; independent encrypted backup/restore BLOCKED; security ingress/auth review BLOCKED; broker execution DISABLED.
+- Safe actions: read-only inspection and append-only Git docs. No secrets, DB writes, migrations, deploys, merges, security changes, spending or trades. Outcome PARTIAL / RESEARCH ONLY / NO TRADE. Next: owner configures Actions secret; engineering creates fresh current-main forensic-fix branch, runs bounded corrected tournament, restores production smoke and completes independent encrypted backup/restore.
