@@ -1,5 +1,5 @@
 """MarketIntel evidence-gated intelligence API."""
-import os, sqlite3, json, secrets
+import os, sqlite3, json, secrets, hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 from fastapi import FastAPI, Request
@@ -60,6 +60,39 @@ def initialize_database_schema():
                 "INSERT INTO schema_migrations(version, applied_at, description) VALUES(?,?,?)",
                 (1, datetime.now(timezone.utc).isoformat(), "Initial direction ledger and audit schema")
             )
+        applied2 = c.execute("SELECT version FROM schema_migrations WHERE version=?", (2,)).fetchone()
+        if applied2 is None:
+            if isinstance(c, PgCompat):
+                c.execute("""CREATE TABLE IF NOT EXISTS programme_logbook (
+                    id BIGSERIAL PRIMARY KEY, created_at TEXT NOT NULL, event_type TEXT NOT NULL,
+                    summary TEXT NOT NULL, status TEXT NOT NULL, repo_branch TEXT NOT NULL,
+                    commit_sha TEXT NOT NULL, deploy_id TEXT NOT NULL, workflow_run_id TEXT NOT NULL,
+                    source_manifest_sha256 TEXT NOT NULL, details TEXT NOT NULL,
+                    previous_hash TEXT NOT NULL, entry_hash TEXT NOT NULL UNIQUE)""")
+                c.execute("""CREATE OR REPLACE FUNCTION mi_programme_logbook_reject_mutation()
+                    RETURNS trigger LANGUAGE plpgsql AS $
+                    BEGIN RAISE EXCEPTION 'programme_logbook is append-only'; END; $""")
+                c.execute("DROP TRIGGER IF EXISTS mi_programme_logbook_no_mutation ON programme_logbook")
+                c.execute("""CREATE TRIGGER mi_programme_logbook_no_mutation
+                    BEFORE UPDATE OR DELETE ON programme_logbook
+                    FOR EACH ROW EXECUTE FUNCTION mi_programme_logbook_reject_mutation()""")
+            else:
+                c.execute("""CREATE TABLE IF NOT EXISTS programme_logbook (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, event_type TEXT NOT NULL,
+                    summary TEXT NOT NULL, status TEXT NOT NULL, repo_branch TEXT NOT NULL,
+                    commit_sha TEXT NOT NULL, deploy_id TEXT NOT NULL, workflow_run_id TEXT NOT NULL,
+                    source_manifest_sha256 TEXT NOT NULL, details TEXT NOT NULL,
+                    previous_hash TEXT NOT NULL, entry_hash TEXT NOT NULL UNIQUE)""")
+                c.execute("""CREATE TRIGGER IF NOT EXISTS mi_programme_logbook_no_update
+                    BEFORE UPDATE ON programme_logbook BEGIN
+                    SELECT RAISE(ABORT, 'programme_logbook is append-only'); END""")
+                c.execute("""CREATE TRIGGER IF NOT EXISTS mi_programme_logbook_no_delete
+                    BEFORE DELETE ON programme_logbook BEGIN
+                    SELECT RAISE(ABORT, 'programme_logbook is append-only'); END""")
+            c.execute(
+                "INSERT INTO schema_migrations(version, applied_at, description) VALUES(?,?,?)",
+                (2, datetime.now(timezone.utc).isoformat(), "Append-only hash-chained programme logbook")
+            )
         c.commit()
     finally:
         c.close()
@@ -108,6 +141,109 @@ def connect():
     c.execute("""CREATE TABLE IF NOT EXISTS direction_ledger(id INTEGER PRIMARY KEY,created_at TEXT NOT NULL,domain TEXT NOT NULL,subject TEXT NOT NULL,direction TEXT NOT NULL,payload TEXT NOT NULL)""")
     c.execute("""CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,created_at TEXT NOT NULL,event TEXT NOT NULL,payload TEXT NOT NULL)""")
     return c
+
+class ProgrammeLogbookRequest(BaseModel):
+    event_type: str = Field(min_length=3, max_length=64)
+    summary: str = Field(min_length=3, max_length=1000)
+    status: str = Field(pattern="^(PASS|PARTIAL|BLOCKED|FAIL)$")
+    repo_branch: str = Field(default="", max_length=128)
+    commit_sha: str = Field(default="", max_length=64)
+    deploy_id: str = Field(default="", max_length=128)
+    workflow_run_id: str = Field(default="", max_length=128)
+    source_manifest_sha256: str = Field(default="", max_length=64)
+    details: dict = Field(default_factory=dict)
+
+
+def _has_secret_key(value):
+    forbidden = ("token", "password", "secret", "credential", "connection_string",
+                 "database_url", "api_key", "private_key", "authorization")
+    if isinstance(value, dict):
+        for key, child in value.items():
+            if any(term in str(key).lower() for term in forbidden) or _has_secret_key(child):
+                return True
+    elif isinstance(value, list):
+        return any(_has_secret_key(item) for item in value)
+    return False
+
+
+def append_programme_logbook_entry(req: ProgrammeLogbookRequest):
+    if _has_secret_key(req.details):
+        from fastapi import HTTPException
+        raise HTTPException(status_code=422, detail="Secret-like fields are not permitted in the programme logbook.")
+    details_json = json.dumps(req.details, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    if len(details_json.encode("utf-8")) > 12000:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=413, detail="Logbook details exceed the 12 KB limit.")
+    created_at = datetime.now(timezone.utc).isoformat()
+    payload = {
+        "created_at": created_at, "event_type": req.event_type, "summary": req.summary,
+        "status": req.status, "repo_branch": req.repo_branch, "commit_sha": req.commit_sha,
+        "deploy_id": req.deploy_id, "workflow_run_id": req.workflow_run_id,
+        "source_manifest_sha256": req.source_manifest_sha256, "details": req.details
+    }
+    canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    with connect() as c:
+        previous = c.execute("SELECT entry_hash FROM programme_logbook ORDER BY id DESC LIMIT 1").fetchone()
+        previous_hash = previous["entry_hash"] if previous else "GENESIS"
+        entry_hash = hashlib.sha256((previous_hash + "\n" + canonical).encode("utf-8")).hexdigest()
+        c.execute("""INSERT INTO programme_logbook
+            (created_at,event_type,summary,status,repo_branch,commit_sha,deploy_id,workflow_run_id,
+             source_manifest_sha256,details,previous_hash,entry_hash)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (created_at, req.event_type, req.summary, req.status, req.repo_branch, req.commit_sha,
+             req.deploy_id, req.workflow_run_id, req.source_manifest_sha256, details_json,
+             previous_hash, entry_hash))
+    return {"status": "recorded", "created_at": created_at, "entry_hash": entry_hash,
+            "previous_hash": previous_hash}
+
+
+def verify_programme_logbook():
+    with connect() as c:
+        rows = c.execute("""SELECT created_at,event_type,summary,status,repo_branch,commit_sha,
+            deploy_id,workflow_run_id,source_manifest_sha256,details,previous_hash,entry_hash
+            FROM programme_logbook ORDER BY id ASC""").fetchall()
+    previous_hash = "GENESIS"
+    verified = 0
+    for row in rows:
+        try:
+            details = json.loads(row["details"])
+            payload = {
+                "created_at": row["created_at"], "event_type": row["event_type"],
+                "summary": row["summary"], "status": row["status"], "repo_branch": row["repo_branch"],
+                "commit_sha": row["commit_sha"], "deploy_id": row["deploy_id"],
+                "workflow_run_id": row["workflow_run_id"],
+                "source_manifest_sha256": row["source_manifest_sha256"], "details": details
+            }
+            canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            expected = hashlib.sha256((previous_hash + "\n" + canonical).encode("utf-8")).hexdigest()
+            if row["previous_hash"] != previous_hash or row["entry_hash"] != expected:
+                return {"valid": False, "verified_entries": verified, "entry_count": len(rows)}
+            previous_hash = row["entry_hash"]
+            verified += 1
+        except Exception:
+            return {"valid": False, "verified_entries": verified, "entry_count": len(rows)}
+    return {"valid": True, "verified_entries": verified, "entry_count": len(rows),
+            "latest_entry_hash": previous_hash if rows else None}
+
+
+@app.get("/api/programme/logbook/health")
+def programme_logbook_health():
+    with connect() as c:
+        row = c.execute("SELECT COUNT(*) AS entry_count, MAX(created_at) AS latest_entry_at FROM programme_logbook").fetchone()
+    return {"status": "ok", "database": "postgres_configured" if os.getenv("DATABASE_URL") else "sqlite_ephemeral",
+            "entry_count": row["entry_count"], "latest_entry_at": row["latest_entry_at"]}
+
+
+@app.get("/api/programme/logbook/verify")
+def programme_logbook_verify():
+    result = verify_programme_logbook()
+    return {"status": "ok" if result["valid"] else "integrity_error", **result}
+
+
+@app.post("/api/programme/logbook")
+def programme_logbook_append(req: ProgrammeLogbookRequest):
+    return append_programme_logbook_entry(req)
+
 
 class DirectionRequest(BaseModel):
     domain: str
