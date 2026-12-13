@@ -204,9 +204,9 @@ def readiness():
         "market_data_adapter": {
             "code": "official_eod_connector_v1",
             "connected": provider or stored_market_bars > 0,
-            "status": ("CONFIGURED" if provider else
-                       ("IMPLEMENTED_NOT_INGESTED" if stored_market_bars == 0 else
-                        ("RAW_EOD_INGESTED_NOT_ADJUSTED" if adjusted_total_return_rows == 0 else "ADJUSTED_DATA_PRESENT_REQUIRES_REVIEW"))),
+            "status": ("RAW_EOD_INGESTED_NOT_ADJUSTED" if stored_market_bars > 0 and adjusted_total_return_rows == 0 else
+                       ("ADJUSTED_DATA_PRESENT_REQUIRES_REVIEW" if adjusted_total_return_rows > 0 else
+                        ("CONFIGURED" if provider else "IMPLEMENTED_NOT_INGESTED"))),
             "details": {
                 "external_provider_url_configured": provider,
                 "official_nse_eod_backfill": "AVAILABLE",
