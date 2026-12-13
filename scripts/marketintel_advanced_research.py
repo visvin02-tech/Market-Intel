@@ -220,7 +220,7 @@ def har_rv_benchmark():
     return {"status":"SCORED" if rows else "INSUFFICIENT_DATA","rows":len(rows)}
 
 def advanced_forecasts():
-    """Run Chronos-3, TimesFM-3 and NeuralForecast families on chronological folds."""
+    """Run Chronos-3 and NeuralForecast open-source families on chronological folds."""
     bars=pd.read_csv("artifacts/nse_equity_bhavcopy.csv")
     idx=pd.read_csv("artifacts/nifty_indices.csv")
     bars["date"]=pd.to_datetime(bars.date); idx["date"]=pd.to_datetime(idx.date)
@@ -228,12 +228,13 @@ def advanced_forecasts():
     n50=idx[idx["index"].astype(str).str.contains("NIFTY 50",case=False)].sort_values("date")
     if not n50.empty: series["NIFTY50"]=n50[["date","close"]].dropna()
     stats=[]
-    w=bars[(bars.date>="2026-01-01")&(bars.date<="2026-11-11")]
+    # Freeze advanced-model stock universe using 2024 median liquidity only.
+    w=bars[(bars.date>="2024-01-01")&(bars.date<="2024-12-31")]
     for sym,g in w.groupby("symbol"):
         g=g.sort_values("date")
-        if len(g)>100 and g.close.iloc[0]>0:
-            stats.append((sym,len(g),float(g.volume.median()),float(g.close.iloc[-1]/g.close.iloc[0]-1)))
-    top=[x[0] for x in sorted([z for z in stats if z[2]>=10000],key=lambda z:z[3],reverse=True)[:3]]
+        if len(g)>=120:
+            stats.append((sym,len(g),float(g.volume.median())))
+    top=[x[0] for x in sorted([z for z in stats if z[2]>=10000],key=lambda z:z[2],reverse=True)[:3]]
     for sym in top:
         g=bars[bars.symbol==sym].sort_values("date")
         series[sym]=g[["date","close"]].dropna()
@@ -329,9 +330,9 @@ def main():
       "dataset_semantics":{"NSE_FO":"Exchange-published EOD derivatives archive; UDiFF after migration, legacy ZIP fallback attempted.",
         "FPI":"NSDL/CDSL regulator-linked archive pages captured; archive HTML/table counts reported.",
         "company_feeds":"NSE official JSON feeds attempted on both nseindia.com and nseindia.in; publication timestamps retained in raw payload.",
-        "intraday":"Yahoo 60-minute data is a secondary fallback, not an exchange-certified feed.",
+        "intraday":"No authorised open intraday dataset has passed provenance/terms review; Yahoo hourly data is not used.",
         "HAR_RV":"Computed from hourly squared log returns only where hourly observations exist; no EOD proxy is mislabeled as true intraday RV."},
-      "not_promoted_to_production":True}
+      "symbol_universe_selection":"Top three by 2024 median volume, frozen before the 2025-2026 test period.",\n      "not_promoted_to_production":True}
     (OUT/"dataset_readiness_manifest.json").write_text(json.dumps(manifest,indent=2))
     print(json.dumps({"fo":aux,"pages":pages,"company":company,"intraday":intraday,"har":har,"models":models},indent=2))
 
