@@ -48,8 +48,11 @@ def test_exchange_schema_v4_tags_raw_data_and_dataset_class(monkeypatch, tmp_pat
     assert rows[0]["dataset_class"] == "historical_validation_dataset"
     assert rows[0]["adjustment_status"] == "RAW_UNADJUSTED"
     assert rows[0]["adjusted_close"] is None
-    with exchange_intelligence._db()[0] as conn:
+    conn, _ = exchange_intelligence._db()
+    try:
         version = conn.execute("SELECT MAX(version) AS v FROM schema_migrations").fetchone()["v"]
+    finally:
+        conn.close()
     assert version == 4
 
 
@@ -79,3 +82,23 @@ def test_backtest_fails_closed_on_raw_bars(monkeypatch):
     result = exchange_intelligence.run_backtest(req)
     assert result["results"]["TEST"]["status"] == "BLOCKED_UNADJUSTED_DATA"
     assert result["results"]["TEST"]["trade_execution"] is False
+
+def test_stored_historical_decision_requires_registered_adjustment_manifest(monkeypatch):
+    rows = _rows(adjustment_status="ADJUSTED_TOTAL_RETURN", manifest="a" * 64)
+    monkeypatch.setattr(exchange_intelligence, "_bars", lambda *args: rows)
+    monkeypatch.setattr(exchange_intelligence, "verify_adjustment_manifest", lambda _hash: False)
+    with pytest.raises(HTTPException) as exc:
+        historical_intelligence.historical_decision_from_store("TEST")
+    assert exc.value.status_code == 422
+    assert exc.value.detail["code"] == "UNVERIFIED_ADJUSTMENT_MANIFEST"
+
+
+def test_adjusted_stored_decision_remains_non_executable(monkeypatch):
+    rows = _rows(adjustment_status="ADJUSTED_TOTAL_RETURN", manifest="a" * 64)
+    monkeypatch.setattr(exchange_intelligence, "_bars", lambda *args: rows)
+    monkeypatch.setattr(exchange_intelligence, "verify_adjustment_manifest", lambda _hash: True)
+    result = historical_intelligence.historical_decision_from_store("TEST")
+    assert result["trade_permission"] == "NO_TRADE"
+    assert result["execution_eligible"] is False
+    assert result["data_provenance"]["provenance_verified"] is True
+
