@@ -74,6 +74,13 @@ jobs:
                               db_check = checks.get("persistent_database", {})
                               if db_check.get("status") != "CONNECTED":
                                   failures.append(path + ":persistent_database_not_connected")
+                              db_details = db_check.get("details", {})
+                              identity = db_details.get("provider_region", {})
+                              if identity.get("provider") != "Neon" or identity.get("region") != "oregon":
+                                  failures.append(path + ":database_not_same_region_neon_free")
+                              logbooks = db_details.get("logbook_tables", {})
+                              if int(logbooks.get("development_logbook", {}).get("rows", 0)) < 7:
+                                  failures.append(path + ":development_logbook_rows_missing")
                           if path == "/api/historical/health" and payload.get("status") != "ready":
                               failures.append(path + ":status")
                           if path == "/api/programme/logbook/health":
