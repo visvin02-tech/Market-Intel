@@ -201,13 +201,18 @@ def score_series(df, label, group, out_rows):
             "GARCH": ("garch", None),
             "EGARCH": ("egarch", None),
         }
-        for factor_set, cols in {
-            "TECHNICAL_ONLY": [c for c in features if c not in {"nifty50_chg","usd_inr_chg","brent_chg","sp500_chg","vix_us_chg"}],
-            "TECHNICAL_PLUS_MARKET": [c for c in features if c in {"ret1","ret5","ret20","ret60","ma20_gap","ma50_gap","vol20","volume_z20","nifty50_chg"}],
-            "TECHNICAL_PLUS_MARKET_AND_MACRO": features,
-        }.items():
+        technical_cols = [c for c in features if c not in {"nifty50_chg","usd_inr_chg","brent_chg","sp500_chg","vix_us_chg"}]
+        market_cols = [c for c in features if c in {"ret1","ret5","ret20","ret60","ma20_gap","ma50_gap","vol20","volume_z20","nifty50_chg"}]
+        macro_cols = [c for c in features if c in {"usd_inr_chg","brent_chg","sp500_chg","vix_us_chg"}]
+        factor_sets = {"TECHNICAL_ONLY": technical_cols}
+        if market_cols:
+            factor_sets["TECHNICAL_PLUS_MARKET"] = market_cols
+        if macro_cols:
+            factor_sets["TECHNICAL_PLUS_MARKET_AND_MACRO"] = features
+        for factor_set, cols in factor_sets.items():
             for model_name, (kind, _) in model_specs.items():
                 preds, probs, actuals = [], [], []
+                probability_method = "MODEL_CLASSIFIER" if kind in ("linear","forest","hgb","extra_trees","gradient_boosting","xgboost","lightgbm","catboost") else "TRAINING_PREVALENCE_BASELINE"
                 for start in test_starts:
                     if start >= n-2: continue
                     train = work.iloc[:start-horizon].copy()
@@ -306,6 +311,7 @@ def score_series(df, label, group, out_rows):
                     "brier":float(brier_score_loss(y,pr)),
                     "mean_actual_return_pct":float(a.mean()*100),
                     "mean_predicted_return_pct":float(p.mean()*100),
+                    "probability_method": probability_method,
                     "note":"OOS rolling blocks; overlapping targets purged by horizon; costs not yet applied"
                 })
 
@@ -363,17 +369,17 @@ def main():
     # Rank winners using raw close only; split/bonus/dividend adjustments are not
     # applied, so this is a screening diagnostic and never a total-return claim.
     stock_stats=[]
-    ranking_bars = bars[(bars.date >= "2026-01-01") & (bars.date <= args.end)]
+    # Freeze the stock universe on 2024 median volume, before the 2025-2026 test period.
+    ranking_bars = bars[(bars.date >= "2024-01-01") & (bars.date <= "2024-12-31")]
     for sym,g in ranking_bars.groupby("symbol"):
         g=g.sort_values("date")
-        if len(g)>=100 and g.close.iloc[0]>0:
+        if len(g)>=120:
             stock_stats.append({"symbol":sym,"observations":len(g),
-                "raw_price_return_pct":(g.close.iloc[-1]/g.close.iloc[0]-1)*100,
-                "median_volume":float(g.volume.median())})
+                "median_volume_2024":float(g.volume.median())})
     stats=pd.DataFrame(stock_stats)
-    eligible=stats[(stats.observations>=100)&(stats.median_volume>=10000)]
-    top=eligible.sort_values("raw_price_return_pct",ascending=False).head(5)
-    top.to_csv(outdir/"top_five_raw_price_winners.csv",index=False)
+    eligible=stats[stats.median_volume_2024>=10000]
+    top=eligible.sort_values("median_volume_2024",ascending=False).head(5)
+    top.to_csv(outdir/"top_five_2024_liquidity_universe.csv",index=False)
     results=[]
     for _,r in top.iterrows():
         g=bars[bars.symbol==r.symbol][["date","open","high","low","close","volume"]].copy()
@@ -410,13 +416,14 @@ def main():
         "nse_rows":len(bars),"nse_symbols":int(bars.symbol.nunique()),
         "index_rows":len(indices),"indices":sorted(indices["index"].dropna().unique().tolist()) if not indices.empty else [],
         "macro_series":list(macro.columns[1:]),
-        "top_five_count":len(top),"scorecard_rows":len(results),
+        "top_five_count":len(top),"universe_selection":"Top five by 2024 median volume; no 2026 return ranking.","scorecard_rows":len(results),
         "failures":failures[:1000],
-        "available_factor_groups":["price_volume","market_sector","global_macro"],
+        "available_factor_groups":["price_volume"] + (["market_sector"] if not indices.empty else []) + (["global_macro"] if len(macro.columns)>1 else []),
+        "macro_series_status": {series: ("FETCHED" if series.lower() in [str(c).lower() for c in macro.columns] else "EMPTY_OR_UNAVAILABLE") for series in FRED.values()},
         "not_available_or_not_yet_point_in_time":["FII_DII_historical_flows","company_fundamentals_vintage","company_filings_event_timestamps","derivatives_OI_PCR_IV","historical_sector_constituent_mapping","split_dividend_total_return_adjustments","intraday_order_book"],
         "model_candidates":{"implemented_candidates":implemented,"scored_candidates":sorted(scored),"blocked_not_executed":blocked,"execution_status_file":"model_execution_status.csv","scoring_rule":"A candidate is marked SCORED only when at least one valid out-of-sample scorecard row exists."},
         "limitations":["NSE bhavcopy is EOD and raw prices are not adjusted for corporate actions.",
-                       "Top-five selection is retrospective and must not be interpreted as a prospective stock recommendation.",
+                       "The 2024 liquidity universe is frozen before the 2025-2026 test period; survivorship and symbol-change completeness still require ISIN-level validation.",
                        "FRED macro series are secondary/official US Federal Reserve Economic Data, not RBI vintage data.",
                        "This first run compares research baselines; it does not authorize production decisions.",
                        "Long-horizon 252-session labels are not matured in the 2026 test period; this run is limited to 5/21-session horizons."],
