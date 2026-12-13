@@ -1,4 +1,4 @@
-"""MarketIntel evidence-gated intelligence API."""
+"""MarketIntel evidence-gated intelligence API with append-only programme audit."""
 import os, sqlite3, json, secrets, hashlib
 from datetime import datetime, timezone
 from pathlib import Path
