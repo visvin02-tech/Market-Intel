@@ -125,7 +125,7 @@ def connect():
         c.execute("""CREATE TABLE IF NOT EXISTS development_logbook(
             id BIGSERIAL PRIMARY KEY, recorded_at TEXT NOT NULL, event_type TEXT NOT NULL,
             actor TEXT NOT NULL, repository TEXT NOT NULL, branch TEXT, commit_sha TEXT,
-            deployment_id TEXT, workflow_run_id TEXT, status TEXT NOT NULL, details TEXT NOT NULL
+            deployment_id TEXT, workflow_run_id TEXT, status TEXT NOT NULL, details JSONB NOT NULL DEFAULT '{}'::jsonb
         )""")
         c.execute("CREATE INDEX IF NOT EXISTS idx_development_logbook_recorded_at ON development_logbook(recorded_at)")
         return c
@@ -239,6 +239,6 @@ def read_development_log(limit: int = 100):
          "actor": r["actor"], "repository": r["repository"], "branch": r["branch"],
          "commit_sha": r["commit_sha"], "deployment_id": r["deployment_id"],
          "workflow_run_id": r["workflow_run_id"], "status": r["status"],
-         "details": json.loads(r["details"])}
+         "details": r["details"] if isinstance(r["details"], dict) else json.loads(r["details"])}
         for r in rows
     ]}
