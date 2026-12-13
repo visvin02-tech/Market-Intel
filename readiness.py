@@ -33,6 +33,14 @@ def database_probe():
                     if "schema_migrations" in tables:
                         cur.execute("SELECT COALESCE(MAX(version), 0) FROM schema_migrations")
                         migration_version = int(cur.fetchone()[0])
+                    market_data_bar_rows = 0
+                    market_data_evidence_rows = 0
+                    if "mi_exchange_bars" in tables:
+                        cur.execute("SELECT COUNT(*) FROM mi_exchange_bars")
+                        market_data_bar_rows = int(cur.fetchone()[0])
+                    if "mi_exchange_evidence" in tables:
+                        cur.execute("SELECT COUNT(*) FROM mi_exchange_evidence")
+                        market_data_evidence_rows = int(cur.fetchone()[0])
             return {
                 "configured": True, "reachable": True, "engine": "postgresql",
                 "persistence": "database", "schema_ready": not missing,
@@ -40,6 +48,10 @@ def database_probe():
                 "migration_version": migration_version,
                 "programme_logbook_required": logbook_required,
                 "programme_logbook_present": "programme_logbook" in tables,
+            "market_data_bar_rows": conn.execute("SELECT COUNT(*) FROM mi_exchange_bars").fetchone()[0] if "mi_exchange_bars" in tables else 0,
+            "market_data_evidence_rows": conn.execute("SELECT COUNT(*) FROM mi_exchange_evidence").fetchone()[0] if "mi_exchange_evidence" in tables else 0,
+                "market_data_bar_rows": market_data_bar_rows,
+                "market_data_evidence_rows": market_data_evidence_rows,
             }
         except Exception as exc:
             return {
@@ -88,6 +100,8 @@ def readiness():
     programme_enabled = programme_logbook_enabled()
     programme_logbook_present = "programme_logbook" in db.get("tables", [])
     programme_logbook_ok = (not programme_enabled) or programme_logbook_present
+    stored_market_bars = int(db.get("market_data_bar_rows", 0) or 0)
+    stored_market_evidence = int(db.get("market_data_evidence_rows", 0) or 0)
     token = bool(os.getenv("MARKETINTEL_API_TOKEN", "").strip())
     research = bool(os.getenv("MARKETINTEL_RESEARCH_API_URL", "").strip())
     research_token = bool(os.getenv("MARKETINTEL_RESEARCH_API_TOKEN", "").strip())
@@ -98,13 +112,13 @@ def readiness():
         "object_archive": {"code": "optional_r2_parquet_archive", "connected": storage["object_archive"] == "CONFIGURED", "status": storage["object_archive"], "details": {"missing_variables": storage["r2_missing_variables"], "format": storage["archive_format"]}},
         "market_data_adapter": {
             "code": "official_eod_connector_v1",
-            "connected": provider,
-            "status": "CONFIGURED" if provider else "IMPLEMENTED_NOT_INGESTED",
+            "connected": provider or stored_market_bars > 0,
+            "status": "CONFIGURED" if provider else ("EOD_HISTORY_INGESTED" if stored_market_bars > 0 else "IMPLEMENTED_NOT_INGESTED"),
             "details": {
                 "external_provider_url_configured": provider,
                 "official_nse_eod_backfill": "AVAILABLE",
-                "stored_bar_rows": db.get("market_data_bar_rows", 0),
-                "stored_evidence_rows": db.get("market_data_evidence_rows", 0),
+                "stored_bar_rows": stored_market_bars,
+                "stored_evidence_rows": stored_market_evidence,
                 "note": "Public EOD backfill is implemented; no historical bars are currently stored in the production database."
             }
         },
