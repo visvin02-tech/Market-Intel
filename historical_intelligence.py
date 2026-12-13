@@ -214,11 +214,10 @@ def historical_decision(req: HistoricalDecisionRequest):
         "latest_signal_components": latest["components"],
         "latest_indicators": {k: v for k, v in latest.items() if k not in {"score", "components"}},
         "horizon_decisions": results,
-        "decision_summary": (
-            "HISTORICALLY_SUPPORTED_BUY_BIAS; confirm price and risk conditions before any order."
-            if latest_signal == "BUY_BIAS" else
-            "No validated buy signal at the latest historical close; WAIT/AVOID."
-        ),
+        "decision_summary": "HISTORICAL_RESEARCH_ONLY; no trade permission and no order can be placed.",
+        "research_signal": latest_signal,
+        "trade_permission": "NO_TRADE",
+        "execution_eligible": False,
         "data_provenance": {
             "source_references": req.source_references,
             "authenticated_by_marketintel": False,
@@ -229,7 +228,7 @@ def historical_decision(req: HistoricalDecisionRequest):
             "live_feed_required_for_historical_analysis": False,
             "orders_placed": False,
             "probabilities_fabricated": False,
-            "execution_status": "NOT_EXECUTABLE_WITHOUT_CURRENT_PRICE_AND_SEPARATE_ORDER_AUTHORIZATION",
+            "execution_status": "BROKER_EXECUTION_DISABLED; NO_TRADE",
         },
     }
 
@@ -260,7 +259,20 @@ def historical_decision_from_store(
             "code": "INSUFFICIENT_HISTORICAL_BARS",
             "symbol": clean_symbol, "exchange": exchange, "available_bars": len(rows),
             "required_bars": 600,
-            "next_step": "Ingest at least 600 completed daily sessions using /api/exchange-intelligence/ingest/nse-history or the authorized exchange data adapter."
+            "next_step": "Ingest at least 600 completed daily sessions using the official NSE EOD adapter."
+        })
+    raw_rows = [row for row in rows if row.get("adjustment_status") != "ADJUSTED_TOTAL_RETURN"
+                or not row.get("adjustment_manifest_sha256")
+                or len(str(row.get("adjustment_manifest_sha256"))) != 64
+                or any(row.get(k) is None for k in ("adjusted_open","adjusted_high","adjusted_low","adjusted_close"))]
+    if raw_rows:
+        from fastapi import HTTPException
+        raise HTTPException(422, {
+            "code": "UNADJUSTED_DATA",
+            "symbol": clean_symbol, "exchange": exchange, "available_bars": len(rows),
+            "unadjusted_rows": len(raw_rows), "required_adjustment": "ADJUSTED_TOTAL_RETURN",
+            "required_manifest": "SHA-256 adjustment manifest",
+            "next_step": "Validate point-in-time corporate actions, write adjusted OHLC and manifest hash, then rerun."
         })
     rows = rows[-10000:]
     bars = []
@@ -268,8 +280,8 @@ def historical_decision_from_store(
         day = datetime.fromisoformat(str(row["trade_date"])).date()
         timestamp = datetime.combine(day, dt_time(15, 30), tzinfo=ZoneInfo("Asia/Kolkata")).isoformat()
         bars.append(DailyBar(
-            timestamp=timestamp, open=row["open"], high=row["high"], low=row["low"],
-            close=row["close"], volume=row["volume"]
+            timestamp=timestamp, open=row["adjusted_open"], high=row["adjusted_high"], low=row["adjusted_low"],
+            close=row["adjusted_close"], volume=row["volume"]
         ))
     req = HistoricalDecisionRequest(
         symbol=clean_symbol, bars=bars, horizons=[horizon],
@@ -281,4 +293,10 @@ def historical_decision_from_store(
     result["data_source"] = "MarketIntel exchange EOD historical store"
     result["historical_rows_available"] = len(rows)
     result["data_provenance"]["storage_source"] = "mi_exchange_bars"
+    result["data_provenance"]["adjustment_status"] = "ADJUSTED_TOTAL_RETURN"
+    result["data_provenance"]["adjustment_manifest_sha256"] = sorted({str(x.get("adjustment_manifest_sha256")) for x in rows})[0]
+    result["data_provenance"]["dataset_classes"] = sorted({str(x.get("dataset_class")) for x in rows})
+    result["data_provenance"]["provenance_verified"] = True
+    result["trade_permission"] = "NO_TRADE"
+    result["execution_eligible"] = False
     return result
