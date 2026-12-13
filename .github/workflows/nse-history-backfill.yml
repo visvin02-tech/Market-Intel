@@ -68,7 +68,7 @@ jobs:
                   with urllib.request.urlopen(base + "/api/system/readiness", timeout=20) as response:
                       readiness = json.loads(response.read().decode("utf-8"))
                   db = readiness.get("checks", {}).get("persistent_database", {}).get("details", {})
-                  if int(health.get("schema_version", 0)) >= 4 and int(db.get("migration_version", 0)) >= 4:
+                  if (int(health.get("schema_version", 0)) >= 4 and int(db.get("migration_version", 0)) >= 4\n                      and db.get("schema_ready") is True\n                      and db.get("provider_region", {}).get("region") == "oregon"):
                       print("Production schema v4 is live; PostgreSQL readiness verified.")
                       break
                   last = f"health_schema={health.get('schema_version')} migration={db.get('migration_version')}"
