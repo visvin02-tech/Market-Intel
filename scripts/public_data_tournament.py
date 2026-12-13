@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Research-only public-source India market data collection and benchmark.
 
+Current acceptance run: 2020-01-01 to 2026-11-11 with NSE legacy ZIP fallback.
+
 Sources: NSE published full bhavcopy / UDiFF archive, Nifty Indices daily snapshots,
 and FRED CSV observations. No credentials, scraping of private endpoints, or orders.
 Raw-price winner screening is explicitly NOT corporate-action adjusted.
