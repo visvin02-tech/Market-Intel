@@ -43,6 +43,10 @@ def _init(c, pg):
       exchange TEXT NOT NULL, symbol TEXT NOT NULL, trade_date TEXT NOT NULL,
       open REAL NOT NULL, high REAL NOT NULL, low REAL NOT NULL, close REAL NOT NULL,
       volume REAL NOT NULL, source_url TEXT NOT NULL, ingested_at TEXT NOT NULL,
+      dataset_class TEXT NOT NULL DEFAULT 'historical_validation_dataset',
+      adjustment_status TEXT NOT NULL DEFAULT 'RAW_UNADJUSTED',
+      adjustment_manifest_sha256 TEXT NOT NULL DEFAULT '',
+      adjusted_open REAL, adjusted_high REAL, adjusted_low REAL, adjusted_close REAL,
       PRIMARY KEY(exchange,symbol,trade_date))""")
     c.execute("""CREATE TABLE IF NOT EXISTS mi_exchange_evidence (
       exchange TEXT NOT NULL, symbol TEXT NOT NULL, event_id TEXT NOT NULL,
@@ -51,8 +55,32 @@ def _init(c, pg):
       source_class TEXT NOT NULL, primary_source INTEGER NOT NULL,
       payload_hash TEXT NOT NULL, ingested_at TEXT NOT NULL,
       PRIMARY KEY(exchange,event_id))""")
+    if pg:
+        existing = {r["column_name"] for r in c.execute(
+            "SELECT column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='mi_exchange_bars'"
+        ).fetchall()}
+    else:
+        existing = {r["name"] for r in c.execute("PRAGMA table_info(mi_exchange_bars)").fetchall()}
+    additions = {
+        "dataset_class": "TEXT NOT NULL DEFAULT 'historical_validation_dataset'",
+        "adjustment_status": "TEXT NOT NULL DEFAULT 'RAW_UNADJUSTED'",
+        "adjustment_manifest_sha256": "TEXT NOT NULL DEFAULT ''",
+        "adjusted_open": "REAL",
+        "adjusted_high": "REAL",
+        "adjusted_low": "REAL",
+        "adjusted_close": "REAL",
+    }
+    for name, ddl in additions.items():
+        if name not in existing:
+            c.execute(f"ALTER TABLE mi_exchange_bars ADD COLUMN {name} {ddl}")
     c.execute("""CREATE INDEX IF NOT EXISTS mi_bars_symbol_date ON mi_exchange_bars(exchange,symbol,trade_date)""")
+    c.execute("""CREATE INDEX IF NOT EXISTS mi_bars_dataset_adjustment ON mi_exchange_bars(dataset_class,adjustment_status)""")
     c.execute("""CREATE INDEX IF NOT EXISTS mi_evidence_symbol_date ON mi_exchange_evidence(exchange,symbol,published_at)""")
+    c.execute("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL, description TEXT NOT NULL)")
+    applied = c.execute("SELECT version FROM schema_migrations WHERE version=?", (4,)).fetchone()
+    if applied is None:
+        c.execute("INSERT INTO schema_migrations(version,applied_at,description) VALUES(?,?,?)",
+                  (4, now_utc().isoformat(), "Exchange EOD dataset class and fail-closed adjustment metadata"))
     c.commit()
 
 def _host_ok(url, exchange):
