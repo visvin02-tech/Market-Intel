@@ -11,11 +11,6 @@ on:
       - "storage_architecture.py"
       - ".github/workflows/production-smoke.yml"
   workflow_dispatch:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/production-smoke.yml"
 jobs:
   production-route-smoke:
     runs-on: ubuntu-latest
@@ -92,6 +87,16 @@ jobs:
               results["unauthenticated_write_guard"] = {"http_status": auth_status}
               if auth_status not in (401, 503):
                   failures.append("unauthenticated_write_guard:expected_401_or_503")
+              # The engineering logbook must never be publicly readable.
+              try:
+                  req = urllib.request.Request(base + "/api/admin/development-logbook")
+                  with urllib.request.urlopen(req, timeout=20) as response:
+                      admin_read_status = response.status
+              except urllib.error.HTTPError as exc:
+                  admin_read_status = exc.code
+              results["unauthenticated_admin_logbook_guard"] = {"http_status": admin_read_status}
+              if admin_read_status not in (401, 503):
+                  failures.append("unauthenticated_admin_logbook_guard:expected_401_or_503")
               last = results
               if not failures:
                   db_state = results.get("/api/health", {}).get("database", "UNKNOWN")
