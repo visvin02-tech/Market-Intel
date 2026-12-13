@@ -67,6 +67,8 @@ def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, r
     if not isinstance(admin, dict) or "items" not in admin:
         raise RuntimeError("Authenticated development logbook preflight did not return the expected response.")
     before = requester("GET", base + "/api/exchange-intelligence/health", "")
+    if int(before.get("schema_version", 0)) < 4:
+        raise RuntimeError("Production exchange schema v4 is not deployed; refusing ingestion.")
     if before.get("database") != "PostgreSQL":
         raise RuntimeError("MarketIntel ingestion target is not durable PostgreSQL.")
     before_rows = int(before.get("bar_rows", 0))
