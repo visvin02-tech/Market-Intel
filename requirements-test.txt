@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest>=8.0,<9
+pandas>=2.2,<3
+requests>=2.31,<3
