@@ -61,11 +61,18 @@ jobs:
                           if path == "/api/health":
                               results[path]["database"] = payload.get("database", "UNKNOWN")
                               if payload.get("database") != "postgres_configured":
-                                  results[path]["database_warning"] = "RUNTIME_DB_NOT_DURABLE_OR_NOT_CONFIGURED"
+                                  failures.append(path + ":database_not_configured")
                           if path == "/api/risk-plan/health" and payload.get("status") != "ready":
                               failures.append(path + ":status")
                           if path == "/api/forecast-engine/health" and payload.get("status") != "ok":
                               failures.append(path + ":status")
+                          if path == "/api/historical/health" and payload.get("status") != "ready":
+                              failures.append(path + ":status")
+                          if path == "/api/system/readiness":
+                              checks = payload.get("checks", {})
+                              db_check = checks.get("persistent_database", {})
+                              if db_check.get("status") != "CONNECTED":
+                                  failures.append(path + ":persistent_database_not_connected")
                           if path == "/api/historical/health" and payload.get("status") != "ready":
                               failures.append(path + ":status")
                           if path == "/api/programme/logbook/health":
