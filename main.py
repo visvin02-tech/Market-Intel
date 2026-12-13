@@ -60,11 +60,11 @@ def initialize_database_schema():
                 "INSERT INTO schema_migrations(version, applied_at, description) VALUES(?,?,?)",
                 (1, datetime.now(timezone.utc).isoformat(), "Initial direction ledger and audit schema")
             )
-        applied_v2 = c.execute("SELECT version FROM schema_migrations WHERE version=?", (2,)).fetchone()
-        if applied_v2 is None:
+        applied_v3 = c.execute("SELECT version FROM schema_migrations WHERE version=?", (3,)).fetchone()
+        if applied_v3 is None:
             c.execute(
                 "INSERT INTO schema_migrations(version, applied_at, description) VALUES(?,?,?)",
-                (2, datetime.now(timezone.utc).isoformat(), "Append-only development and deployment logbook")
+                (3, datetime.now(timezone.utc).isoformat(), "Canonical append-only development and deployment logbook")
             )
         if os.getenv("DATABASE_URL", "").strip():
             c.execute("""CREATE OR REPLACE FUNCTION prevent_development_logbook_mutation()
