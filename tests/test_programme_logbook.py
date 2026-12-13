@@ -109,3 +109,31 @@ def test_logbook_schema_is_not_created_without_feature_flag(monkeypatch, tmp_pat
         assert "programme_logbook" not in tables
     finally:
         conn.close()
+
+
+def test_postgres_logbook_trigger_function_uses_dollar_quoted_body(monkeypatch):
+    import main
+
+    statements = []
+
+    class FakeCursor:
+        def fetchone(self):
+            return None
+
+    class FakePgCompat:
+        def execute(self, sql, params=()):
+            statements.append(sql)
+            return FakeCursor()
+        def commit(self):
+            pass
+        def close(self):
+            pass
+
+    monkeypatch.setenv("MARKETINTEL_ENABLE_PROGRAMME_LOGBOOK", "true")
+    monkeypatch.setattr(main, "PgCompat", FakePgCompat)
+    monkeypatch.setattr(main, "connect", lambda: FakePgCompat())
+    main.initialize_database_schema()
+
+    function_sql = next(sql for sql in statements if "CREATE OR REPLACE FUNCTION mi_programme_logbook_reject_mutation" in sql)
+    assert "LANGUAGE plpgsql AS $$" in function_sql
+    assert "END; $$" in function_sql
