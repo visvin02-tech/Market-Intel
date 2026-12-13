@@ -1,5 +1,7 @@
 # MarketIntel development logbook
 
+> Acceptance branch: PR #52 (2026-12-13).
+
 ## Canonical record
 Use the existing PostgreSQL table development_logbook as the canonical runtime development/deployment logbook. Do not create a second application logbook table. The separate programme_logbook table observed in the database is treated as legacy/unverified; do not delete it until its row count and contents are inspected.
 
