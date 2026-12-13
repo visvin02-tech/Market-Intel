@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 from fastapi import APIRouter
 
 router = APIRouter(prefix="/api/system", tags=["system-readiness"])
-REQUIRED_TABLES = {"direction_ledger", "audit", "schema_migrations", "development_logbook", "mi_exchange_bars", "mi_exchange_evidence"}
+REQUIRED_TABLES = {"direction_ledger", "audit", "schema_migrations", "development_logbook", "mi_exchange_bars", "mi_exchange_evidence", "mi_data_manifests"}
 
 
 def database_identity(url):
@@ -73,12 +73,18 @@ def database_probe():
                         cur.execute("SELECT COUNT(*) FROM mi_exchange_bars")
                         market_data_bar_rows = int(cur.fetchone()[0])
                         cur.execute("""SELECT
-                            COALESCE(SUM(CASE WHEN adjustment_status='RAW_UNADJUSTED' THEN 1 ELSE 0 END),0),
-                            COALESCE(SUM(CASE WHEN adjustment_status='ADJUSTED_TOTAL_RETURN'
-                                AND adjusted_close IS NOT NULL AND length(adjustment_manifest_sha256)=64 THEN 1 ELSE 0 END),0),
-                            COALESCE(SUM(CASE WHEN dataset_class='historical_validation_dataset' THEN 1 ELSE 0 END),0),
-                            COALESCE(SUM(CASE WHEN dataset_class='post_cutoff_monitoring' THEN 1 ELSE 0 END),0)
-                            FROM mi_exchange_bars""")
+                            COALESCE(SUM(CASE WHEN b.adjustment_status!='ADJUSTED_TOTAL_RETURN'
+                                OR b.adjusted_close IS NULL OR m.manifest_sha256 IS NULL
+                                OR m.adjustment_status!='ADJUSTED_TOTAL_RETURN'
+                                OR m.validation_status!='VERIFIED' THEN 1 ELSE 0 END),0),
+                            COALESCE(SUM(CASE WHEN b.adjustment_status='ADJUSTED_TOTAL_RETURN'
+                                AND b.adjusted_close IS NOT NULL AND m.manifest_sha256 IS NOT NULL
+                                AND m.adjustment_status='ADJUSTED_TOTAL_RETURN'
+                                AND m.validation_status='VERIFIED' THEN 1 ELSE 0 END),0),
+                            COALESCE(SUM(CASE WHEN b.dataset_class='historical_validation_dataset' THEN 1 ELSE 0 END),0),
+                            COALESCE(SUM(CASE WHEN b.dataset_class='post_cutoff_monitoring' THEN 1 ELSE 0 END),0)
+                            FROM mi_exchange_bars b LEFT JOIN mi_data_manifests m
+                            ON b.adjustment_manifest_sha256=m.manifest_sha256""")
                         quality = cur.fetchone()
                         raw_unadjusted_rows, adjusted_total_return_rows, historical_validation_rows, post_cutoff_monitoring_rows = map(int, quality)
                     if "mi_exchange_evidence" in tables:
@@ -139,12 +145,18 @@ def database_probe():
             raw_unadjusted_rows = adjusted_total_return_rows = historical_validation_rows = post_cutoff_monitoring_rows = 0
             if "mi_exchange_bars" in tables:
                 quality = conn.execute("""SELECT
-                    COALESCE(SUM(CASE WHEN adjustment_status='RAW_UNADJUSTED' THEN 1 ELSE 0 END),0),
-                    COALESCE(SUM(CASE WHEN adjustment_status='ADJUSTED_TOTAL_RETURN'
-                        AND adjusted_close IS NOT NULL AND length(adjustment_manifest_sha256)=64 THEN 1 ELSE 0 END),0),
-                    COALESCE(SUM(CASE WHEN dataset_class='historical_validation_dataset' THEN 1 ELSE 0 END),0),
-                    COALESCE(SUM(CASE WHEN dataset_class='post_cutoff_monitoring' THEN 1 ELSE 0 END),0)
-                    FROM mi_exchange_bars""").fetchone()
+                    COALESCE(SUM(CASE WHEN b.adjustment_status!='ADJUSTED_TOTAL_RETURN'
+                        OR b.adjusted_close IS NULL OR m.manifest_sha256 IS NULL
+                        OR m.adjustment_status!='ADJUSTED_TOTAL_RETURN'
+                        OR m.validation_status!='VERIFIED' THEN 1 ELSE 0 END),0),
+                    COALESCE(SUM(CASE WHEN b.adjustment_status='ADJUSTED_TOTAL_RETURN'
+                        AND b.adjusted_close IS NOT NULL AND m.manifest_sha256 IS NOT NULL
+                        AND m.adjustment_status='ADJUSTED_TOTAL_RETURN'
+                        AND m.validation_status='VERIFIED' THEN 1 ELSE 0 END),0),
+                    COALESCE(SUM(CASE WHEN b.dataset_class='historical_validation_dataset' THEN 1 ELSE 0 END),0),
+                    COALESCE(SUM(CASE WHEN b.dataset_class='post_cutoff_monitoring' THEN 1 ELSE 0 END),0)
+                    FROM mi_exchange_bars b LEFT JOIN mi_data_manifests m
+                    ON b.adjustment_manifest_sha256=m.manifest_sha256""").fetchone()
                 raw_unadjusted_rows, adjusted_total_return_rows, historical_validation_rows, post_cutoff_monitoring_rows = map(int, quality)
         finally:
             conn.close()
