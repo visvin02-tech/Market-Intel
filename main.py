@@ -122,7 +122,7 @@ def connect():
         c.execute("CREATE TABLE IF NOT EXISTS direction_ledger(id BIGSERIAL PRIMARY KEY,created_at TEXT NOT NULL,domain TEXT NOT NULL,subject TEXT NOT NULL,direction TEXT NOT NULL,payload TEXT NOT NULL)")
         c.execute("CREATE TABLE IF NOT EXISTS audit(id BIGSERIAL PRIMARY KEY,created_at TEXT NOT NULL,event TEXT NOT NULL,payload TEXT NOT NULL)")
         c.execute("""CREATE TABLE IF NOT EXISTS development_logbook(
-            id BIGSERIAL PRIMARY KEY, recorded_at TEXT NOT NULL, event_type TEXT NOT NULL,
+            id BIGSERIAL PRIMARY KEY, recorded_at TIMESTAMPTZ NOT NULL, event_type TEXT NOT NULL,
             actor TEXT NOT NULL, repository TEXT NOT NULL, branch TEXT, commit_sha TEXT,
             deployment_id TEXT, workflow_run_id TEXT, status TEXT NOT NULL, details JSONB NOT NULL DEFAULT '{}'::jsonb
         )""")
@@ -239,7 +239,9 @@ def append_development_log(entry: DevelopmentLogEntry):
     details_json = json.dumps(entry.details, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     if len(details_json.encode("utf-8")) > 12000:
         raise HTTPException(status_code=413, detail="Logbook details exceed the 12 KB limit.")
-    now = datetime.now(timezone.utc).isoformat()
+    now_dt = datetime.now(timezone.utc)
+    now = now_dt.isoformat()
+    recorded_at = now_dt if os.getenv("DATABASE_URL", "").strip() else now
     details_placeholder = "?::jsonb" if os.getenv("DATABASE_URL", "").strip() else "?"
     with connect() as c:
         row = c.execute(
@@ -247,7 +249,7 @@ def append_development_log(entry: DevelopmentLogEntry):
                 recorded_at,event_type,actor,repository,branch,commit_sha,
                 deployment_id,workflow_run_id,status,details
             ) VALUES(?,?,?,?,?,?,?,?,?,{details_placeholder}) RETURNING id""",
-            (now, entry.event_type, entry.actor, entry.repository, entry.branch,
+            (recorded_at, entry.event_type, entry.actor, entry.repository, entry.branch,
              entry.commit_sha, entry.deployment_id, entry.workflow_run_id,
              entry.status, details_json),
         ).fetchone()
