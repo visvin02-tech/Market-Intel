@@ -77,13 +77,19 @@ def database_probe():
                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
             ).fetchall()
             tables = sorted(row[0] for row in rows)
+            market_data_bar_rows = conn.execute("SELECT COUNT(*) FROM mi_exchange_bars").fetchone()[0] if "mi_exchange_bars" in tables else 0
+            market_data_evidence_rows = conn.execute("SELECT COUNT(*) FROM mi_exchange_evidence").fetchone()[0] if "mi_exchange_evidence" in tables else 0
         finally:
             conn.close()
-        missing = sorted(REQUIRED_TABLES - set(tables))
+        missing = sorted(required_tables - set(tables))
         return {
             "configured": False, "reachable": True, "engine": "sqlite",
             "persistence": "ephemeral_on_render", "schema_ready": not missing,
             "path_exists": True, "tables": tables, "missing_tables": missing,
+            "programme_logbook_required": logbook_required,
+            "programme_logbook_present": "programme_logbook" in tables,
+            "market_data_bar_rows": market_data_bar_rows,
+            "market_data_evidence_rows": market_data_evidence_rows,
             "warning": "DATABASE_URL is not configured; Render filesystem is ephemeral.",
         }
     except Exception as exc:
