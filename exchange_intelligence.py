@@ -43,6 +43,10 @@ def _init(c, pg):
       exchange TEXT NOT NULL, symbol TEXT NOT NULL, trade_date TEXT NOT NULL,
       open REAL NOT NULL, high REAL NOT NULL, low REAL NOT NULL, close REAL NOT NULL,
       volume REAL NOT NULL, source_url TEXT NOT NULL, ingested_at TEXT NOT NULL,
+      dataset_class TEXT NOT NULL DEFAULT 'historical_validation_dataset',
+      adjustment_status TEXT NOT NULL DEFAULT 'RAW_UNADJUSTED',
+      adjustment_manifest_sha256 TEXT NOT NULL DEFAULT '',
+      adjusted_open REAL, adjusted_high REAL, adjusted_low REAL, adjusted_close REAL,
       PRIMARY KEY(exchange,symbol,trade_date))""")
     c.execute("""CREATE TABLE IF NOT EXISTS mi_exchange_evidence (
       exchange TEXT NOT NULL, symbol TEXT NOT NULL, event_id TEXT NOT NULL,
@@ -51,8 +55,52 @@ def _init(c, pg):
       source_class TEXT NOT NULL, primary_source INTEGER NOT NULL,
       payload_hash TEXT NOT NULL, ingested_at TEXT NOT NULL,
       PRIMARY KEY(exchange,event_id))""")
+    c.execute("""CREATE TABLE IF NOT EXISTS mi_data_manifests (
+      manifest_sha256 TEXT PRIMARY KEY, source TEXT NOT NULL, dataset_class TEXT NOT NULL,
+      adjustment_status TEXT NOT NULL, validation_status TEXT NOT NULL,
+      as_of_date TEXT NOT NULL, created_at TEXT NOT NULL, details TEXT NOT NULL)""")
+    if pg:
+        c.execute("""CREATE OR REPLACE FUNCTION mi_reject_manifest_mutation() RETURNS trigger
+            LANGUAGE plpgsql AS $ BEGIN RAISE EXCEPTION 'mi_data_manifests is append-only'; END; $""")
+        c.execute("DROP TRIGGER IF EXISTS mi_data_manifests_no_update ON mi_data_manifests")
+        c.execute("DROP TRIGGER IF EXISTS mi_data_manifests_no_delete ON mi_data_manifests")
+        c.execute("""CREATE TRIGGER mi_data_manifests_no_update BEFORE UPDATE ON mi_data_manifests
+            FOR EACH ROW EXECUTE FUNCTION mi_reject_manifest_mutation()""")
+        c.execute("""CREATE TRIGGER mi_data_manifests_no_delete BEFORE DELETE ON mi_data_manifests
+            FOR EACH ROW EXECUTE FUNCTION mi_reject_manifest_mutation()""")
+    else:
+        c.execute("""CREATE TRIGGER IF NOT EXISTS mi_data_manifests_no_update
+            BEFORE UPDATE ON mi_data_manifests BEGIN
+            SELECT RAISE(ABORT, 'mi_data_manifests is append-only'); END""")
+        c.execute("""CREATE TRIGGER IF NOT EXISTS mi_data_manifests_no_delete
+            BEFORE DELETE ON mi_data_manifests BEGIN
+            SELECT RAISE(ABORT, 'mi_data_manifests is append-only'); END""")
+    if pg:
+        existing = {r["column_name"] for r in c.execute(
+            "SELECT column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='mi_exchange_bars'"
+        ).fetchall()}
+    else:
+        existing = {r["name"] for r in c.execute("PRAGMA table_info(mi_exchange_bars)").fetchall()}
+    additions = {
+        "dataset_class": "TEXT NOT NULL DEFAULT 'historical_validation_dataset'",
+        "adjustment_status": "TEXT NOT NULL DEFAULT 'RAW_UNADJUSTED'",
+        "adjustment_manifest_sha256": "TEXT NOT NULL DEFAULT ''",
+        "adjusted_open": "REAL",
+        "adjusted_high": "REAL",
+        "adjusted_low": "REAL",
+        "adjusted_close": "REAL",
+    }
+    for name, ddl in additions.items():
+        if name not in existing:
+            c.execute(f"ALTER TABLE mi_exchange_bars ADD COLUMN {name} {ddl}")
     c.execute("""CREATE INDEX IF NOT EXISTS mi_bars_symbol_date ON mi_exchange_bars(exchange,symbol,trade_date)""")
+    c.execute("""CREATE INDEX IF NOT EXISTS mi_bars_dataset_adjustment ON mi_exchange_bars(dataset_class,adjustment_status)""")
     c.execute("""CREATE INDEX IF NOT EXISTS mi_evidence_symbol_date ON mi_exchange_evidence(exchange,symbol,published_at)""")
+    c.execute("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL, description TEXT NOT NULL)")
+    applied = c.execute("SELECT version FROM schema_migrations WHERE version=?", (4,)).fetchone()
+    if applied is None:
+        c.execute("INSERT INTO schema_migrations(version,applied_at,description) VALUES(?,?,?)",
+                  (4, now_utc().isoformat(), "Exchange EOD dataset class and fail-closed adjustment metadata"))
     c.commit()
 
 def _host_ok(url, exchange):
@@ -137,28 +185,52 @@ def _nse_bhavcopy(day):
         raise ValueError(f"No usable NSE EQ/BE/BZ rows found; rejected rows={errors}.")
     return rows, {"source": "NSE official full bhavcopy", "url": url, "rows": len(rows), "rejected_rows": errors}
 
-def _upsert_bars(rows):
+def verify_adjustment_manifest(manifest_sha256):
+    if not isinstance(manifest_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", manifest_sha256):
+        return False
+    c, pg = _db()
+    try:
+        _init(c, pg)
+        q = _sql(pg, "SELECT adjustment_status,validation_status FROM mi_data_manifests WHERE manifest_sha256=?")
+        row = c.execute(q, (manifest_sha256,)).fetchone()
+        return bool(row and row["adjustment_status"] == "ADJUSTED_TOTAL_RETURN"
+                    and row["validation_status"] == "VERIFIED")
+    finally:
+        c.close()
+
+
+def _upsert_bars(rows, dataset_class="historical_validation_dataset"):
     c, pg = _db()
     inserted = 0
+    allowed_classes = {"historical_validation_dataset", "post_cutoff_monitoring"}
     try:
         _init(c, pg)
         stamp = now_utc().isoformat()
         q = _sql(pg, """INSERT INTO mi_exchange_bars
-          (exchange,symbol,trade_date,open,high,low,close,volume,source_url,ingested_at)
-          VALUES(?,?,?,?,?,?,?,?,?,?)
+          (exchange,symbol,trade_date,open,high,low,close,volume,source_url,ingested_at,
+           dataset_class,adjustment_status,adjustment_manifest_sha256,
+           adjusted_open,adjusted_high,adjusted_low,adjusted_close)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
           ON CONFLICT(exchange,symbol,trade_date) DO UPDATE SET
           open=excluded.open,high=excluded.high,low=excluded.low,close=excluded.close,
-          volume=excluded.volume,source_url=excluded.source_url,ingested_at=excluded.ingested_at""")
+          volume=excluded.volume,source_url=excluded.source_url,ingested_at=excluded.ingested_at,
+          dataset_class=excluded.dataset_class,adjustment_status='RAW_UNADJUSTED',
+          adjustment_manifest_sha256='',adjusted_open=NULL,adjusted_high=NULL,
+          adjusted_low=NULL,adjusted_close=NULL""")
         for r in rows:
+            row_class = r.get("dataset_class") or dataset_class
+            if row_class not in allowed_classes:
+                raise ValueError("unsupported dataset_class")
             if not (r["open"] > 0 and r["high"] >= max(r["open"], r["close"], r["low"])
                     and r["low"] <= min(r["open"], r["close"]) and r["close"] > 0 and r["volume"] >= 0):
                 continue
             c.execute(q, (r["exchange"], _clean_symbol(r["symbol"]), _parse_date(r["trade_date"]),
                           r["open"], r["high"], r["low"], r["close"], r["volume"],
-                          str(r["source_url"]), stamp))
+                          str(r["source_url"]), stamp, row_class, "RAW_UNADJUSTED", "", None, None, None, None))
             inserted += 1
         c.commit()
-        return {"accepted_rows": inserted, "persistence": "PostgreSQL" if pg else "SQLite (ephemeral on Render)"}
+        return {"accepted_rows": inserted, "persistence": "PostgreSQL" if pg else "SQLite (ephemeral on Render)",
+                "dataset_class": dataset_class, "adjustment_status": "RAW_UNADJUSTED"}
     finally:
         c.close()
 
@@ -169,6 +241,7 @@ class Bar(BaseModel):
     open: float = Field(gt=0); high: float = Field(gt=0); low: float = Field(gt=0)
     close: float = Field(gt=0); volume: float = Field(ge=0)
     source_url: HttpUrl
+    dataset_class: Literal["historical_validation_dataset", "post_cutoff_monitoring"] = "historical_validation_dataset"
 class BarBatch(BaseModel):
     bars: list[Bar] = Field(min_length=1, max_length=10000)
 class EvidenceItem(BaseModel):
@@ -245,7 +318,7 @@ def run_ingestion():
     output = {"started_at": now_utc().isoformat(), "sources": [], "errors": []}
     try:
         rows, meta = _nse_bhavcopy(day)
-        meta.update(_upsert_bars(rows))
+        meta.update(_upsert_bars(rows, dataset_class="post_cutoff_monitoring"))
         output["sources"].append(meta)
     except Exception as exc:
         output["errors"].append({"source": "NSE_BHAVCOPY", "error": str(exc)})
@@ -266,7 +339,7 @@ def run_ingestion():
                 for x in records:
                     x["exchange"] = exchange
                     x["source_url"] = x.get("source_url") or url
-                output["sources"].append({"source": env_name, **_upsert_bars(records)})
+                output["sources"].append({"source": env_name, **_upsert_bars(records, dataset_class="post_cutoff_monitoring")})
             else:
                 records = raw.get("items", [])
                 for x in records:
@@ -283,17 +356,24 @@ class NSEHistoryRequest(BaseModel):
     start_date: str
     end_date: str
     max_sessions: int = Field(default=10, ge=1, le=30)
+    dataset_class: Literal["historical_validation_dataset", "post_cutoff_monitoring"] = "historical_validation_dataset"
 
 @router.post("/ingest/nse-history")
 def ingest_nse_history(req: NSEHistoryRequest):
     """Bounded historical bhavcopy backfill; repeat with the next date window."""
     start, end = date.fromisoformat(_parse_date(req.start_date)), date.fromisoformat(_parse_date(req.end_date))
-    if start >= end or (end-start).days > 365:
+    cutoff = date(2026, 11, 11)
+    if start > end or (end-start).days > 365:
         raise HTTPException(422, "Choose an ordered date range no longer than 366 calendar days.")
     if end > date.today():
         raise HTTPException(422, "Historical backfill end_date cannot be in the future.")
+    if req.dataset_class == "historical_validation_dataset" and end > cutoff:
+        raise HTTPException(422, "Historical validation backfill must end on or before 2026-11-11.")
+    if req.dataset_class == "post_cutoff_monitoring" and start <= cutoff:
+        raise HTTPException(422, "Post-cutoff monitoring must start after 2026-11-11.")
     output = {"exchange": "NSE", "requested_start": start.isoformat(),
-              "requested_end": end.isoformat(), "days_checked": 0,
+              "requested_end": end.isoformat(), "dataset_class": req.dataset_class,
+              "adjustment_status": "RAW_UNADJUSTED", "days_checked": 0,
               "trading_days_attempted": 0, "rows_ingested": 0, "errors": []}
     day = start
     while day <= end and output["trading_days_attempted"] < req.max_sessions:
@@ -301,7 +381,7 @@ def ingest_nse_history(req: NSEHistoryRequest):
             output["trading_days_attempted"] += 1
             try:
                 rows, meta = _nse_bhavcopy(day)
-                saved = _upsert_bars(rows)
+                saved = _upsert_bars(rows, dataset_class=req.dataset_class)
                 output["rows_ingested"] += saved["accepted_rows"]
             except Exception as exc:
                 output["errors"].append({"date": day.isoformat(), "reason": str(exc)})
@@ -319,7 +399,25 @@ def exchange_health():
         _init(c, pg)
         bars = c.execute("SELECT COUNT(*) AS n FROM mi_exchange_bars").fetchone()["n"]
         ev = c.execute("SELECT COUNT(*) AS n FROM mi_exchange_evidence").fetchone()["n"]
+        quality = c.execute("""SELECT
+            COALESCE(SUM(CASE WHEN adjustment_status='RAW_UNADJUSTED' THEN 1 ELSE 0 END),0) AS raw_unadjusted_rows,
+            COALESCE(SUM(CASE WHEN adjustment_status='ADJUSTED_TOTAL_RETURN'
+                AND adjusted_close IS NOT NULL AND length(adjustment_manifest_sha256)=64 THEN 1 ELSE 0 END),0) AS adjusted_total_return_candidate_rows,
+            COALESCE(SUM(CASE WHEN dataset_class='historical_validation_dataset' THEN 1 ELSE 0 END),0) AS historical_validation_rows,
+            COALESCE(SUM(CASE WHEN dataset_class='post_cutoff_monitoring' THEN 1 ELSE 0 END),0) AS post_cutoff_monitoring_rows
+            FROM mi_exchange_bars""").fetchone()
+        verified = c.execute("""SELECT COUNT(*) AS n FROM mi_exchange_bars b
+            JOIN mi_data_manifests m ON b.adjustment_manifest_sha256=m.manifest_sha256
+            WHERE b.adjustment_status='ADJUSTED_TOTAL_RETURN' AND b.adjusted_close IS NOT NULL
+            AND m.adjustment_status='ADJUSTED_TOTAL_RETURN' AND m.validation_status='VERIFIED'""").fetchone()["n"]
+        quality = dict(quality)
+        quality["adjusted_total_return_rows"] = int(verified)
+        quality["raw_unadjusted_rows"] = max(0, int(bars) - int(verified))
+        quality["verified_manifest_count"] = c.execute(
+            "SELECT COUNT(*) AS n FROM mi_data_manifests WHERE adjustment_status='ADJUSTED_TOTAL_RETURN' AND validation_status='VERIFIED'"
+        ).fetchone()["n"]
         return {"status": "implemented", "bar_rows": bars, "evidence_rows": ev,
+                "data_quality": quality, "schema_version": 4,
                 "database": "PostgreSQL" if pg else "SQLite_EPHEMERAL_NOT_PRODUCTION_SAFE",
                 "nse_bhavcopy": "official EOD full-bhavcopy connector",
                 "bse_feed": "authorized JSON adapter " + ("configured" if os.getenv("MARKETINTEL_BSE_EOD_JSON_URL") else "NOT_CONFIGURED"),
@@ -348,7 +446,10 @@ def _bars(exchange, symbol, start, end):
     c, pg = _db()
     try:
         _init(c, pg)
-        q = _sql(pg, "SELECT trade_date,open,high,low,close,volume FROM mi_exchange_bars WHERE exchange=? AND symbol=? AND trade_date>=? AND trade_date<=? ORDER BY trade_date")
+        q = _sql(pg, """SELECT trade_date,open,high,low,close,volume,source_url,dataset_class,
+            adjustment_status,adjustment_manifest_sha256,adjusted_open,adjusted_high,adjusted_low,adjusted_close
+            FROM mi_exchange_bars WHERE exchange=? AND symbol=? AND trade_date>=? AND trade_date<=?
+            ORDER BY trade_date""")
         return [dict(r) for r in c.execute(q, (exchange, symbol, start, end)).fetchall()]
     finally:
         c.close()
@@ -415,14 +516,44 @@ def run_backtest(req: BacktestRequest):
         symbol = _clean_symbol(raw)
         if not symbol:
             continue
-        rows = _bars(req.exchange, symbol, start, end)
-        results[symbol] = _run_symbol(rows, req, cost)
+        rows = [r for r in _bars(req.exchange, symbol, start, end)
+                if r.get("dataset_class") == "historical_validation_dataset"]
+        manifest_hashes = {str(r.get("adjustment_manifest_sha256") or "") for r in rows}
+        verified_manifests = {h: verify_adjustment_manifest(h) for h in manifest_hashes if h}
+        raw_rows = [r for r in rows if r.get("adjustment_status") != "ADJUSTED_TOTAL_RETURN"
+                    or not r.get("adjustment_manifest_sha256")
+                    or len(str(r.get("adjustment_manifest_sha256"))) != 64
+                    or not verified_manifests.get(str(r.get("adjustment_manifest_sha256")))
+                    or any(r.get(k) is None for k in ("adjusted_open","adjusted_high","adjusted_low","adjusted_close"))]
+        if raw_rows:
+            results[symbol] = {"status": "BLOCKED_UNADJUSTED_DATA", "bars": len(rows),
+                               "unadjusted_rows": len(raw_rows),
+                               "required_adjustment": "ADJUSTED_TOTAL_RETURN",
+                               "required_manifest": "SHA-256 manifest hash",
+                               "trade_execution": False}
+        else:
+            adjusted = [{**r, "open":r["adjusted_open"], "high":r["adjusted_high"],
+                         "low":r["adjusted_low"], "close":r["adjusted_close"]} for r in rows]
+            results[symbol] = _run_symbol(adjusted, req, cost)
     benchmark = None
     if req.benchmark_symbol:
-        b = _bars(req.exchange, _clean_symbol(req.benchmark_symbol), start, end)
-        if len(b) >= 2:
+        b = [r for r in _bars(req.exchange, _clean_symbol(req.benchmark_symbol), start, end)
+             if r.get("dataset_class") == "historical_validation_dataset"]
+        benchmark_hashes = {str(r.get("adjustment_manifest_sha256") or "") for r in b}
+        verified_benchmark_manifests = {h: verify_adjustment_manifest(h) for h in benchmark_hashes if h}
+        bad_benchmark = [r for r in b if r.get("adjustment_status") != "ADJUSTED_TOTAL_RETURN"
+                         or not r.get("adjustment_manifest_sha256")
+                         or len(str(r.get("adjustment_manifest_sha256"))) != 64
+                         or not verified_benchmark_manifests.get(str(r.get("adjustment_manifest_sha256")))
+                         or r.get("adjusted_close") is None]
+        if bad_benchmark:
             benchmark = {"symbol": _clean_symbol(req.benchmark_symbol),
-                         "buy_hold_return_pct": round((b[-1]["close"]/b[0]["close"]-1)*100,3),
+                         "status": "BLOCKED_UNADJUSTED_DATA", "bars": len(b),
+                         "unadjusted_rows": len(bad_benchmark)}
+        elif len(b) >= 2:
+            benchmark = {"symbol": _clean_symbol(req.benchmark_symbol),
+                         "status": "ADJUSTED_TOTAL_RETURN",
+                         "buy_hold_return_pct": round((b[-1]["adjusted_close"]/b[0]["adjusted_close"]-1)*100,3),
                          "bars": len(b)}
     return {"generated_at": now_utc().isoformat(), "exchange": req.exchange,
             "period": {"start": start, "end": end}, "strategy": "lookback momentum threshold; next-session open entry; threshold/holding exit",
@@ -431,7 +562,7 @@ def run_backtest(req: BacktestRequest):
             "results": results, "benchmark": benchmark,
             "bias_controls": {"signal_uses_only_prior_and_current_close": True,
               "execution_at_next_session_open": True, "chronological_out_of_sample_split": True,
-              "survivorship_bias_free_universe": False, "corporate_action_adjustment": "NOT_GUARANTEED",
+              "survivorship_bias_free_universe": False, "corporate_action_adjustment": "REQUIRED_ADJUSTED_TOTAL_RETURN; RAW_UNADJUSTED_BLOCKED",
               "delisted_symbols": "include explicitly where historical data exists"},
             "limitations": ["This is a baseline research backtest, not a validated investment model.",
               "Historical universe membership and corporate-action adjusted total-return series are required for robust survivorship/dividend control.",
@@ -444,7 +575,19 @@ def backtest_health():
     try:
         _init(c, pg)
         count = c.execute("SELECT COUNT(*) AS n FROM mi_exchange_bars").fetchone()["n"]
+        quality = c.execute("""SELECT
+            COALESCE(SUM(CASE WHEN adjustment_status='ADJUSTED_TOTAL_RETURN'
+                AND adjusted_close IS NOT NULL AND adjustment_manifest_sha256<>'' THEN 1 ELSE 0 END),0) AS adjusted_candidates
+            FROM mi_exchange_bars""").fetchone()
+        verified = c.execute("""SELECT COUNT(*) AS n FROM mi_exchange_bars b
+            JOIN mi_data_manifests m ON b.adjustment_manifest_sha256=m.manifest_sha256
+            WHERE b.adjustment_status='ADJUSTED_TOTAL_RETURN' AND b.adjusted_close IS NOT NULL
+            AND m.adjustment_status='ADJUSTED_TOTAL_RETURN' AND m.validation_status='VERIFIED'""").fetchone()["n"]
+        quality = {"raw_unadjusted_rows": max(0, int(count)-int(verified)),
+                   "adjusted_total_return_candidate_rows": int(quality["adjusted_candidates"] or 0),
+                   "adjusted_total_return_rows": int(verified)}
         return {"status": "implemented", "available_bars": count,
+                "data_quality": quality,
                 "database": "PostgreSQL" if pg else "SQLite_EPHEMERAL_NOT_PRODUCTION_SAFE",
                 "minimum_history": "80+ daily bars per symbol; longer is preferable",
                 "model_validation": "not certified; run walk-forward/out-of-sample and benchmark tests",
