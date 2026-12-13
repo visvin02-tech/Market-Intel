@@ -92,3 +92,9 @@ Source code, migrations, tests, workflows and dated handoff documents remain in 
 - PR #61 is open and not yet merged or deployed. Schema v4 and the EOD backfill workflow are therefore not yet accepted in production.
 - The backfill workflow waits for schema v4 and Oregon PostgreSQL readiness. It will use the existing GitHub Actions API-token secret if configured; otherwise it safely skips.
 - Raw NSE bars will remain blocked from stored decisions and backtests until a single adjustment manifest is registered as VERIFIED. Trade permission remains NO_TRADE.
+
+## 2026-12-13 — CI revalidation handoff
+
+- PR #61's original three-barrier checks passed on its initial commit before the complete model-tournament scripts and final schema/manifest additions were copied into the branch.
+- Subsequent commits were created by the connected repository app and did not produce fresh workflow runs for the latest head. The earlier passing checks are therefore not acceptance evidence for the final code.
+- A new PR will be opened from the exact final branch head to trigger a fresh pull-request event and rerun all three barriers, forecast integration CI and the public-source model tournament. PR #61 will be closed as superseded; no code will be merged until the new head's checks complete.
