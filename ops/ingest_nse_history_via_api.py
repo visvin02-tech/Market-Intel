@@ -55,7 +55,7 @@ def choose_window(mode: str, start_text: str, end_text: str) -> tuple[date, date
     return start, end, 30, "historical_validation_dataset"
 
 
-def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, requester=request_json, max_sessions: int = 30) -> dict:
+def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, requester=request_json, max_sessions: int = 30, soft_limit_bytes: int = 800_000_000) -> dict:
     if not token:
         raise RuntimeError("MARKETINTEL_API_TOKEN is required; no unauthenticated ingest will be attempted.")
     base = api_base.rstrip("/")
@@ -64,12 +64,20 @@ def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, r
         raise RuntimeError("Authenticated development logbook preflight did not return the expected response.")
     before = requester("GET", base + "/api/exchange-intelligence/health", "")
     before_rows = int(before.get("bar_rows", 0))
+    before_size = before.get("database_size_bytes")
+    if before_size is None:
+        raise RuntimeError("Health endpoint did not report database_size_bytes; free-tier storage safety cannot be established.")
+    before_size = int(before_size)
+    if before_size >= soft_limit_bytes:
+        raise RuntimeError(f"Database size {before_size} is already at or above the configured soft limit {soft_limit_bytes}; stopping before ingestion.")
     summary = {
         "mode": mode, "start_date": start.isoformat(), "end_date": end.isoformat(),
         "cutoff": MODEL_CUTOFF.isoformat(), "dataset_class": "post_cutoff_monitoring" if mode == "daily" else "historical_validation_dataset",
         "source": "Official NSE EOD full-bhavcopy API", "price_adjustment": "RAW_UNADJUSTED",
-        "bar_rows_before": before_rows, "rows_ingested": 0, "sessions_attempted": 0,
-        "errors": [], "batches": [],
+        "bar_rows_before": before_rows, "database_size_before_bytes": before_size,
+        "database_size_soft_limit_bytes": soft_limit_bytes,
+        "rows_ingested": 0, "sessions_attempted": 0,
+        "errors": [], "batches": [], "storage_limit_reached": False,
     }
     cursor = start
     while cursor <= end:
@@ -98,16 +106,29 @@ def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, r
                 cursor = next_date
             else:
                 cursor = window_end + timedelta(days=1)
+            size_check = requester("GET", base + "/api/exchange-intelligence/health", "")
+            current_size = size_check.get("database_size_bytes")
+            if current_size is None:
+                raise RuntimeError("Health endpoint stopped reporting database_size_bytes during ingestion.")
+            if int(current_size) >= soft_limit_bytes:
+                summary["storage_limit_reached"] = True
+                summary["database_size_at_stop_bytes"] = int(current_size)
+                break
             time.sleep(0.25)
+        if summary["storage_limit_reached"]:
+            break
         # Next 365-day window begins at the day after the completed window.
     after = requester("GET", base + "/api/exchange-intelligence/health", "")
     summary["bar_rows_after"] = int(after.get("bar_rows", 0))
+    summary["database_size_after_bytes"] = after.get("database_size_bytes")
     summary["evidence_rows_after"] = int(after.get("evidence_rows", 0))
     summary["database"] = after.get("database", "UNKNOWN")
     error_rate = len(summary["errors"]) / max(summary["sessions_attempted"], 1)
     summary["error_rate"] = round(error_rate, 4)
     if summary["rows_ingested"] <= 0:
         status = "FAIL"
+    elif summary["storage_limit_reached"]:
+        status = "PARTIAL"
     elif error_rate > 0.25:
         status = "PARTIAL"
     elif summary["errors"]:
@@ -128,6 +149,10 @@ def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, r
         "details": {
             "mode": mode, "start_date": summary["start_date"], "end_date": summary["end_date"],
             "rows_ingested": summary["rows_ingested"], "bar_rows_after": summary["bar_rows_after"],
+            "database_size_before_bytes": summary["database_size_before_bytes"],
+            "database_size_after_bytes": summary["database_size_after_bytes"],
+            "database_size_soft_limit_bytes": summary["database_size_soft_limit_bytes"],
+            "storage_limit_reached": summary["storage_limit_reached"],
             "sessions_attempted": summary["sessions_attempted"], "error_count": len(summary["errors"]),
             "error_rate": summary["error_rate"], "source": summary["source"],
             "price_adjustment": summary["price_adjustment"], "dataset_class": summary["dataset_class"],
@@ -146,7 +171,8 @@ def main() -> int:
     if mode not in {"backfill", "daily"}:
         raise SystemExit("MODE must be backfill or daily")
     start, end, max_sessions, dataset_class = choose_window(mode, os.getenv("START_DATE", ""), os.getenv("END_DATE", ""))
-    result = run_backfill(start, end, mode, api_base, token, max_sessions=max_sessions)
+    soft_limit = int(os.getenv("MARKETINTEL_DB_SIZE_SOFT_LIMIT_BYTES", "800000000"))
+    result = run_backfill(start, end, mode, api_base, token, max_sessions=max_sessions, soft_limit_bytes=soft_limit)
     result["dataset_class"] = dataset_class
     out = Path("artifacts")
     out.mkdir(parents=True, exist_ok=True)
