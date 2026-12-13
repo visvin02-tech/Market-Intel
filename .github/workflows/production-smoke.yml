@@ -11,11 +11,6 @@ on:
       - "storage_architecture.py"
       - ".github/workflows/production-smoke.yml"
   workflow_dispatch:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/production-smoke.yml"
 jobs:
   production-route-smoke:
     runs-on: ubuntu-latest
@@ -41,8 +36,6 @@ jobs:
               "/api/backtest/health",
               "/api/system/readiness",
               "/api/historical/health",
-              "/api/programme/logbook/health",
-              "/api/programme/logbook/verify",
           ]
           last = {}
           for attempt in range(60):
@@ -68,12 +61,18 @@ jobs:
                               failures.append(path + ":status")
                           if path == "/api/historical/health" and payload.get("status") != "ready":
                               failures.append(path + ":status")
-                          if path == "/api/programme/logbook/health":
-                              if payload.get("status") != "ok" or payload.get("database") != "postgres_configured" or int(payload.get("entry_count", 0)) < 1:
-                                  failures.append(path + ":not_ready")
-                          if path == "/api/programme/logbook/verify":
-                              if payload.get("status") != "ok" or payload.get("valid") is not True or int(payload.get("verified_entries", 0)) < 1:
-                                  failures.append(path + ":integrity_check_failed")
+                          if path == "/api/system/readiness":
+                              checks = payload.get("checks", {})
+                              database = checks.get("persistent_database", {})
+                              details = database.get("details", {})
+                              region = details.get("provider_region", {}).get("region")
+                              logbook_rows = details.get("logbook_tables", {}).get("development_logbook", {}).get("rows", 0)
+                              if database.get("status") != "CONNECTED" or details.get("schema_ready") is not True or int(details.get("migration_version", 0)) < 3:
+                                  failures.append(path + ":database_not_ready")
+                              if region != "oregon":
+                                  failures.append(path + ":database_region_not_oregon")
+                              if int(logbook_rows) < 7:
+                                  failures.append(path + ":development_logbook_rows_below_7")
                   except Exception as exc:
                       failures.append(path + ":" + type(exc).__name__ + ":" + str(exc)[:160])
               # Verify historical router is mounted and its stored-data path fails closed.
@@ -102,17 +101,21 @@ jobs:
               results["unauthenticated_write_guard"] = {"http_status": auth_status}
               if auth_status not in (401, 503):
                   failures.append("unauthenticated_write_guard:expected_401_or_503")
-              # Programme logbook writes must remain authenticated.
-              try:
-                  body = json.dumps({"event_type":"SMOKE_UNAUTH_TEST","summary":"Unauthenticated production smoke write must be rejected","status":"PASS"}).encode("utf-8")
-                  req = urllib.request.Request(base + "/api/programme/logbook", data=body, headers={"Content-Type":"application/json"}, method="POST")
-                  with urllib.request.urlopen(req, timeout=20) as response:
-                      logbook_write_status = response.status
-              except urllib.error.HTTPError as exc:
-                  logbook_write_status = exc.code
-              results["programme_logbook_unauthenticated_write"] = {"http_status": logbook_write_status}
-              if logbook_write_status not in (401, 503):
-                  failures.append("programme_logbook_unauthenticated_write:expected_401_or_503")
+              # The canonical development logbook must not be publicly readable or writable.
+              for method in ("GET", "POST"):
+                  try:
+                      if method == "GET":
+                          req = urllib.request.Request(base + "/api/admin/development-logbook")
+                      else:
+                          body = json.dumps({"event_type":"SMOKE_UNAUTH_TEST","status":"PASS","details":{}}).encode("utf-8")
+                          req = urllib.request.Request(base + "/api/admin/development-logbook", data=body, headers={"Content-Type":"application/json"}, method="POST")
+                      with urllib.request.urlopen(req, timeout=20) as response:
+                          admin_status = response.status
+                  except urllib.error.HTTPError as exc:
+                      admin_status = exc.code
+                  results["unauthenticated_admin_logbook_" + method.lower()] = {"http_status": admin_status}
+                  if admin_status not in (401, 503):
+                      failures.append("unauthenticated_admin_logbook_" + method.lower() + ":expected_401_or_503")
               last = results
               if not failures:
                   db_state = results.get("/api/health", {}).get("database", "UNKNOWN")
