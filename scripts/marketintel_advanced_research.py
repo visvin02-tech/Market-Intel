@@ -295,7 +295,8 @@ def advanced_forecasts(run_deep_models=True, max_series=None, bounded=False):
             statuses.extend([{"model":m,"status":"EXECUTED_OR_FOLD_ERRORS_RECORDED","device":"cpu"} for m in (["NBEATS"] if bounded else ["NBEATS","NHITS","TFT","TCN"])])
             if bounded:
                 statuses.extend([{"model":m,"status":"DEFERRED_BOUNDED_CPU_RUN"} for m in ["NHITS","TFT","TCN"]])
-        except Exception as e: statuses.extend([{"model":m,"status":"BLOCKED_NOT_EXECUTED","reason":str(e)[:500]} for m in (["NBEATS"] if bounded else ["NBEATS","NHITS","TFT","TCN"])])
+        except Exception as e:
+            statuses.extend([{"model":m,"status":"BLOCKED_NOT_EXECUTED","reason":str(e)[:500]} for m in (["NBEATS"] if bounded else ["NBEATS","NHITS","TFT","TCN"])])
             if bounded:
                 statuses.extend([{"model":m,"status":"DEFERRED_BOUNDED_CPU_RUN"} for m in ["NHITS","TFT","TCN"]])
     else:
