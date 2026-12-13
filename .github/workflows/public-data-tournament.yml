@@ -15,7 +15,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: marketintel-public-data-tournament
+  group: marketintel-public-data-tournament-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 jobs:
   collect-and-benchmark:
