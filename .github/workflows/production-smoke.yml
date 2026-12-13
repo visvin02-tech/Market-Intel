@@ -11,6 +11,11 @@ on:
       - "storage_architecture.py"
       - ".github/workflows/production-smoke.yml"
   workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/production-smoke.yml"
 jobs:
   production-route-smoke:
     runs-on: ubuntu-latest
@@ -34,6 +39,8 @@ jobs:
               "/api/market-data/status",
               "/api/exchange-intelligence/health",
               "/api/backtest/health",
+              "/api/system/readiness",
+              "/api/historical/health",
           ]
           last = {}
           for attempt in range(60):
@@ -49,15 +56,46 @@ jobs:
                               failures.append(path)
                           if path == "/api/health" and payload.get("status") != "ok":
                               failures.append(path + ":status")
+                          if path == "/api/health":
+                              results[path]["database"] = payload.get("database", "UNKNOWN")
+                              if payload.get("database") != "postgres_configured":
+                                  results[path]["database_warning"] = "RUNTIME_DB_NOT_DURABLE_OR_NOT_CONFIGURED"
                           if path == "/api/risk-plan/health" and payload.get("status") != "ready":
                               failures.append(path + ":status")
                           if path == "/api/forecast-engine/health" and payload.get("status") != "ok":
                               failures.append(path + ":status")
                   except Exception as exc:
                       failures.append(path + ":" + type(exc).__name__ + ":" + str(exc)[:160])
+              # Verify historical router is mounted and its stored-data path fails closed.
+              try:
+                  req = urllib.request.Request(base + "/api/historical/decision/RELIANCE")
+                  with urllib.request.urlopen(req, timeout=20) as response:
+                      payload = json.loads(response.read().decode("utf-8"))
+                      results["/api/historical/decision/RELIANCE"] = {"http_status": response.status, "payload": payload}
+              except urllib.error.HTTPError as exc:
+                  body = exc.read()
+                  try: payload = json.loads(body.decode("utf-8"))
+                  except Exception: payload = {}
+                  results["/api/historical/decision/RELIANCE"] = {"http_status": exc.code, "payload": payload}
+                  detail = payload.get("detail", {}) if isinstance(payload, dict) else {}
+                  if exc.code != 422 or not isinstance(detail, dict) or detail.get("code") != "INSUFFICIENT_HISTORICAL_BARS":
+                      failures.append("/api/historical/decision/RELIANCE:unexpected_http_" + str(exc.code))
+              except Exception as exc:
+                  failures.append("/api/historical/decision/RELIANCE:" + type(exc).__name__ + ":" + str(exc)[:160])
+              # Unauthenticated write must be rejected by the mutation guard.
+              try:
+                  req = urllib.request.Request(base + "/api/historical/decision", data=b"{}", headers={"Content-Type":"application/json"}, method="POST")
+                  with urllib.request.urlopen(req, timeout=20) as response:
+                      auth_status = response.status
+              except urllib.error.HTTPError as exc:
+                  auth_status = exc.code
+              results["unauthenticated_write_guard"] = {"http_status": auth_status}
+              if auth_status not in (401, 503):
+                  failures.append("unauthenticated_write_guard:expected_401_or_503")
               last = results
               if not failures:
-                  print("MARKETINTEL_PRODUCTION_ROUTES_PASS")
+                  db_state = results.get("/api/health", {}).get("database", "UNKNOWN")
+                  print("MARKETINTEL_PRODUCTION_ROUTES_PASS" if db_state == "postgres_configured" else "MARKETINTEL_PRODUCTION_ROUTES_PASS_DB_PENDING")
                   print(json.dumps(results, sort_keys=True))
                   break
               print(f"attempt={attempt+1} failures={failures}")
