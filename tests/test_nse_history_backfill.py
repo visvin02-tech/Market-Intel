@@ -61,3 +61,25 @@ def test_backfill_requires_token_before_any_api_call():
     else:
         raise AssertionError("missing token must fail closed")
     assert calls == []
+
+
+def test_ingestion_fails_if_database_is_not_durable_postgres_or_bars_missing():
+    calls = []
+    def fake_request(method, url, token, payload=None, timeout=600):
+        calls.append((method, url, payload))
+        if url.endswith("/api/admin/development-logbook?limit=1"):
+            return {"items": []}
+        if url.endswith("/api/exchange-intelligence/health"):
+            return {"bar_rows": 0, "evidence_rows": 0, "database": "SQLite"}
+        if url.endswith("/api/exchange-intelligence/ingest/nse-history"):
+            return {"requested_start": payload["start_date"], "requested_end": payload["end_date"],
+                    "trading_days_attempted": 20, "rows_ingested": 10, "errors": [],
+                    "next_start_date": None, "status": "SUCCESS"}
+        if url.endswith("/api/admin/development-logbook"):
+            return {"id": 100, "status": "recorded"}
+        raise AssertionError(url)
+    result = run_backfill(date(2026, 1, 1), date(2026, 1, 31), "backfill",
+                          "https://example.invalid", "test-token", requester=fake_request)
+    assert result["status"] == "FAIL"
+    assert result["database"] == "SQLite"
+    assert result["bar_rows_after"] == 0
