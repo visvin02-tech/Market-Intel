@@ -17,6 +17,7 @@ File: .github/workflows/nse-history-backfill.yml
 - Weekday schedule runs daily monitoring at 16:30 UTC.
 - Each API request is bounded to at most 365 calendar days and 30 weekday sessions.
 - The API uses idempotent upserts; rerunning a date range is safe.
+- The runner reads PostgreSQL database_size_bytes and stops at an 800 MB soft limit, preserving headroom under the Neon Free 1 GiB logical storage cap. It fails closed if the health endpoint cannot report database size.
 - The workflow writes a run summary to artifacts/nse_history_backfill.json and appends one authenticated event to development_logbook.
 - Concurrency is non-cancelling so a later run cannot interrupt an active historical backfill.
 
