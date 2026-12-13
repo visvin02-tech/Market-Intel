@@ -6,7 +6,7 @@ HAR-RV is never claimed: the script tries an hourly public-market fallback and
 labels the realized-variance frequency and provider.
 """
 from __future__ import annotations
-import io, json, os, time, zipfile, warnings
+import io, json, time, zipfile, warnings
 from datetime import date, timedelta
 from pathlib import Path
 import numpy as np
@@ -180,26 +180,13 @@ def collect_nse_company_feeds(start=START,end=END):
     return out
 
 def collect_hourly_fallback(symbols):
-    """Try Yahoo public chart 60m bars for the latest ~730d; no claim of exchange-feed equivalence."""
-    rows=[]; status={}
-    try: import yfinance as yf
-    except Exception as e:
-        return {"status":"NOT_INSTALLED","error":str(e)}
-    for sym in symbols:
-        ticker=sym if sym.startswith("^") else sym+".NS"
-        try:
-            x=yf.download(ticker,period="730d",interval="60m",auto_adjust=False,progress=False,threads=False)
-            if x is None or x.empty: raise ValueError("no hourly bars returned")
-            if isinstance(x.columns,pd.MultiIndex): x.columns=x.columns.get_level_values(0)
-            x=x.reset_index()
-            dt="Datetime" if "Datetime" in x else "Date"
-            x["symbol"]=sym; x["timestamp"]=pd.to_datetime(x[dt],utc=True).astype(str)
-            x["source"]="Yahoo Finance chart API via yfinance"; x["bar_interval"]="60m"
-            rows.extend(x[["symbol","timestamp","Open","High","Low","Close","Volume","source","bar_interval"]].to_dict("records"))
-            status[sym]={"status":"FETCHED","rows":len(x),"ticker":ticker}
-        except Exception as e: status[sym]={"status":"FAILED","ticker":ticker,"error":str(e)[:300]}
-    save_table(rows,"hourly_intraday_fallback.csv")
-    return {"status":"PARTIAL" if any(v["status"]=="FETCHED" for v in status.values()) else "FAILED","symbols":status,"rows":len(rows)}
+    """Fail closed: no authorised open intraday source is configured."""
+    return {
+        "status": "BLOCKED_NO_AUTHORISED_OPEN_INTRADAY_SOURCE",
+        "symbols": {},
+        "rows": 0,
+        "reason": "No existing authorised open intraday dataset has passed provenance and terms review; no unofficial Yahoo fallback is used."
+    }
 
 def har_rv_benchmark():
     """HAR on realized variance calculated from downloaded 60m returns."""
@@ -280,28 +267,10 @@ def advanced_forecasts():
                     except Exception as e: statuses.append({"model":"CHRONOS3_TINY","series":name,"horizon":h,"status":"FOLD_FAILED","reason":str(e)[:300]})
         statuses.append({"model":"CHRONOS3_TINY","status":"EXECUTED","device":device})
     except Exception as e: statuses.append({"model":"CHRONOS3_TINY","status":"BLOCKED_NOT_EXECUTED","reason":str(e)[:500]})
-    try:
-        import numpy as np
-        from timesfm3 import TimesFM3Evaluator, ModelConfig
-        device="cuda" if __import__("torch").cuda.is_available() else "cpu"
-        fm=TimesFM3Evaluator(ModelConfig(checkpoint_path="google/timesfm-3.0-pytorch",per_core_batch_size=8,device=device))
-        for name,g in folds.items():
-            y=g.close.astype(float).to_numpy()
-            for h in (5,21):
-                for frac in (.70,.82):
-                    cut=int(len(y)*frac); train=y[:cut]
-                    if len(train)<180 or len(y)<cut+h: continue
-                    try:
-                        out=list(fm.predict_batch([train.astype(np.float32)],horizon=h,return_quantiles=True,use_symmetric_averaging=False))[0]
-                        forecast=float(out.forecast[-1])
-                        actual=float(y[cut+h-1]/y[cut-1]-1); predicted=float(forecast/y[cut-1]-1)
-                        rows.append({"model":"TIMESFM3","series":name,"horizon":h,"origin_fraction":frac,
-                                     "actual_return":actual,"predicted_return":predicted,"abs_error":abs(actual-predicted),"device":device,
-                                     "license_note":"Local pretrained weights are non-commercial/non-production only."})
-                    except Exception as e: statuses.append({"model":"TIMESFM3","series":name,"horizon":h,"status":"FOLD_FAILED","reason":str(e)[:300]})
-        statuses.append({"model":"TIMESFM3","status":"EXECUTED_RESEARCH_ONLY","device":device,
-                         "license_note":"Local TimesFM 3.0 pretrained weights are non-commercial/non-production only."})
-    except Exception as e: statuses.append({"model":"TIMESFM3","status":"BLOCKED_NOT_EXECUTED","reason":str(e)[:500]})
+    # TimesFM 3.0 pretrained weights are excluded because their separate
+    # license is non-commercial/non-production.
+    statuses.append({"model":"TIMESFM3","status":"EXCLUDED_LICENSE_NONCOMMERCIAL_ONLY",
+                     "reason":"TimesFM 3.0 pretrained weights are not used by MarketIntel."})
     try:
         from neuralforecast import NeuralForecast
         from neuralforecast.models import NBEATS, NHITS, TFT, TCN
@@ -312,7 +281,7 @@ def advanced_forecasts():
                 for frac in (.70,.82):
                     cut=int(len(y)*frac)
                     if cut<180 or len(y)<cut+h: continue
-                    train=pd.DataFrame({"unique_id":name,"ds":pd.date_range("2000-01-01",periods=cut,freq="D"),"y":y[:cut]})
+                    train=pd.DataFrame({"unique_id":name,"ds":pd.bdate_range("2000-01-03",periods=cut),"y":y[:cut]})
                     configs=[
                       ("NBEATS",NBEATS(h=h,input_size=120,max_steps=60,learning_rate=1e-3,scaler_type="robust",random_seed=17)),
                       ("NHITS",NHITS(h=h,input_size=120,max_steps=60,learning_rate=1e-3,scaler_type="robust",random_seed=17)),
@@ -321,7 +290,7 @@ def advanced_forecasts():
                     ]
                     for model,instance in configs:
                         try:
-                            nf=NeuralForecast(models=[instance],freq="D")
+                            nf=NeuralForecast(models=[instance],freq="B")
                             nf.fit(df=train)
                             fc=nf.predict()
                             col=[c for c in fc.columns if c not in ("unique_id","ds")][0]
@@ -332,29 +301,9 @@ def advanced_forecasts():
                         except Exception as e: statuses.append({"model":model,"series":name,"horizon":h,"status":"FOLD_FAILED","reason":str(e)[:300]})
         statuses.extend([{"model":m,"status":"EXECUTED_OR_FOLD_ERRORS_RECORDED","device":"cpu"} for m in ["NBEATS","NHITS","TFT","TCN"]])
     except Exception as e: statuses.extend([{"model":m,"status":"BLOCKED_NOT_EXECUTED","reason":str(e)[:500]} for m in ["NBEATS","NHITS","TFT","TCN"]])
-    # TimeGPT 2.1 is an authenticated hosted service; no credential is fabricated.
-    if os.getenv("TIMEGPT_API_KEY"):
-        try:
-            from nixtla import NixtlaClient
-            client=NixtlaClient(api_key=os.getenv("TIMEGPT_API_KEY"))
-            for name,g in folds.items():
-                y=g.close.astype(float).to_numpy()
-                for h in (5,21):
-                    for frac in (.70,.82):
-                        cut=int(len(y)*frac); train=pd.DataFrame({"unique_id":name,"ds":g.date.iloc[:cut],"y":y[:cut]})
-                        if cut<180 or len(y)<cut+h: continue
-                        try:
-                            fc=client.forecast(train,h=h,freq="B",model="timegpt-2.1")
-                            predcol=[c for c in fc.columns if c not in ("unique_id","ds")][0]
-                            forecast=float(fc[predcol].iloc[-1])
-                            actual=float(y[cut+h-1]/y[cut-1]-1); predicted=float(forecast/y[cut-1]-1)
-                            rows.append({"model":"TIMEGPT_2_1","series":name,"horizon":h,"origin_fraction":frac,
-                                         "actual_return":actual,"predicted_return":predicted,"abs_error":abs(actual-predicted),"device":"hosted_api"})
-                        except Exception as e: statuses.append({"model":"TIMEGPT_2_1","series":name,"horizon":h,"status":"FOLD_FAILED","reason":str(e)[:300]})
-            statuses.append({"model":"TIMEGPT_2_1","status":"EXECUTED_API"})
-        except Exception as e: statuses.append({"model":"TIMEGPT_2_1","status":"API_EXECUTION_FAILED","reason":str(e)[:500]})
-    else:
-        statuses.append({"model":"TIMEGPT_2_1","status":"BLOCKED_CREDENTIAL_REQUIRED","reason":"Set GitHub Actions secret TIMEGPT_API_KEY after obtaining authorized Nixtla access."})
+    # No hosted paid forecasting API is called in the free-only tournament.
+    statuses.append({"model":"TIMEGPT_2_1","status":"EXCLUDED_PAID_HOSTED_API",
+                     "reason":"Hosted paid API access is prohibited by the MarketIntel operating policy."})
     save_table(rows,"foundation_and_neural_scorecard.csv")
     save_table(statuses,"advanced_model_execution_status.csv")
     return {"series_tested":list(folds),"forecast_rows":len(rows),"model_status_rows":len(statuses)}
@@ -365,9 +314,10 @@ def main():
     symbols=["^NSEI"]
     bars=pd.read_csv("artifacts/nse_equity_bhavcopy.csv")
     stats=[]
-    for sym,g in bars[bars.date>="2026-01-01"].groupby("symbol"):
+    # Freeze the universe using 2024 liquidity only; do not rank by 2026 outcomes.
+    for sym,g in bars[(bars.date>="2024-01-01") & (bars.date<="2024-12-31")].groupby("symbol"):
         g=g.sort_values("date")
-        if len(g)>100: stats.append((sym,float(g.volume.median())))
+        if len(g)>=120: stats.append((sym,float(g.volume.median())))
     symbols += [s for s,v in sorted(stats,key=lambda x:x[1],reverse=True)[:5]]
     aux=collect_fo(symbols)
     intraday=collect_hourly_fallback(symbols)
