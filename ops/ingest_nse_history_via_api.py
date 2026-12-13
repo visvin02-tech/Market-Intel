@@ -55,14 +55,29 @@ def choose_window(mode: str, start_text: str, end_text: str) -> tuple[date, date
     return start, end, 30, "historical_validation_dataset"
 
 
+def wait_for_api(base: str, token: str, requester=request_json, attempts: int = 20, delay_seconds: int = 15):
+    last_error = None
+    for attempt in range(attempts):
+        try:
+            admin = requester("GET", base + "/api/admin/development-logbook?limit=1", token)
+            health = requester("GET", base + "/api/exchange-intelligence/health", "")
+            if isinstance(admin, dict) and "items" in admin and health.get("database_size_bytes") is not None:
+                return admin, health
+            last_error = RuntimeError("Required authenticated logbook or database-size readiness field is not available yet.")
+        except RuntimeError as exc:
+            if "HTTP 401" in str(exc):
+                raise
+            last_error = exc
+        if attempt + 1 < attempts:
+            time.sleep(delay_seconds)
+    raise RuntimeError(f"Production API did not become ready for safe ingestion: {last_error}")
+
+
 def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, requester=request_json, max_sessions: int = 30, soft_limit_bytes: int = 800_000_000) -> dict:
     if not token:
         raise RuntimeError("MARKETINTEL_API_TOKEN is required; no unauthenticated ingest will be attempted.")
     base = api_base.rstrip("/")
-    admin = requester("GET", base + "/api/admin/development-logbook?limit=1", token)
-    if not isinstance(admin, dict) or "items" not in admin:
-        raise RuntimeError("Authenticated development logbook preflight did not return the expected response.")
-    before = requester("GET", base + "/api/exchange-intelligence/health", "")
+    admin, before = wait_for_api(base, token, requester=requester)
     before_rows = int(before.get("bar_rows", 0))
     before_size = before.get("database_size_bytes")
     if before_size is None:
