@@ -52,3 +52,21 @@ def test_startup_schema_bootstrap_is_idempotent_and_creates_required_tables(monk
         assert {"mi_programme_logbook_no_update", "mi_programme_logbook_no_delete"} <= triggers
     finally:
         conn.close()
+
+
+
+def test_readiness_requires_programme_logbook_when_enabled(monkeypatch, tmp_path):
+    import main
+    from readiness import database_probe
+
+    db_path = tmp_path / "readiness-logbook.db"
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("MARKETINTEL_ENABLE_PROGRAMME_LOGBOOK", "true")
+    monkeypatch.setenv("MARKETINTEL_DB", str(db_path))
+    monkeypatch.setattr(main, "DB_PATH", str(db_path))
+    main.initialize_database_schema()
+
+    result = database_probe()
+    assert result["schema_ready"] is True
+    assert result["programme_logbook_required"] is True
+    assert result["programme_logbook_present"] is True
