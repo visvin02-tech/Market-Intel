@@ -1,5 +1,5 @@
 """MarketIntel evidence-gated intelligence API."""
-import os, sqlite3, json, secrets, hashlib
+import os, sqlite3, json, secrets
 from datetime import datetime, timezone
 from pathlib import Path
 from fastapi import FastAPI, Request
@@ -60,40 +60,23 @@ def initialize_database_schema():
                 "INSERT INTO schema_migrations(version, applied_at, description) VALUES(?,?,?)",
                 (1, datetime.now(timezone.utc).isoformat(), "Initial direction ledger and audit schema")
             )
-        logbook_enabled = os.getenv("MARKETINTEL_ENABLE_PROGRAMME_LOGBOOK", "").lower() == "true"
-        applied2 = c.execute("SELECT version FROM schema_migrations WHERE version=?", (2,)).fetchone()
-        if applied2 is None and logbook_enabled:
-            if isinstance(c, PgCompat):
-                c.execute("""CREATE TABLE IF NOT EXISTS programme_logbook (
-                    id BIGSERIAL PRIMARY KEY, created_at TEXT NOT NULL, event_type TEXT NOT NULL,
-                    summary TEXT NOT NULL, status TEXT NOT NULL, repo_branch TEXT NOT NULL,
-                    commit_sha TEXT NOT NULL, deploy_id TEXT NOT NULL, workflow_run_id TEXT NOT NULL,
-                    source_manifest_sha256 TEXT NOT NULL, details TEXT NOT NULL,
-                    previous_hash TEXT NOT NULL, entry_hash TEXT NOT NULL UNIQUE)""")
-                c.execute("""CREATE OR REPLACE FUNCTION mi_programme_logbook_reject_mutation()
-                    RETURNS trigger LANGUAGE plpgsql AS $$
-                    BEGIN RAISE EXCEPTION 'programme_logbook is append-only'; END; $$""")
-                c.execute("DROP TRIGGER IF EXISTS mi_programme_logbook_no_mutation ON programme_logbook")
-                c.execute("""CREATE TRIGGER mi_programme_logbook_no_mutation
-                    BEFORE UPDATE OR DELETE ON programme_logbook
-                    FOR EACH ROW EXECUTE FUNCTION mi_programme_logbook_reject_mutation()""")
-            else:
-                c.execute("""CREATE TABLE IF NOT EXISTS programme_logbook (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, event_type TEXT NOT NULL,
-                    summary TEXT NOT NULL, status TEXT NOT NULL, repo_branch TEXT NOT NULL,
-                    commit_sha TEXT NOT NULL, deploy_id TEXT NOT NULL, workflow_run_id TEXT NOT NULL,
-                    source_manifest_sha256 TEXT NOT NULL, details TEXT NOT NULL,
-                    previous_hash TEXT NOT NULL, entry_hash TEXT NOT NULL UNIQUE)""")
-                c.execute("""CREATE TRIGGER IF NOT EXISTS mi_programme_logbook_no_update
-                    BEFORE UPDATE ON programme_logbook BEGIN
-                    SELECT RAISE(ABORT, 'programme_logbook is append-only'); END""")
-                c.execute("""CREATE TRIGGER IF NOT EXISTS mi_programme_logbook_no_delete
-                    BEFORE DELETE ON programme_logbook BEGIN
-                    SELECT RAISE(ABORT, 'programme_logbook is append-only'); END""")
+        applied_v2 = c.execute("SELECT version FROM schema_migrations WHERE version=?", (2,)).fetchone()
+        if applied_v2 is None:
             c.execute(
                 "INSERT INTO schema_migrations(version, applied_at, description) VALUES(?,?,?)",
-                (2, datetime.now(timezone.utc).isoformat(), "Append-only hash-chained programme logbook")
+                (2, datetime.now(timezone.utc).isoformat(), "Append-only development and deployment logbook")
             )
+        if os.getenv("DATABASE_URL", "").strip():
+            c.execute("""CREATE OR REPLACE FUNCTION prevent_development_logbook_mutation()
+                RETURNS trigger LANGUAGE plpgsql AS $
+                BEGIN RAISE EXCEPTION 'development_logbook is append-only'; END; $""")
+            c.execute("DROP TRIGGER IF EXISTS development_logbook_no_update ON development_logbook")
+            c.execute("CREATE TRIGGER development_logbook_no_update BEFORE UPDATE OR DELETE ON development_logbook FOR EACH ROW EXECUTE FUNCTION prevent_development_logbook_mutation()")
+        else:
+            c.execute("""CREATE TRIGGER IF NOT EXISTS development_logbook_no_update
+                BEFORE UPDATE ON development_logbook BEGIN SELECT RAISE(ABORT, 'development_logbook is append-only'); END""")
+            c.execute("""CREATE TRIGGER IF NOT EXISTS development_logbook_no_delete
+                BEFORE DELETE ON development_logbook BEGIN SELECT RAISE(ABORT, 'development_logbook is append-only'); END""")
         c.commit()
     finally:
         c.close()
@@ -107,7 +90,8 @@ def initialize_persistent_schema():
 
 @app.middleware("http")
 async def secure_mutations(request: Request, call_next):
-    if request.method in {"POST","PUT","PATCH","DELETE"}:
+    is_admin_logbook = request.url.path.startswith("/api/admin/")
+    if is_admin_logbook or request.method in {"POST","PUT","PATCH","DELETE"}:
         token = os.getenv("MARKETINTEL_API_TOKEN", "")
         if not token:
             return JSONResponse(status_code=503, content={"detail":"Write API disabled until MARKETINTEL_API_TOKEN is configured."})
@@ -137,123 +121,23 @@ def connect():
         c=PgCompat(url)
         c.execute("CREATE TABLE IF NOT EXISTS direction_ledger(id BIGSERIAL PRIMARY KEY,created_at TEXT NOT NULL,domain TEXT NOT NULL,subject TEXT NOT NULL,direction TEXT NOT NULL,payload TEXT NOT NULL)")
         c.execute("CREATE TABLE IF NOT EXISTS audit(id BIGSERIAL PRIMARY KEY,created_at TEXT NOT NULL,event TEXT NOT NULL,payload TEXT NOT NULL)")
+        c.execute("""CREATE TABLE IF NOT EXISTS development_logbook(
+            id BIGSERIAL PRIMARY KEY, recorded_at TEXT NOT NULL, event_type TEXT NOT NULL,
+            actor TEXT NOT NULL, repository TEXT NOT NULL, branch TEXT, commit_sha TEXT,
+            deployment_id TEXT, workflow_run_id TEXT, status TEXT NOT NULL, details JSONB NOT NULL DEFAULT '{}'::jsonb
+        )""")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_development_logbook_recorded_at ON development_logbook(recorded_at)")
         return c
     c=sqlite3.connect(DB_PATH);c.row_factory=sqlite3.Row
     c.execute("""CREATE TABLE IF NOT EXISTS direction_ledger(id INTEGER PRIMARY KEY,created_at TEXT NOT NULL,domain TEXT NOT NULL,subject TEXT NOT NULL,direction TEXT NOT NULL,payload TEXT NOT NULL)""")
     c.execute("""CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,created_at TEXT NOT NULL,event TEXT NOT NULL,payload TEXT NOT NULL)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS development_logbook(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, recorded_at TEXT NOT NULL, event_type TEXT NOT NULL,
+        actor TEXT NOT NULL, repository TEXT NOT NULL, branch TEXT, commit_sha TEXT,
+        deployment_id TEXT, workflow_run_id TEXT, status TEXT NOT NULL, details TEXT NOT NULL
+    )""")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_development_logbook_recorded_at ON development_logbook(recorded_at)")
     return c
-
-class ProgrammeLogbookRequest(BaseModel):
-    event_type: str = Field(min_length=3, max_length=64)
-    summary: str = Field(min_length=3, max_length=1000)
-    status: str = Field(pattern="^(PASS|PARTIAL|BLOCKED|FAIL)$")
-    repo_branch: str = Field(default="", max_length=128)
-    commit_sha: str = Field(default="", max_length=64)
-    deploy_id: str = Field(default="", max_length=128)
-    workflow_run_id: str = Field(default="", max_length=128)
-    source_manifest_sha256: str = Field(default="", max_length=64)
-    details: dict = Field(default_factory=dict)
-
-
-def _has_secret_key(value):
-    forbidden = ("token", "password", "secret", "credential", "connection_string",
-                 "database_url", "api_key", "private_key", "authorization")
-    if isinstance(value, dict):
-        for key, child in value.items():
-            if any(term in str(key).lower() for term in forbidden) or _has_secret_key(child):
-                return True
-    elif isinstance(value, list):
-        return any(_has_secret_key(item) for item in value)
-    return False
-
-
-def append_programme_logbook_entry(req: ProgrammeLogbookRequest):
-    if _has_secret_key(req.details):
-        from fastapi import HTTPException
-        raise HTTPException(status_code=422, detail="Secret-like fields are not permitted in the programme logbook.")
-    details_json = json.dumps(req.details, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    if len(details_json.encode("utf-8")) > 12000:
-        from fastapi import HTTPException
-        raise HTTPException(status_code=413, detail="Logbook details exceed the 12 KB limit.")
-    created_at = datetime.now(timezone.utc).isoformat()
-    payload = {
-        "created_at": created_at, "event_type": req.event_type, "summary": req.summary,
-        "status": req.status, "repo_branch": req.repo_branch, "commit_sha": req.commit_sha,
-        "deploy_id": req.deploy_id, "workflow_run_id": req.workflow_run_id,
-        "source_manifest_sha256": req.source_manifest_sha256, "details": req.details
-    }
-    canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    with connect() as c:
-        previous = c.execute("SELECT entry_hash FROM programme_logbook ORDER BY id DESC LIMIT 1").fetchone()
-        previous_hash = previous["entry_hash"] if previous else "GENESIS"
-        entry_hash = hashlib.sha256((previous_hash + "\n" + canonical).encode("utf-8")).hexdigest()
-        c.execute("""INSERT INTO programme_logbook
-            (created_at,event_type,summary,status,repo_branch,commit_sha,deploy_id,workflow_run_id,
-             source_manifest_sha256,details,previous_hash,entry_hash)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
-            (created_at, req.event_type, req.summary, req.status, req.repo_branch, req.commit_sha,
-             req.deploy_id, req.workflow_run_id, req.source_manifest_sha256, details_json,
-             previous_hash, entry_hash))
-    return {"status": "recorded", "created_at": created_at, "entry_hash": entry_hash,
-            "previous_hash": previous_hash}
-
-
-def verify_programme_logbook():
-    with connect() as c:
-        rows = c.execute("""SELECT created_at,event_type,summary,status,repo_branch,commit_sha,
-            deploy_id,workflow_run_id,source_manifest_sha256,details,previous_hash,entry_hash
-            FROM programme_logbook ORDER BY id ASC""").fetchall()
-    previous_hash = "GENESIS"
-    verified = 0
-    for row in rows:
-        try:
-            details = json.loads(row["details"])
-            payload = {
-                "created_at": row["created_at"], "event_type": row["event_type"],
-                "summary": row["summary"], "status": row["status"], "repo_branch": row["repo_branch"],
-                "commit_sha": row["commit_sha"], "deploy_id": row["deploy_id"],
-                "workflow_run_id": row["workflow_run_id"],
-                "source_manifest_sha256": row["source_manifest_sha256"], "details": details
-            }
-            canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-            expected = hashlib.sha256((previous_hash + "\n" + canonical).encode("utf-8")).hexdigest()
-            if row["previous_hash"] != previous_hash or row["entry_hash"] != expected:
-                return {"valid": False, "verified_entries": verified, "entry_count": len(rows)}
-            previous_hash = row["entry_hash"]
-            verified += 1
-        except Exception:
-            return {"valid": False, "verified_entries": verified, "entry_count": len(rows)}
-    return {"valid": True, "verified_entries": verified, "entry_count": len(rows),
-            "latest_entry_hash": previous_hash if rows else None}
-
-
-@app.get("/api/programme/logbook/health")
-def programme_logbook_health():
-    database = "postgres_configured" if os.getenv("DATABASE_URL") else "sqlite_ephemeral"
-    if os.getenv("MARKETINTEL_ENABLE_PROGRAMME_LOGBOOK", "").lower() != "true" or database != "postgres_configured":
-        return {"status": "blocked", "database": database, "reason": "DURABLE_POSTGRES_AND_EXPLICIT_FEATURE_FLAG_REQUIRED"}
-    with connect() as c:
-        row = c.execute("SELECT COUNT(*) AS entry_count, MAX(created_at) AS latest_entry_at FROM programme_logbook").fetchone()
-    return {"status": "ok", "database": database, "entry_count": row["entry_count"],
-            "latest_entry_at": row["latest_entry_at"]}
-
-
-@app.get("/api/programme/logbook/verify")
-def programme_logbook_verify():
-    from fastapi import HTTPException
-    if os.getenv("MARKETINTEL_ENABLE_PROGRAMME_LOGBOOK", "").lower() != "true" or not os.getenv("DATABASE_URL"):
-        raise HTTPException(status_code=503, detail="PROGRAMME_LOGBOOK_NOT_CONFIGURED")
-    result = verify_programme_logbook()
-    return {"status": "ok" if result["valid"] else "integrity_error", **result}
-
-
-@app.post("/api/programme/logbook")
-def programme_logbook_append(req: ProgrammeLogbookRequest):
-    from fastapi import HTTPException
-    if os.getenv("MARKETINTEL_ENABLE_PROGRAMME_LOGBOOK", "").lower() != "true" or not os.getenv("DATABASE_URL"):
-        raise HTTPException(status_code=503, detail="PROGRAMME_LOGBOOK_NOT_CONFIGURED")
-    return append_programme_logbook_entry(req)
-
 
 class DirectionRequest(BaseModel):
     domain: str
@@ -307,3 +191,54 @@ def publish_direction(req: DirectionRequest):
         c.execute("INSERT INTO audit(created_at,event,payload) VALUES(?,?,?)",
           (now,"direction_published",json.dumps({"domain":report["domain"],"subject":report["subject"],"status":report["internal_status"]})))
     return {"published_at":now,"direction":report}
+
+
+class DevelopmentLogEntry(BaseModel):
+    event_type: str = Field(min_length=2, max_length=80)
+    actor: str = Field(default="MarketIntel Automation", max_length=80)
+    repository: str = Field(default="visvin02-tech/Market-Intel", max_length=200)
+    branch: str | None = Field(default=None, max_length=200)
+    commit_sha: str | None = Field(default=None, max_length=64)
+    deployment_id: str | None = Field(default=None, max_length=80)
+    workflow_run_id: str | None = Field(default=None, max_length=40)
+    status: str = Field(pattern="^(PASS|PARTIAL|BLOCKED|FAIL)$")
+    details: dict = Field(default_factory=dict)
+
+@app.post("/api/admin/development-logbook")
+def append_development_log(entry: DevelopmentLogEntry):
+    """Append one immutable engineering/deployment event to the database logbook."""
+    now = datetime.now(timezone.utc).isoformat()
+    details_placeholder = "?::jsonb" if os.getenv("DATABASE_URL", "").strip() else "?"
+    with connect() as c:
+        row = c.execute(
+            f"""INSERT INTO development_logbook(
+                recorded_at,event_type,actor,repository,branch,commit_sha,
+                deployment_id,workflow_run_id,status,details
+            ) VALUES(?,?,?,?,?,?,?,?,?,{details_placeholder}) RETURNING id""",
+            (now, entry.event_type, entry.actor, entry.repository, entry.branch,
+             entry.commit_sha, entry.deployment_id, entry.workflow_run_id,
+             entry.status, json.dumps(entry.details, ensure_ascii=False)),
+        ).fetchone()
+        c.execute(
+            "INSERT INTO audit(created_at,event,payload) VALUES(?,?,?)",
+            (now, "development_logbook_appended",
+             json.dumps({"event_type": entry.event_type, "status": entry.status, "commit_sha": entry.commit_sha})),
+        )
+    return {"id": row["id"], "recorded_at": now, "event_type": entry.event_type, "status": entry.status}
+
+@app.get("/api/admin/development-logbook")
+def read_development_log(limit: int = 100):
+    limit = max(1, min(limit, 500))
+    with connect() as c:
+        rows = c.execute(
+            "SELECT id,recorded_at,event_type,actor,repository,branch,commit_sha,deployment_id,workflow_run_id,status,details FROM development_logbook ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return {"items": [
+        {"id": r["id"], "recorded_at": r["recorded_at"], "event_type": r["event_type"],
+         "actor": r["actor"], "repository": r["repository"], "branch": r["branch"],
+         "commit_sha": r["commit_sha"], "deployment_id": r["deployment_id"],
+         "workflow_run_id": r["workflow_run_id"], "status": r["status"],
+         "details": r["details"] if isinstance(r["details"], dict) else json.loads(r["details"])}
+        for r in rows
+    ]}
