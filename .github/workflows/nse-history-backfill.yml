@@ -34,7 +34,7 @@ jobs:
     env:
       MARKETINTEL_API_BASE_URL: https://marketintel-v12-o4qc.onrender.com
       MARKETINTEL_API_TOKEN: ${{ secrets.MARKETINTEL_API_TOKEN }}
-      MODE: ${{ inputs.mode || 'backfill' }}
+      MODE: ${{ github.event_name == 'schedule' && 'daily' || inputs.mode || 'backfill' }}
       START_DATE: ${{ inputs.start_date || '2020-01-01' }}
       END_DATE: ${{ inputs.end_date || '2026-11-11' }}
     steps:
