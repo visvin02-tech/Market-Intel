@@ -274,6 +274,14 @@ def historical_decision_from_store(
             "required_manifest": "SHA-256 adjustment manifest",
             "next_step": "Validate point-in-time corporate actions, write adjusted OHLC and manifest hash, then rerun."
         })
+    manifest_hashes = {str(row.get("adjustment_manifest_sha256", "")) for row in rows}
+    if len(manifest_hashes) != 1:
+        from fastapi import HTTPException
+        raise HTTPException(422, {
+            "code": "ADJUSTMENT_MANIFEST_MISMATCH",
+            "symbol": clean_symbol, "manifest_count": len(manifest_hashes),
+            "next_step": "Use one validated point-in-time adjustment manifest for the full decision window."
+        })
     rows = rows[-10000:]
     bars = []
     for row in rows:
@@ -294,7 +302,7 @@ def historical_decision_from_store(
     result["historical_rows_available"] = len(rows)
     result["data_provenance"]["storage_source"] = "mi_exchange_bars"
     result["data_provenance"]["adjustment_status"] = "ADJUSTED_TOTAL_RETURN"
-    result["data_provenance"]["adjustment_manifest_sha256"] = sorted({str(x.get("adjustment_manifest_sha256")) for x in rows})[0]
+    result["data_provenance"]["adjustment_manifest_sha256"] = next(iter(manifest_hashes))
     result["data_provenance"]["dataset_classes"] = sorted({str(x.get("dataset_class")) for x in rows})
     result["data_provenance"]["provenance_verified"] = True
     result["trade_permission"] = "NO_TRADE"
