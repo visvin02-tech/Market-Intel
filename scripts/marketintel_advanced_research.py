@@ -279,7 +279,7 @@ def advanced_forecasts(run_deep_models=True, max_series=None, bounded=False):
                               ("NBEATS",NBEATS(h=h,input_size=120,max_steps=60,learning_rate=1e-3,scaler_type="robust",random_seed=17)),
                               ("NHITS",NHITS(h=h,input_size=120,max_steps=60,learning_rate=1e-3,scaler_type="robust",random_seed=17)),
                               ("TFT",TFT(h=h,input_size=120,max_steps=60,learning_rate=1e-3,hidden_size=32,n_head=4,random_seed=17)),
-                              ("TCN",TCN(h=h,input_size=120,max_steps=60,learning_rate=1e-3,hidden_size=32,n_head=4,random_seed=17)),
+                              ("TCN",TCN(h=h,input_size=120,max_steps=60,learning_rate=1e-3,hidden_size=32,random_seed=17)),
                             ]
                         for model,instance in configs:
                             try:
