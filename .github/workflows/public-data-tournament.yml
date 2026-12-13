@@ -3,18 +3,20 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - main
       - research/public-market-data-tournament-2026
+    paths:
+      - "scripts/**"
   pull_request:
     branches:
       - main
     paths:
       - "scripts/**"
-      - ".github/workflows/public-data-tournament.yml"
 permissions:
   contents: read
 concurrency:
   group: marketintel-public-data-tournament
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   collect-and-benchmark:
     runs-on: ubuntu-latest
