@@ -3,6 +3,12 @@ on:
   push:
     branches:
       - research/public-market-data-tournament-2026
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "scripts/**"
+      - ".github/workflows/public-data-tournament.yml"
 permissions:
   contents: read
 concurrency:
