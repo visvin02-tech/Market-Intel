@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Auxiliary public-source data collector and advanced time-series benchmark.
 
-All downloads retain source/date metadata. No API keys are fabricated. EOD-only
-HAR-RV is never claimed: the script tries an hourly public-market fallback and
-labels the realized-variance frequency and provider.
+All downloads retain source/date metadata. No API keys are fabricated. HAR-RV
+remains blocked until an authorised, licensed open intraday source passes
+provenance, timestamp, coverage and reconciliation checks. EOD bars are never
+relabeled as intraday realized variance.
 """
 from __future__ import annotations
 import io, json, time, zipfile, warnings
