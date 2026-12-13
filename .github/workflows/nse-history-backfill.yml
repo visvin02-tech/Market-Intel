@@ -52,6 +52,32 @@ jobs:
           else
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Wait for production schema v4 deployment
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          MARKETINTEL_API_BASE_URL: ${{ env.MARKETINTEL_API_BASE_URL }}
+        run: |
+          python - <<'PY'
+          import json, os, time, urllib.request
+          base = os.environ["MARKETINTEL_API_BASE_URL"].rstrip("/")
+          last = "not reachable"
+          for attempt in range(60):
+              try:
+                  with urllib.request.urlopen(base + "/api/exchange-intelligence/health", timeout=20) as response:
+                      health = json.loads(response.read().decode("utf-8"))
+                  with urllib.request.urlopen(base + "/api/system/readiness", timeout=20) as response:
+                      readiness = json.loads(response.read().decode("utf-8"))
+                  db = readiness.get("checks", {}).get("persistent_database", {}).get("details", {})
+                  if int(health.get("schema_version", 0)) >= 4 and int(db.get("migration_version", 0)) >= 4:
+                      print("Production schema v4 is live; PostgreSQL readiness verified.")
+                      break
+                  last = f"health_schema={health.get('schema_version')} migration={db.get('migration_version')}"
+              except Exception as exc:
+                  last = type(exc).__name__
+              time.sleep(15)
+          else:
+              raise SystemExit("Production schema v4 did not become ready within 15 minutes: " + last)
+          PY
       - name: Run bounded official NSE backfill
         if: steps.gate.outputs.enabled == 'true'
         run: python scripts/ingest_nse_history_via_api.py
