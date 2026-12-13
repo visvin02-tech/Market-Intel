@@ -23,6 +23,7 @@ from sklearn.ensemble import ExtraTreesClassifier, ExtraTreesRegressor, Gradient
 
 NSE_FULL = "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_{d}.csv"
 NSE_UDIFF = "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_{d}_F_0000.csv.zip"
+NSE_LEGACY = "https://nsearchives.nseindia.com/content/historical/EQUITIES/{year}/{month}/cm{day}{month}{year}bhav.csv.zip"
 NIFTY_SNAPSHOT = "https://www.niftyindices.com/Daily_Snapshot/ind_close_all_{d}.csv"
 FRED = {
     "usd_inr": "DEXINUS",
@@ -70,17 +71,24 @@ def first_col(df, names):
     return None
 
 def parse_nse(raw, day, source):
-    if source == "UDIFF":
+    if source in {"UDIFF", "LEGACY"}:
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
             names = [n for n in z.namelist() if n.lower().endswith(".csv")]
             if not names: raise ValueError("UDiFF ZIP contains no CSV")
             df = pd.read_csv(z.open(names[0]))
         df = norm_cols(df)
-        aliases = {
-            "symbol": ["TCKRSYMB"], "series": ["SCTYSRS"], "date": ["TRADDT"],
-            "open": ["OPNPRIC"], "high": ["HGHPRIC"], "low": ["LWPRIC"],
-            "close": ["CLSPRIC"], "volume": ["TTLTRDQNTY"],
-        }
+        if source == "UDIFF":
+            aliases = {
+                "symbol": ["TCKRSYMB"], "series": ["SCTYSRS"], "date": ["TRADDT"],
+                "open": ["OPNPRIC"], "high": ["HGHPRIC"], "low": ["LWPRIC"],
+                "close": ["CLSPRIC"], "volume": ["TTLTRDQNTY"],
+            }
+        else:
+            aliases = {
+                "symbol": ["SYMBOL"], "series": ["SERIES"], "date": ["TIMESTAMP"],
+                "open": ["OPEN"], "high": ["HIGH"], "low": ["LOW"],
+                "close": ["CLOSE"], "volume": ["TOTTRDQTY"],
+            }
     else:
         df = norm_cols(pd.read_csv(io.BytesIO(raw)))
         aliases = {
@@ -120,7 +128,12 @@ def fetch_bhav(s, day):
             raw = get_bytes(s, NSE_UDIFF.format(d=ymd))
             return parse_nse(raw, day, "UDIFF")
         except Exception as udiff_err:
-            raise RuntimeError(f"full={full_err}; udiff={udiff_err}")
+            month = day.strftime("%b").upper()
+            try:
+                raw = get_bytes(s, NSE_LEGACY.format(year=day.year, month=month, day=day.strftime("%d")))
+                return parse_nse(raw, day, "LEGACY")
+            except Exception as legacy_err:
+                raise RuntimeError(f"full={full_err}; udiff={udiff_err}; legacy={legacy_err}")
 
 def parse_indices(raw, day):
     df = norm_cols(pd.read_csv(io.BytesIO(raw)))
@@ -317,7 +330,7 @@ def score_series(df, label, group, out_rows):
 
 def main():
     ap=argparse.ArgumentParser()
-    ap.add_argument("--start",default="2024-01-01")
+    ap.add_argument("--start",default="2020-01-01")
     ap.add_argument("--end",default="2026-11-11")
     ap.add_argument("--out",default="artifacts")
     args=ap.parse_args()
