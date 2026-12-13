@@ -11,7 +11,7 @@ def test_backfill_uses_bounded_windows_and_logs_to_database():
         if url.endswith("/api/admin/development-logbook?limit=1"):
             return {"items": []}
         if url.endswith("/api/exchange-intelligence/health"):
-            return {"bar_rows": 100 if len(calls) < 5 else 110, "evidence_rows": 0, "database": "PostgreSQL"}
+            return {"bar_rows": 100 if len(calls) < 5 else 110, "evidence_rows": 0, "database": "PostgreSQL", "schema_version": 4}
         if url.endswith("/api/exchange-intelligence/ingest/nse-history"):
             return {
                 "requested_start": payload["start_date"], "requested_end": payload["end_date"],
@@ -31,6 +31,7 @@ def test_backfill_uses_bounded_windows_and_logs_to_database():
     ingest_calls = [c for c in calls if c[1].endswith("/api/exchange-intelligence/ingest/nse-history")]
     assert len(ingest_calls) == 1
     assert ingest_calls[0][2]["max_sessions"] == 30
+    assert ingest_calls[0][2]["dataset_class"] == "historical_validation_dataset"
 
 
 def test_backfill_rejects_end_after_historical_cutoff():
@@ -47,3 +48,4 @@ def test_daily_mode_is_labeled_post_cutoff_monitoring():
     assert start < end
     assert sessions == 10
     assert dataset_class == "post_cutoff_monitoring"
+    assert start > date(2026, 11, 11)
