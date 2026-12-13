@@ -2,7 +2,7 @@
 import os, sqlite3, json, secrets, re
 from datetime import datetime, timezone
 from pathlib import Path
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import JSONResponse, FileResponse
 from pydantic import BaseModel, Field
 from marketintel_direction import build_direction
@@ -68,8 +68,8 @@ def initialize_database_schema():
             )
         if os.getenv("DATABASE_URL", "").strip():
             c.execute("""CREATE OR REPLACE FUNCTION prevent_development_logbook_mutation()
-                RETURNS trigger LANGUAGE plpgsql AS $
-                BEGIN RAISE EXCEPTION 'development_logbook is append-only'; END; $""")
+                RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN RAISE EXCEPTION 'development_logbook is append-only'; END; $$""")
             c.execute("DROP TRIGGER IF EXISTS development_logbook_no_update ON development_logbook")
             c.execute("CREATE TRIGGER development_logbook_no_update BEFORE UPDATE OR DELETE ON development_logbook FOR EACH ROW EXECUTE FUNCTION prevent_development_logbook_mutation()")
         else:
@@ -218,9 +218,9 @@ def _contains_secret_key(value):
 
 def _contains_secret_value(value):
     patterns = (
-        re.compile(r"(?i)\\bbearer\\s+[A-Za-z0-9._~+/=-]{16,}"),
-        re.compile(r"(?i)postgres(?:ql)?://[^\\s]+"),
-        re.compile(r"(?i)(?:api[_-]?key|token|password|secret)\\s*[:=]\\s*[^,\\s]+"),
+        re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{16,}"),
+        re.compile(r"(?i)postgres(?:ql)?://[^\s]+"),
+        re.compile(r"(?i)(?:api[_-]?key|token|password|secret)\s*[:=]\s*[^,\s]+"),
     )
     if isinstance(value, dict):
         return any(_contains_secret_value(child) for child in value.values())
