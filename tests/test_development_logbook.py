@@ -76,3 +76,26 @@ def test_postgres_logbook_trigger_uses_valid_dollar_quoting():
     source = Path("main.py").read_text()
     assert "LANGUAGE plpgsql AS $$" in source
     assert "END; $$" in source
+
+
+
+def test_admin_logbook_api_requires_bearer_token(tmp_path, monkeypatch):
+    import importlib
+    from fastapi.testclient import TestClient
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("MARKETINTEL_API_TOKEN", "test-marketintel-token")
+    monkeypatch.setattr("main.DB_PATH", str(tmp_path / "marketintel-admin-api.db"), raising=False)
+    import main
+    main = importlib.reload(main)
+    monkeypatch.setattr(main, "DB_PATH", str(tmp_path / "marketintel-admin-api.db"))
+    main.initialize_database_schema()
+
+    client = TestClient(main.app)
+    assert client.get("/api/admin/development-logbook").status_code == 401
+    assert client.post("/api/admin/development-logbook", json={"event_type": "TEST", "status": "PASS"}).status_code == 401
+
+    headers = {"Authorization": "Bearer test-marketintel-token"}
+    read_response = client.get("/api/admin/development-logbook", headers=headers)
+    assert read_response.status_code == 200
+    assert "items" in read_response.json()
