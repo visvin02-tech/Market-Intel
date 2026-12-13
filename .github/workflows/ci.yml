@@ -1,4 +1,5 @@
 name: MarketIntel three-barrier recovery checks
+# Final-status output aggregation uses bracket notation for hyphenated job IDs.
 on:
   push:
     branches: [main]
@@ -179,9 +180,9 @@ jobs:
       - name: Consolidate outcome
         shell: bash
         run: |
-          b1="${{ needs.barrier-1-primary.outputs.passed }}"
-          b2="${{ needs.barrier-2-alternate.outputs.passed }}"
-          b3="${{ needs.barrier-3-recovery.outputs.passed }}"
+          b1="${{ needs['barrier-1-primary'].outputs.passed }}"
+          b2="${{ needs['barrier-2-alternate'].outputs.passed }}"
+          b3="${{ needs['barrier-3-recovery'].outputs.passed }}"
           echo "Barrier 1: $b1"
           echo "Barrier 2: $b2"
           echo "Barrier 3: $b3"
