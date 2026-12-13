@@ -83,3 +83,12 @@ Source code, migrations, tests, workflows and dated handoff documents remain in 
 - Until the adjustment pipeline and manifest verification are complete, stored decisions return an explicit 422 block and backtests return `BLOCKED_UNADJUSTED_DATA`. Trade permission remains NO_TRADE.
 - The free-only GitHub Actions backfill uses the existing authenticated MarketIntel API and the existing `MARKETINTEL_API_TOKEN` GitHub secret if present. If absent, it safely skips; it never prints the token or connects directly to PostgreSQL.
 - This is planned code only until PR54 passes CI, merges, deploys, and passes production smoke. Do not mark schema v4 or ingestion accepted before that evidence exists.
+
+## 2026-12-13 — PR #61 free NSE EOD ingestion and adjustment gate
+
+- Canonical PostgreSQL development_logbook row **12** records this implementation as PARTIAL; commit `0c199714aac6a5932368579b57560c3dd62d65a5`, workflow run `49074840113`.
+- Three-barrier recovery CI: PASS. Forecast integration CI: PASS.
+- Public-source model tournament: pending at the time of this entry.
+- PR #61 is open and not yet merged or deployed. Schema v4 and the EOD backfill workflow are therefore not yet accepted in production.
+- The backfill workflow waits for schema v4 and Oregon PostgreSQL readiness. It will use the existing GitHub Actions API-token secret if configured; otherwise it safely skips.
+- Raw NSE bars will remain blocked from stored decisions and backtests until a single adjustment manifest is registered as VERIFIED. Trade permission remains NO_TRADE.
