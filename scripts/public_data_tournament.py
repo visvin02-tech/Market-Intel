@@ -15,13 +15,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import requests
-from sklearn.impute import SimpleImputer
-from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
-from sklearn.linear_model import LogisticRegression, Ridge
-from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor, HistGradientBoostingClassifier, HistGradientBoostingRegressor
-from sklearn.metrics import mean_absolute_error, mean_squared_error, accuracy_score, brier_score_loss
-from sklearn.ensemble import ExtraTreesClassifier, ExtraTreesRegressor, GradientBoostingClassifier, GradientBoostingRegressor
 
 NSE_FULL = "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_{d}.csv"
 NSE_UDIFF = "https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_{d}_F_0000.csv.zip"
@@ -180,6 +173,15 @@ def make_features(df, market, macro):
     return x.replace([np.inf,-np.inf],np.nan).sort_values("date").ffill()
 
 def score_series(df, label, group, out_rows):
+    # Keep research-only model dependencies lazy so ingestion/parser tests can
+    # run with lightweight open-source data dependencies alone.
+    from sklearn.impute import SimpleImputer
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.linear_model import LogisticRegression, Ridge
+    from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor, HistGradientBoostingClassifier, HistGradientBoostingRegressor
+    from sklearn.metrics import mean_absolute_error, mean_squared_error, accuracy_score, brier_score_loss
+    from sklearn.ensemble import ExtraTreesClassifier, ExtraTreesRegressor, GradientBoostingClassifier, GradientBoostingRegressor
     df = df.sort_values("date").reset_index(drop=True)
     if len(df) < 145: return
     features = ["ret1","ret5","ret20","ret60","ma20_gap","ma50_gap","vol20",
