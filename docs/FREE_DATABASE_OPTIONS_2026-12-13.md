@@ -11,7 +11,7 @@
 
 | Provider | Free limits / region | Recovery and availability constraints | Decision |
 |---|---|---|---|
-| Neon Free | $0; Oregon (AWS us-west-2); 1 GB per project; 100 compute-hours/month; 5 GB egress/month; no card required | Compute suspends after 5 minutes idle; 6-hour instant-restore history (up to 1 GB changes) and one manual snapshot; no scheduled backups. | **Best same-region candidate** for staging and a carefully controlled runtime pilot, with an independent backup plan. |
+| Neon Free | $0; Oregon (AWS us-west-2); 1 GB per project; 100 compute-hours/month; 5 GB egress/month; no card required | Compute suspends after 5 minutes idle; 6-hour instant-restore window on Free; treat it as short-window recovery, not a long-term independent backup. Implement and verify an encrypted external pg_dump schedule. | **Best same-region candidate** for staging and a carefully controlled runtime pilot, with an independent backup plan. |
 | Supabase Free | $0; Oregon (us-west-2); 500 MB DB; 5 GB egress | Pauses after low activity for 7 days; no automatic backups; manual export required. | Exact region match, but smaller and less suitable for always-on service. |
 | Prisma Postgres Free | $0; 2 GB; 200k SQL operations/month; no card; 50 databases | No backups on Free. Available US West region is San Francisco (us-west-1), not Oregon. | Good free alternative if app region changes to match; not same-region today. |
 | Render Free Postgres | $0; 1 GB; current workspace already has a Singapore DB | Expires 30 days after creation; no backups; one active Free DB per workspace. | Not acceptable as a durable system of record. |
