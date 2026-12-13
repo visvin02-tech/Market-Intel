@@ -17,6 +17,7 @@ def test_backfill_uses_bounded_windows_and_logs_to_database():
                 "requested_start": payload["start_date"], "requested_end": payload["end_date"],
                 "trading_days_attempted": 20, "rows_ingested": 10, "errors": [],
                 "next_start_date": None, "status": "SUCCESS",
+                "dataset_class": payload["dataset_class"], "adjustment_status": "RAW_UNADJUSTED",
             }
         if url.endswith("/api/admin/development-logbook"):
             return {"id": 99, "status": "recorded"}
