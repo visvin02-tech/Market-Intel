@@ -185,39 +185,22 @@ def collect_hourly_fallback(symbols):
         "status": "BLOCKED_NO_AUTHORISED_OPEN_INTRADAY_SOURCE",
         "symbols": {},
         "rows": 0,
-        "reason": "No existing authorised open intraday dataset has passed provenance and terms review; no unofficial Yahoo fallback is used."
+        "reason": "No existing authorised open intraday dataset has passed provenance and terms review; no unofficial unofficial intraday fallback is used."
     }
 
 def har_rv_benchmark():
-    """HAR on realized variance calculated from downloaded 60m returns."""
-    p=OUT/"hourly_intraday_fallback.csv"
-    if not p.exists(): return {"status":"NO_HOURLY_DATA"}
-    x=pd.read_csv(p)
-    if x.empty: return {"status":"NO_HOURLY_DATA"}
-    x["timestamp"]=pd.to_datetime(x.timestamp,utc=True)
-    x=x.sort_values(["symbol","timestamp"])
-    x["logret"]=x.groupby("symbol").Close.transform(lambda z: np.log(pd.to_numeric(z,errors="coerce")).diff())
-    x["rv_piece"]=x.logret.pow(2)
-    d=x.groupby(["symbol",x.timestamp.dt.date]).rv_piece.sum().reset_index()
-    d.columns=["symbol","date","rv"]
-    d["date"]=pd.to_datetime(d.date)
-    rows=[]
-    for sym,g in d.groupby("symbol"):
-        g=g.sort_values("date").reset_index(drop=True)
-        g["rv_d"]=g.rv; g["rv_w"]=g.rv.rolling(5).mean(); g["rv_m"]=g.rv.rolling(22).mean()
-        g["target"]=g.rv.shift(-1)
-        g=g.dropna()
-        if len(g)<80: continue
-        split=int(len(g)*.75)
-        from sklearn.linear_model import LinearRegression
-        m=LinearRegression().fit(g[["rv_d","rv_w","rv_m"]].iloc[:split],g.target.iloc[:split])
-        pred=np.maximum(0,m.predict(g[["rv_d","rv_w","rv_m"]].iloc[split:]))
-        actual=g.target.iloc[split:].to_numpy()
-        mae=float(np.mean(np.abs(actual-pred)))
-        rows.append({"symbol":sym,"n_oos":len(actual),"mae_next_day_rv":mae,
-                     "method":"HAR-RV on 60-minute realized variance; provider=Yahoo Finance; not NSE tick/5m feed"})
-    save_table(rows,"har_rv_hourly_scorecard.csv")
-    return {"status":"SCORED" if rows else "INSUFFICIENT_DATA","rows":len(rows)}
+    """Fail closed until an authorised, licensed open intraday feed is validated."""
+    return {
+        "status": "BLOCKED_NO_AUTHORISED_OPEN_INTRADAY_SOURCE",
+        "rows": 0,
+        "method": None,
+        "reason": (
+            "No existing authorised open intraday dataset has passed source-rights, "
+            "provenance, timestamp, coverage and reconciliation checks. NSE EOD bars "
+            "cannot be used as a substitute for intraday realized variance."
+        ),
+    }
+
 
 def advanced_forecasts():
     """Run Chronos-3 and NeuralForecast open-source families on chronological folds."""
@@ -330,8 +313,8 @@ def main():
       "dataset_semantics":{"NSE_FO":"Exchange-published EOD derivatives archive; UDiFF after migration, legacy ZIP fallback attempted.",
         "FPI":"NSDL/CDSL regulator-linked archive pages captured; archive HTML/table counts reported.",
         "company_feeds":"NSE official JSON feeds attempted on both nseindia.com and nseindia.in; publication timestamps retained in raw payload.",
-        "intraday":"No authorised open intraday dataset has passed provenance/terms review; Yahoo hourly data is not used.",
-        "HAR_RV":"Computed from hourly squared log returns only where hourly observations exist; no EOD proxy is mislabeled as true intraday RV."},
+        "intraday":"No authorised open intraday dataset has passed provenance/terms review; unofficial hourly data is not used.",
+        "HAR_RV":"BLOCKED until an authorised open intraday source is independently validated; no EOD proxy is mislabeled as intraday RV."},
       "symbol_universe_selection":"Top three by 2024 median volume, frozen before the 2025-2026 test period.",
       "not_promoted_to_production":True}
     (OUT/"dataset_readiness_manifest.json").write_text(json.dumps(manifest,indent=2))
