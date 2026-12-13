@@ -18,7 +18,7 @@ def test_development_logbook_is_append_only_and_persisted(tmp_path, monkeypatch)
         branch="test",
         commit_sha="abc123",
         status="PASS",
-        details={"test": "database logbook", "secret_values": "never"},
+        details={"test": "database logbook", "note": "no credential values included"},
     )
     result = main.append_development_log(entry)
     assert result["id"] == 1
@@ -48,3 +48,31 @@ def test_development_logbook_status_is_constrained():
 
     with pytest.raises(ValidationError):
         DevelopmentLogEntry(event_type="BAD", status="SUCCESS")
+
+
+
+def test_development_logbook_rejects_secret_like_fields_and_values(tmp_path, monkeypatch):
+    from fastapi import HTTPException
+    import main
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setattr(main, "DB_PATH", str(tmp_path / "marketintel-secret-test.db"))
+    main.initialize_database_schema()
+
+    bad_entries = [
+        main.DevelopmentLogEntry(event_type="SECRET_TEST", status="PASS", details={"api_token": "hidden"}),
+        main.DevelopmentLogEntry(event_type="SECRET_TEST", status="PASS", details={"note": "Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456"}),
+        main.DevelopmentLogEntry(event_type="SECRET_TEST", status="PASS", details={"note": "postgresql://user:password@host/db"}),
+    ]
+    for entry in bad_entries:
+        with pytest.raises(HTTPException) as exc:
+            main.append_development_log(entry)
+        assert exc.value.status_code == 422
+
+
+def test_postgres_logbook_trigger_uses_valid_dollar_quoting():
+    from pathlib import Path
+
+    source = Path("main.py").read_text()
+    assert "LANGUAGE plpgsql AS $$" in source
+    assert "END; $$" in source
