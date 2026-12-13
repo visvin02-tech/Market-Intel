@@ -6,7 +6,7 @@ HAR-RV is never claimed: the script tries an hourly public-market fallback and
 labels the realized-variance frequency and provider.
 """
 from __future__ import annotations
-import io, json, time, zipfile, warnings
+import argparse, io, json, time, zipfile, warnings
 from datetime import date, timedelta
 from pathlib import Path
 import numpy as np
@@ -202,7 +202,7 @@ def har_rv_benchmark():
     }
 
 
-def advanced_forecasts():
+def advanced_forecasts(run_deep_models=True, max_series=None, bounded=False):
     """Run Chronos-3 and NeuralForecast open-source families on chronological folds."""
     bars=pd.read_csv("artifacts/nse_equity_bhavcopy.csv")
     idx=pd.read_csv("artifacts/nifty_indices.csv")
@@ -225,66 +225,81 @@ def advanced_forecasts():
     for name,g in series.items():
         g=g.drop_duplicates("date").sort_values("date").reset_index(drop=True)
         folds[name]=g
+    if max_series is not None:
+        series = dict(list(series.items())[:max(1, int(max_series))])
     rows=[]; statuses=[]
     # Two strictly chronological origins, each with a horizon-sized purge.
-    try:
-        import torch
-        from chronos import Chronos3Pipeline
-        device="cuda" if torch.cuda.is_available() else "cpu"
-        chrono=Chronos3Pipeline.from_pretrained("amazon/chronos-3-tiny",device_map=device)
-        for name,g in folds.items():
-            y=g.close.astype(float).to_numpy()
-            for h in (5,21):
-                for frac in (.70,.82):
-                    cut=int(len(y)*frac); train=y[:cut]; test=y[cut+h-1:cut+2*h-1]
-                    if len(train)<180 or len(test)<h: continue
-                    try:
-                        inp=pd.DataFrame({"item_id":[name]*len(train),"timestamp":g.date.iloc[:cut].values,"target":train})
-                        pred=chrono.predict_df(inp,prediction_length=h,quantile_levels=[.5])
-                        pcol="0.5" if "0.5" in pred else "predictions"
-                        forecast=float(pred[pcol].iloc[-1])
-                        actual=float(y[cut+h-1]/y[cut-1]-1)
-                        predicted=float(forecast/y[cut-1]-1)
-                        rows.append({"model":"CHRONOS3_TINY","series":name,"horizon":h,"origin_fraction":frac,
-                                     "actual_return":actual,"predicted_return":predicted,
-                                     "abs_error":abs(actual-predicted),"device":device})
-                    except Exception as e: statuses.append({"model":"CHRONOS3_TINY","series":name,"horizon":h,"status":"FOLD_FAILED","reason":str(e)[:300]})
-        statuses.append({"model":"CHRONOS3_TINY","status":"EXECUTED","device":device})
-    except Exception as e: statuses.append({"model":"CHRONOS3_TINY","status":"BLOCKED_NOT_EXECUTED","reason":str(e)[:500]})
+    if run_deep_models:
+        try:
+            import torch
+            from chronos import Chronos3Pipeline
+            device="cuda" if torch.cuda.is_available() else "cpu"
+            chrono=Chronos3Pipeline.from_pretrained("amazon/chronos-3-tiny",device_map=device)
+            for name,g in folds.items():
+                y=g.close.astype(float).to_numpy()
+                for h in (5,21):
+                    for frac in (.70,.82):
+                        cut=int(len(y)*frac); train=y[:cut]; test=y[cut+h-1:cut+2*h-1]
+                        if len(train)<180 or len(test)<h: continue
+                        try:
+                            inp=pd.DataFrame({"item_id":[name]*len(train),"timestamp":g.date.iloc[:cut].values,"target":train})
+                            pred=chrono.predict_df(inp,prediction_length=h,quantile_levels=[.5])
+                            pcol="0.5" if "0.5" in pred else "predictions"
+                            forecast=float(pred[pcol].iloc[-1])
+                            actual=float(y[cut+h-1]/y[cut-1]-1)
+                            predicted=float(forecast/y[cut-1]-1)
+                            rows.append({"model":"CHRONOS3_TINY","series":name,"horizon":h,"origin_fraction":frac,
+                                         "actual_return":actual,"predicted_return":predicted,
+                                         "abs_error":abs(actual-predicted),"device":device})
+                        except Exception as e: statuses.append({"model":"CHRONOS3_TINY","series":name,"horizon":h,"status":"FOLD_FAILED","reason":str(e)[:300]})
+            statuses.append({"model":"CHRONOS3_TINY","status":"EXECUTED","device":device})
+        except Exception as e: statuses.append({"model":"CHRONOS3_TINY","status":"BLOCKED_NOT_EXECUTED","reason":str(e)[:500]})
+    else:
+        statuses.append({"model":"CHRONOS3_TINY","status":"DEFERRED_SEPARATE_BOUNDED_JOB"})
     # TimesFM 3.0 pretrained weights are excluded because their separate
     # license is non-commercial/non-production.
     statuses.append({"model":"TIMESFM3","status":"EXCLUDED_LICENSE_NONCOMMERCIAL_ONLY",
                      "reason":"TimesFM 3.0 pretrained weights are not used by MarketIntel."})
-    try:
-        from neuralforecast import NeuralForecast
-        from neuralforecast.models import NBEATS, NHITS, TFT, TCN
-        for name,g in folds.items():
-            g=g.drop_duplicates("date").sort_values("date").reset_index(drop=True)
-            y=g.close.astype(float).to_numpy()
-            for h in (5,21):
-                for frac in (.70,.82):
-                    cut=int(len(y)*frac)
-                    if cut<180 or len(y)<cut+h: continue
-                    train=pd.DataFrame({"unique_id":name,"ds":pd.bdate_range("2000-01-03",periods=cut),"y":y[:cut]})
-                    configs=[
-                      ("NBEATS",NBEATS(h=h,input_size=120,max_steps=60,learning_rate=1e-3,scaler_type="robust",random_seed=17)),
-                      ("NHITS",NHITS(h=h,input_size=120,max_steps=60,learning_rate=1e-3,scaler_type="robust",random_seed=17)),
-                      ("TFT",TFT(h=h,input_size=120,max_steps=60,learning_rate=1e-3,hidden_size=32,n_head=4,random_seed=17)),
-                      ("TCN",TCN(h=h,input_size=120,max_steps=60,learning_rate=1e-3,hidden_size=32,random_seed=17)),
-                    ]
-                    for model,instance in configs:
-                        try:
-                            nf=NeuralForecast(models=[instance],freq="B")
-                            nf.fit(df=train)
-                            fc=nf.predict()
-                            col=[c for c in fc.columns if c not in ("unique_id","ds")][0]
-                            forecast=float(fc[col].iloc[-1])
-                            actual=float(y[cut+h-1]/y[cut-1]-1); predicted=float(forecast/y[cut-1]-1)
-                            rows.append({"model":model,"series":name,"horizon":h,"origin_fraction":frac,
-                                         "actual_return":actual,"predicted_return":predicted,"abs_error":abs(actual-predicted),"device":"cpu"})
-                        except Exception as e: statuses.append({"model":model,"series":name,"horizon":h,"status":"FOLD_FAILED","reason":str(e)[:300]})
-        statuses.extend([{"model":m,"status":"EXECUTED_OR_FOLD_ERRORS_RECORDED","device":"cpu"} for m in ["NBEATS","NHITS","TFT","TCN"]])
-    except Exception as e: statuses.extend([{"model":m,"status":"BLOCKED_NOT_EXECUTED","reason":str(e)[:500]} for m in ["NBEATS","NHITS","TFT","TCN"]])
+    if run_deep_models:
+        try:
+            from neuralforecast import NeuralForecast
+            from neuralforecast.models import NBEATS, NHITS, TFT, TCN
+            for name,g in folds.items():
+                g=g.drop_duplicates("date").sort_values("date").reset_index(drop=True)
+                y=g.close.astype(float).to_numpy()
+                for h in (5,21):
+                    for frac in ((.82,) if bounded else (.70,.82)):
+                        cut=int(len(y)*frac)
+                        if cut<180 or len(y)<cut+h: continue
+                        train=pd.DataFrame({"unique_id":name,"ds":pd.bdate_range("2000-01-03",periods=cut),"y":y[:cut]})
+                        if bounded:
+                            configs=[("NBEATS",NBEATS(h=h,input_size=120,max_steps=20,learning_rate=1e-3,scaler_type="robust",random_seed=17))]
+                        else:
+                            configs=[
+                              ("NBEATS",NBEATS(h=h,input_size=120,max_steps=60,learning_rate=1e-3,scaler_type="robust",random_seed=17)),
+                              ("NHITS",NHITS(h=h,input_size=120,max_steps=60,learning_rate=1e-3,scaler_type="robust",random_seed=17)),
+                              ("TFT",TFT(h=h,input_size=120,max_steps=60,learning_rate=1e-3,hidden_size=32,n_head=4,random_seed=17)),
+                              ("TCN",TCN(h=h,input_size=120,max_steps=60,learning_rate=1e-3,hidden_size=32,n_head=4,random_seed=17)),
+                            ]
+                        for model,instance in configs:
+                            try:
+                                nf=NeuralForecast(models=[instance],freq="B")
+                                nf.fit(df=train)
+                                fc=nf.predict()
+                                col=[c for c in fc.columns if c not in ("unique_id","ds")][0]
+                                forecast=float(fc[col].iloc[-1])
+                                actual=float(y[cut+h-1]/y[cut-1]-1); predicted=float(forecast/y[cut-1]-1)
+                                rows.append({"model":model,"series":name,"horizon":h,"origin_fraction":frac,
+                                             "actual_return":actual,"predicted_return":predicted,"abs_error":abs(actual-predicted),"device":"cpu"})
+                            except Exception as e: statuses.append({"model":model,"series":name,"horizon":h,"status":"FOLD_FAILED","reason":str(e)[:300]})
+            statuses.extend([{"model":m,"status":"EXECUTED_OR_FOLD_ERRORS_RECORDED","device":"cpu"} for m in (["NBEATS"] if bounded else ["NBEATS","NHITS","TFT","TCN"])])
+            if bounded:
+                statuses.extend([{"model":m,"status":"DEFERRED_BOUNDED_CPU_RUN"} for m in ["NHITS","TFT","TCN"]])
+        except Exception as e: statuses.extend([{"model":m,"status":"BLOCKED_NOT_EXECUTED","reason":str(e)[:500]} for m in (["NBEATS"] if bounded else ["NBEATS","NHITS","TFT","TCN"])])
+            if bounded:
+                statuses.extend([{"model":m,"status":"DEFERRED_BOUNDED_CPU_RUN"} for m in ["NHITS","TFT","TCN"]])
+    else:
+        statuses.extend([{"model":m,"status":"DEFERRED_SEPARATE_BOUNDED_JOB"} for m in ["NBEATS","NHITS","TFT","TCN"]])
     # No hosted paid forecasting API is called in the free-only tournament.
     statuses.append({"model":"TIMEGPT_2_1","status":"EXCLUDED_PAID_HOSTED_API",
                      "reason":"Hosted paid API access is prohibited by the MarketIntel operating policy."})
@@ -293,8 +308,17 @@ def advanced_forecasts():
     return {"series_tested":list(folds),"forecast_rows":len(rows),"model_status_rows":len(statuses)}
 
 def main():
-    pages=collect_archive_pages()
-    company=collect_nse_company_feeds()
+    ap=argparse.ArgumentParser()
+    ap.add_argument("--skip-auxiliary",action="store_true",
+                    help="Defer broad FO/regulator archive collection to separately bounded jobs.")
+    ap.add_argument("--run-deep-models",action="store_true",
+                    help="Run local Chronos/NeuralForecast experiments on the selected bounded series.")
+    ap.add_argument("--max-series",type=int,default=1)
+    ap.add_argument("--bounded",action="store_true",
+                    help="Use one chronological origin and a single 20-step NBEATS CPU experiment.")
+    args=ap.parse_args()
+    pages=({"status":"DEFERRED_SEPARATE_BOUNDED_JOB"} if args.skip_auxiliary else collect_archive_pages())
+    company=({"status":"DEFERRED_SEPARATE_BOUNDED_JOB"} if args.skip_auxiliary else collect_nse_company_feeds())
     symbols=["^NSEI"]
     bars=pd.read_csv("artifacts/nse_equity_bhavcopy.csv")
     stats=[]
@@ -303,17 +327,20 @@ def main():
         g=g.sort_values("date")
         if len(g)>=120: stats.append((sym,float(g.volume.median())))
     symbols += [s for s,v in sorted(stats,key=lambda x:x[1],reverse=True)[:5]]
-    aux=collect_fo(symbols)
+    aux=({"status":"DEFERRED_SEPARATE_BOUNDED_JOB","rows":0,
+          "reason":"The full multi-year FO archive sweep is isolated from the core tournament to prevent job-wide timeout."}
+         if args.skip_auxiliary else collect_fo(symbols))
     intraday=collect_hourly_fallback(symbols)
     har=har_rv_benchmark()
-    models=advanced_forecasts()
+    models=advanced_forecasts(run_deep_models=args.run_deep_models,
+                              max_series=args.max_series,bounded=args.bounded)
     manifest={"period":{"start":"2024-01-01","end":"2026-11-11"},
       "nse_derivatives":aux,"regulator_archive_pages":pages,"nse_company_feeds":company,
       "hourly_intraday_fallback":intraday,"har_rv":har,"advanced_models":models,
-      "dataset_semantics":{"NSE_FO":"Exchange-published EOD derivatives archive; UDiFF after migration, legacy ZIP fallback attempted.",
-        "FPI":"NSDL/CDSL regulator-linked archive pages captured; archive HTML/table counts reported.",
-        "company_feeds":"NSE official JSON feeds attempted on both nseindia.com and nseindia.in; publication timestamps retained in raw payload.",
-        "intraday":"No authorised open intraday dataset has passed provenance/terms review; unofficial hourly data is not used.",
+      "dataset_semantics":{"NSE_FO":"Exchange-published EOD derivatives archive; UDiFF after migration, legacy ZIP fallback attempted; deferred when --skip-auxiliary is set.",
+        "FPI":"NSDL/CDSL regulator-linked archive pages captured; archive HTML/table counts reported; deferred when --skip-auxiliary is set.",
+        "company_feeds":"NSE official JSON feeds attempted on both nseindia.com and nseindia.in; publication timestamps retained in raw payload; deferred when --skip-auxiliary is set.",
+        "intraday":"No authorised open intraday dataset has passed provenance/terms review; unofficial intraday data is not used.",
         "HAR_RV":"BLOCKED until an authorised open intraday source is independently validated; no EOD proxy is mislabeled as intraday RV."},
       "symbol_universe_selection":"Top three by 2024 median volume, frozen before the 2025-2026 test period.",
       "price_adjustment_status":"RAW_UNADJUSTED",
