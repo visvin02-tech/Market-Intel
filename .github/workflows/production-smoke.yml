@@ -66,6 +66,14 @@ jobs:
                               failures.append(path + ":status")
                           if path == "/api/forecast-engine/health" and payload.get("status") != "ok":
                               failures.append(path + ":status")
+                          if path == "/api/historical/health" and payload.get("status") != "ready":
+                              failures.append(path + ":status")
+                          if path == "/api/programme/logbook/health":
+                              if payload.get("status") != "ok" or payload.get("database") != "postgres_configured" or int(payload.get("entry_count", 0)) < 1:
+                                  failures.append(path + ":not_ready")
+                          if path == "/api/programme/logbook/verify":
+                              if payload.get("status") != "ok" or payload.get("valid") is not True or int(payload.get("verified_entries", 0)) < 1:
+                                  failures.append(path + ":integrity_check_failed")
                   except Exception as exc:
                       failures.append(path + ":" + type(exc).__name__ + ":" + str(exc)[:160])
               # Verify historical router is mounted and its stored-data path fails closed.
