@@ -8,15 +8,13 @@ on:
     branches:
       - main
     paths:
-      - "scripts/public_data_tournament.py"
-      - "scripts/marketintel_advanced_research.py"
-      - "scripts/model_validation.py"
+      - "scripts/**"
       - ".github/workflows/public-data-tournament.yml"
 permissions:
   contents: read
 concurrency:
   group: marketintel-public-data-tournament
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   collect-and-benchmark:
     runs-on: ubuntu-latest
