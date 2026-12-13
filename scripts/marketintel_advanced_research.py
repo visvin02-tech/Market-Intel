@@ -185,7 +185,7 @@ def collect_hourly_fallback(symbols):
         "status": "BLOCKED_NO_AUTHORISED_OPEN_INTRADAY_SOURCE",
         "symbols": {},
         "rows": 0,
-        "reason": "No existing authorised open intraday dataset has passed provenance and terms review; no unofficial unofficial intraday fallback is used."
+        "reason": "No existing authorised open intraday dataset has passed provenance and terms review; no unofficial intraday fallback is used."
     }
 
 def har_rv_benchmark():
