@@ -78,8 +78,12 @@ def test_ingestion_fails_if_database_is_not_durable_postgres_or_bars_missing():
         if url.endswith("/api/admin/development-logbook"):
             return {"id": 100, "status": "recorded"}
         raise AssertionError(url)
-    result = run_backfill(date(2026, 1, 1), date(2026, 1, 31), "backfill",
-                          "https://example.invalid", "test-token", requester=fake_request)
-    assert result["status"] == "FAIL"
-    assert result["database"] == "SQLite"
-    assert result["bar_rows_after"] == 0
+    try:
+        run_backfill(date(2026, 1, 1), date(2026, 1, 31), "backfill",
+                     "https://example.invalid", "test-token", requester=fake_request)
+    except RuntimeError as exc:
+        assert "Durable PostgreSQL is not confirmed" in str(exc)
+    else:
+        raise AssertionError("SQLite must be rejected before ingestion")
+    assert not any(url.endswith("/api/exchange-intelligence/ingest/nse-history")
+                   for _, url, _ in calls)
