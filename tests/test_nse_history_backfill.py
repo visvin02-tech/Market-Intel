@@ -40,7 +40,7 @@ def test_backfill_stops_before_free_tier_storage_soft_limit():
         if url.endswith("/api/admin/development-logbook?limit=1"):
             return {"items": []}
         if url.endswith("/api/exchange-intelligence/health"):
-            size = 100_000_000 if len(calls) < 6 else 810_000_000
+            size = 100_000_000 if len(calls) < 4 else 810_000_000
             return {"bar_rows": 100, "evidence_rows": 0, "database": "PostgreSQL", "database_size_bytes": size}
         if url.endswith("/api/exchange-intelligence/ingest/nse-history"):
             return {"trading_days_attempted": 20, "rows_ingested": 10, "errors": [],
