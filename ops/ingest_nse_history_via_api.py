@@ -63,6 +63,9 @@ def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, r
     if not isinstance(admin, dict) or "items" not in admin:
         raise RuntimeError("Authenticated development logbook preflight did not return the expected response.")
     before = requester("GET", base + "/api/exchange-intelligence/health", "")
+    before_database = str(before.get("database", "")).lower()
+    if "postgres" not in before_database:
+        raise RuntimeError("Durable PostgreSQL is not confirmed by exchange-intelligence health; ingestion aborted.")
     before_rows = int(before.get("bar_rows", 0))
     summary = {
         "mode": mode, "start_date": start.isoformat(), "end_date": end.isoformat(),
