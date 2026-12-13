@@ -67,7 +67,7 @@ jobs:
                               details = database.get("details", {})
                               region = details.get("provider_region", {}).get("region")
                               logbook_rows = details.get("logbook_tables", {}).get("development_logbook", {}).get("rows", 0)
-                              if database.get("status") != "CONNECTED" or details.get("schema_ready") is not True:
+                              if database.get("status") != "CONNECTED" or details.get("schema_ready") is not True or int(details.get("migration_version", 0)) < 3:
                                   failures.append(path + ":database_not_ready")
                               if region != "oregon":
                                   failures.append(path + ":database_region_not_oregon")
