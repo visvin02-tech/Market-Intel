@@ -1,4 +1,5 @@
 name: MarketIntel three-barrier recovery checks
+# Final-status output aggregation uses bracket notation for hyphenated job IDs.
 on:
   push:
     branches: [main]
