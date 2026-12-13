@@ -61,7 +61,7 @@ def _init(c, pg):
       as_of_date TEXT NOT NULL, created_at TEXT NOT NULL, details TEXT NOT NULL)""")
     if pg:
         c.execute("""CREATE OR REPLACE FUNCTION mi_reject_manifest_mutation() RETURNS trigger
-            LANGUAGE plpgsql AS $ BEGIN RAISE EXCEPTION 'mi_data_manifests is append-only'; END; $""")
+            LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'mi_data_manifests is append-only'; END; $$""")
         c.execute("DROP TRIGGER IF EXISTS mi_data_manifests_no_update ON mi_data_manifests")
         c.execute("DROP TRIGGER IF EXISTS mi_data_manifests_no_delete ON mi_data_manifests")
         c.execute("""CREATE TRIGGER mi_data_manifests_no_update BEFORE UPDATE ON mi_data_manifests
