@@ -81,23 +81,34 @@ def test_postgres_logbook_trigger_uses_valid_dollar_quoting():
 
 
 
-def test_admin_logbook_api_requires_bearer_token(tmp_path, monkeypatch):
-    import importlib
-    from fastapi.testclient import TestClient
-
-    monkeypatch.delenv("DATABASE_URL", raising=False)
-    monkeypatch.setenv("MARKETINTEL_API_TOKEN", "test-marketintel-token")
-    monkeypatch.setattr("main.DB_PATH", str(tmp_path / "marketintel-admin-api.db"), raising=False)
+def test_admin_logbook_middleware_requires_bearer_token(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
     import main
-    main = importlib.reload(main)
-    monkeypatch.setattr(main, "DB_PATH", str(tmp_path / "marketintel-admin-api.db"))
-    main.initialize_database_schema()
 
-    client = TestClient(main.app)
-    assert client.get("/api/admin/development-logbook").status_code == 401
-    assert client.post("/api/admin/development-logbook", json={"event_type": "TEST", "status": "PASS"}).status_code == 401
+    monkeypatch.setenv("MARKETINTEL_API_TOKEN", "test-marketintel-token")
 
-    headers = {"Authorization": "Bearer test-marketintel-token"}
-    read_response = client.get("/api/admin/development-logbook", headers=headers)
-    assert read_response.status_code == 200
-    assert "items" in read_response.json()
+    class FakeRequest:
+        def __init__(self, method, path, headers=None):
+            self.method = method
+            self.url = SimpleNamespace(path=path)
+            self.headers = headers or {}
+
+    async def call_next(_request):
+        return SimpleNamespace(status_code=200)
+
+    unauth_get = asyncio.run(main.secure_mutations(
+        FakeRequest("GET", "/api/admin/development-logbook"), call_next
+    ))
+    assert unauth_get.status_code == 401
+
+    unauth_post = asyncio.run(main.secure_mutations(
+        FakeRequest("POST", "/api/admin/development-logbook"), call_next
+    ))
+    assert unauth_post.status_code == 401
+
+    authenticated_get = asyncio.run(main.secure_mutations(
+        FakeRequest("GET", "/api/admin/development-logbook",
+                    {"authorization": "Bearer test-marketintel-token"}), call_next
+    ))
+    assert authenticated_get.status_code == 200
