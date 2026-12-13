@@ -273,3 +273,19 @@ This section supersedes earlier baseline statements where explicitly noted; earl
 - The earlier run #`49075211671` is still in progress against superseded head `9ea4caddfcf8829f4622ccc7776e80c1b640a572`; do not use it as current-head acceptance.
 - Full tournament run #59 / `49075233458` remains PENDING with no jobs/artifacts. It is using current head `a7146f70a4f133f824eaeacd4ff7f957ebf1225a` and base workflow window 2020-01-01–2026-11-11 with non-cancelling concurrency.
 - **Outcome:** current-head CI partial PASS; tournament still pending; no fresh dataset/model scorecard artifact; no model promotion.
+
+## 10. Same-region free PostgreSQL alternative — 2026-12-13
+
+A free same-region database option has been found; no new paid resource is required.
+
+- Existing Neon project: `marketintel-free-oregon`, project ID `curly-band-84276734`.
+- Region: `aws-us-west-2` (Oregon), matching the main Render application region.
+- Plan: `free_v3`; autoscaling min/max 0.25 CU; branch logical-size limit 1 GiB. No compute upgrade or purchase was made.
+- Primary branch: `br-young-star-arqyrg6y`; database `marketintel`; schema version 3 at inspection.
+- Primary database contained 15 append-only development logbook entries after this audit. Exchange bar and evidence row counts were both zero at inspection.
+- A no-compute snapshot branch `marketintel-snapshot-pre-v4-2026-12-13` (`br-curly-sea-ar0gp8tm`) was created from the primary branch at parent LSN `0/1B86338`, timestamp `2026-12-13T06:18:06Z`, before the v4 migration.
+- Free-plan branch protection is unavailable. No upgrade was attempted; the snapshot remains unprotected, so repository version control and the append-only database logbook remain important safeguards.
+- Existing Render PostgreSQL `dpg-dc7rebl9el5s7390udi0-a` remains a separate Singapore Free instance, previously inspected with zero public-schema tables and expiry 2027-01-01. It has not been deleted or modified.
+- This Neon project is the preferred same-region target. The production app's actual linked environment-group connection must still be confirmed by runtime readiness (`provider_region.region=oregon`) before any connection cutover is considered. No production connection string was changed.
+
+**Decision:** use the existing free Oregon Neon project as the same-region PostgreSQL option; preserve the Singapore Render instance until runtime connection verification and backup/restore checks are complete. No paid platform, subscription, upgrade or purchase was used.
