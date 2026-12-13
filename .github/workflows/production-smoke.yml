@@ -99,7 +99,7 @@ jobs:
                       failures.append("/api/historical/decision/RELIANCE:unexpected_http_" + str(exc.code))
               except Exception as exc:
                   failures.append("/api/historical/decision/RELIANCE:" + type(exc).__name__ + ":" + str(exc)[:160])
-              decision_result = last.get("/api/historical/decision/RELIANCE", {})
+              decision_result = results.get("/api/historical/decision/RELIANCE", {})
               if decision_result.get("http_status") == 200:
                   payload = decision_result.get("payload", {})
                   if payload.get("execution_eligible") is not False or payload.get("trade_permission") != "NO_TRADE":
