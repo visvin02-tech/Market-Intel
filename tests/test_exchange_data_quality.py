@@ -162,3 +162,28 @@ def test_nse_ingest_rejects_monitoring_before_cutoff():
         exchange_intelligence.ingest_nse_history(request)
     assert exc.value.status_code == 422
 
+def test_postgres_manifest_trigger_uses_valid_dollar_quoting():
+    statements = []
+
+    class Result:
+        def fetchall(self):
+            return []
+
+        def fetchone(self):
+            return None
+
+    class FakeConnection:
+        def execute(self, statement, params=()):
+            statements.append(statement)
+            return Result()
+
+        def commit(self):
+            pass
+
+    exchange_intelligence._init(FakeConnection(), True)
+    function_sql = next(
+        statement for statement in statements
+        if "CREATE OR REPLACE FUNCTION mi_reject_manifest_mutation" in statement
+    )
+    assert "LANGUAGE plpgsql AS $$" in function_sql
+    assert "END; $$" in function_sql
