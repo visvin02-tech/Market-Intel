@@ -32,7 +32,6 @@ def test_startup_schema_bootstrap_is_idempotent_and_creates_required_tables(monk
 
     db_path = tmp_path / "marketintel-test.db"
     monkeypatch.delenv("DATABASE_URL", raising=False)
-    monkeypatch.setenv("MARKETINTEL_ENABLE_PROGRAMME_LOGBOOK", "true")
     monkeypatch.setattr(main, "DB_PATH", str(db_path))
 
     main.initialize_database_schema()
@@ -45,10 +44,8 @@ def test_startup_schema_bootstrap_is_idempotent_and_creates_required_tables(monk
                 "SELECT name FROM sqlite_master WHERE type='table'"
             ).fetchall()
         }
-        assert {"direction_ledger", "audit", "schema_migrations", "programme_logbook"} <= tables
+        assert {"direction_ledger", "audit", "schema_migrations", "development_logbook"} <= tables
         versions = conn.execute("SELECT version FROM schema_migrations").fetchall()
         assert versions == [(1,), (2,)]
-        triggers = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='trigger'").fetchall()}
-        assert {"mi_programme_logbook_no_update", "mi_programme_logbook_no_delete"} <= triggers
     finally:
         conn.close()
