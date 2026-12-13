@@ -24,7 +24,7 @@ jobs:
         continue-on-error: true
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pytest
+          pip install -r requirements-test.txt
       - name: Primary validation (retry once for transient runner issues)
         id: primary
         continue-on-error: true
