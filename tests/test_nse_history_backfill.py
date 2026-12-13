@@ -49,3 +49,41 @@ def test_daily_mode_is_labeled_post_cutoff_monitoring():
     assert sessions == 10
     assert dataset_class == "post_cutoff_monitoring"
     assert start > date(2026, 11, 11)
+
+def test_backfill_requires_token_before_any_api_call():
+    calls = []
+
+    def fake_request(*args, **kwargs):
+        calls.append(args)
+        raise AssertionError("no API call is allowed without a token")
+
+    try:
+        run_backfill(date(2026, 1, 1), date(2026, 1, 31), "backfill",
+                     "https://example.invalid", "", requester=fake_request)
+    except RuntimeError as exc:
+        assert "MARKETINTEL_API_TOKEN is required" in str(exc)
+    else:
+        raise AssertionError("missing token must fail closed")
+    assert calls == []
+
+
+def test_ingestion_fails_if_database_is_not_durable_postgres():
+    calls = []
+
+    def fake_request(method, url, token, payload=None, timeout=600):
+        calls.append((method, url, payload))
+        if url.endswith("/api/admin/development-logbook?limit=1"):
+            return {"items": []}
+        if url.endswith("/api/exchange-intelligence/health"):
+            return {"bar_rows": 0, "evidence_rows": 0, "database": "SQLite", "schema_version": 4}
+        raise AssertionError(url)
+
+    try:
+        run_backfill(date(2026, 1, 1), date(2026, 1, 31), "backfill",
+                     "https://example.invalid", "test-token", requester=fake_request)
+    except RuntimeError as exc:
+        assert "Durable PostgreSQL is not confirmed" in str(exc)
+    else:
+        raise AssertionError("SQLite must be rejected before ingestion")
+    assert not any(url.endswith("/api/exchange-intelligence/ingest/nse-history")
+                   for _, url, _ in calls)
