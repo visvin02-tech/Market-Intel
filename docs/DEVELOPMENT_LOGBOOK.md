@@ -1,35 +1,75 @@
 # MarketIntel development logbook
 
-> Acceptance branch: PR #52 (2026-12-13).
+> Canonical record: production release PR #52, merged 2026-12-13.
 
-## Canonical record
-Use the existing PostgreSQL table development_logbook as the canonical runtime development/deployment logbook. Do not create a second application logbook table. The separate programme_logbook table observed in the database is treated as legacy/unverified; do not delete it until its row count and contents are inspected.
+## Canonical runtime record
 
-A live production audit reported PostgreSQL connected, migration version 1, development_logbook present and seven existing entries. The table has an append-only guard. The new API exposes the existing entries without changing or deleting them.
+The PostgreSQL table `development_logbook` is the canonical runtime development/deployment logbook. It is append-only at the database level and every application-level append mirrors a compact event to the existing `audit` table. The separate `programme_logbook` table was created during an earlier parallel implementation; it remains legacy/unverified and must not be deleted or treated as canonical.
+
+**Latest verified production state (2026-12-13):**
+- Main Render application: Oregon, live deployment `dep-dcf31mq9lscs73fjcr10`, release commit `18e44965cb195ba75f10bd3ecc11d63205eaa8dc`.
+- Database: Neon Free PostgreSQL 16.16, Oregon (AWS us-west-2), same region as the main Render application.
+- Schema migration: v3 applied; all required tables present; readiness reports no missing tables.
+- Canonical `development_logbook`: 11 rows. PostgreSQL `recorded_at` is TIMESTAMPTZ; `details` is JSONB.
+- PostgreSQL append-only trigger rejects UPDATE and DELETE; an UPDATE attempt against the latest row was rejected.
+- Production smoke workflow #18 (`49073144919`) passed. It verified service health, readiness, Oregon database identity, migration v3, at least seven logbook rows, and unauthenticated admin GET/POST returning HTTP 401.
+- Overall readiness remains NOT_PRODUCTION_READY because no market bars are stored, no live price feed is connected, full evidence ingestion and object archive are incomplete, and no predictive edge has been validated. Broker execution remains disabled.
 
 ## Schema and migration
-- Migration version: 3 (canonical development logbook). Version 2 remains the legacy hash-chained programme logbook migration.
-- Existing table: development_logbook.
-- Fields: recorded_at, event_type, actor, repository, branch, commit_sha, deployment_id, workflow_run_id, status, details.
-- PostgreSQL details use JSONB; SQLite is used only for isolated tests.
+
+- Migration v3 records the canonical append-only development/deployment logbook.
+- Migration v2 is retained as the legacy hash-chained programme-logbook migration; do not rewrite it.
+- Existing table: `development_logbook`.
+- Fields: `id`, `recorded_at`, `event_type`, `actor`, `repository`, `branch`, `commit_sha`, `deployment_id`, `workflow_run_id`, `status`, `details`.
+- PostgreSQL uses TIMESTAMPTZ for `recorded_at` and JSONB for `details`; isolated SQLite tests use TEXT for timestamps and JSON text.
 - PostgreSQL trigger rejects UPDATE and DELETE; SQLite triggers enforce the same behavior in tests.
-- Every append also writes a compact event to the existing audit table.
+- Every application-level append also writes a compact event to the existing `audit` table.
 - The API rejects secret-like detail keys/values and details payloads over 12 KB.
+- The historical `programme_logbook` table remains in the database with its four legacy rows. No table or row has been deleted.
 
 ## Admin API
-- GET /api/admin/development-logbook?limit=100 — reads up to 500 latest entries.
-- POST /api/admin/development-logbook — appends one entry.
-- Both endpoints are protected by the existing bearer-token middleware for /api/admin paths.
-- Unauthenticated GET must return 401 or 503, never 200 or 404.
-- A successful append returns the row ID and event metadata; it does not expose credentials.
+
+- GET `/api/admin/development-logbook?limit=100` — reads up to 500 latest entries.
+- POST `/api/admin/development-logbook` — appends one entry.
+- Both endpoints are protected by the existing bearer-token middleware for `/api/admin` paths.
+- Production smoke verified unauthenticated GET and POST return HTTP 401.
+- Unit tests verify append/read behavior, status validation, secret rejection, update/delete protection, and valid PostgreSQL trigger SQL.
+- A successful authenticated production append/read has not yet been independently smoke-tested; do not claim that acceptance until an approved runtime identity is available. No token value may be exposed.
+
+## Recovery copies and backup limitations
+
+Two no-compute Neon Free child branches are retained:
+- `backup-20261213-0535` — ID `br-autumn-star-ar4lhjyj`, created from the production branch at LSN `0/1B4A818`.
+- `backup-20261213-v3` — ID `br-divine-shape-ar0nxmrn`, created from the production branch at LSN `0/1B4D578`, after schema v3 was applied. This captures the 9-row logbook state at 05:46:24Z; two later logbook events are present in the primary database but not this recovery copy.
+
+Both branches are zero-compute, have no expiry, and remain in the same Neon project. They are point-in-time recovery copies, not independent offsite backups. Neon Free history retention is limited; an independent encrypted export and restore test remains open. Do not delete either branch.
 
 ## Required event fields
+
 Record UTC timestamp, event type, actor, repository, branch, commit SHA, Render deploy ID, GitHub workflow/run ID, status (PASS/PARTIAL/BLOCKED/FAIL), and a concise details object with source/dataset hashes and test outcomes. Never store API tokens, database URLs, passwords, private keys, connection strings or user financial data.
 
-## Acceptance
-1. Unit tests verify schema idempotency, append/read persistence, update/delete rejection, status validation, secret rejection and valid PostgreSQL trigger quoting.
-2. Production deploy must run migration v2 against the already connected Neon Free Oregon PostgreSQL database without changing existing rows.
-3. Extended production smoke verifies unauthenticated admin GET rejection.
-4. Authenticated read and append must be verified through the permitted automation/runtime identity; verify the row persists after application restart.
-5. Confirm the hash/append-only trigger in PostgreSQL, export an encrypted backup, restore into a separate free PostgreSQL database and verify row counts.
-6. The GitHub append-only logbook remains the version-controlled source record. The PostgreSQL table is its runtime audit mirror.
+## Acceptance and remaining work
+
+1. Production core integrity is verified: live deployment, same-region PostgreSQL, migration v3, required schema, append-only logbook, bearer-token guards and production smoke #18.
+2. Independently test an authenticated append/read through the API without exposing or rotating credentials.
+3. Complete an independent encrypted backup/export and restore test using genuinely free resources only. Same-project Neon branches are not an offsite backup.
+4. Ingest permitted official NSE EOD history into the database only with provenance and explicit adjustment status. The current adapter is implemented but not ingested; `mi_exchange_bars` currently has zero rows.
+5. Complete point-in-time total-return adjustment, ISIN/symbol history, corporate-action publication timestamps, BSE coverage, FII/DII, derivatives/OI and macro vintages before model promotion.
+6. Run the free-only historical/model tournament; preserve raw observations, source rights, manifests, hashes, fold boundaries, costs and scorecards. The current tournament remains research-only until adjusted data and holdout evidence are accepted.
+7. Review the broad Render network allowlist and complete the security/recovery runbook without weakening auth or changing credentials.
+8. Keep all paid services, subscriptions, paid model endpoints and paid upgrades excluded. No broker orders, trades or IPO applications.
+
+## Current production readiness status
+
+- Persistent database: CONNECTED, Neon Oregon, migration v3.
+- Canonical development logbook: CONNECTED, 11 rows, append-only.
+- Market data adapter: IMPLEMENTED_NOT_INGESTED; zero stored bars.
+- Full intelligence evidence ingestion: NOT_CONNECTED.
+- Object archive: NOT_CONFIGURED.
+- Historical predictive decisions: endpoint available, but stored decision for RELIANCE fails closed with `422 INSUFFICIENT_HISTORICAL_BARS` (zero bars; 600 required).
+- End-to-end trading: BLOCKED_NO_TRADE; broker execution intentionally disabled.
+- Overall platform: NOT_PRODUCTION_READY.
+
+## Version-controlled record
+
+Source code, migrations, tests, workflows and dated handoff documents remain in the GitHub repository. This document is the human-readable operational summary; the PostgreSQL table is the canonical runtime event record. Never publish raw exchange datasets or redistribute them without verified rights.
