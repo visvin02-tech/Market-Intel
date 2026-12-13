@@ -165,28 +165,38 @@ def _nse_bhavcopy(day):
         raise ValueError(f"No usable NSE EQ/BE/BZ rows found; rejected rows={errors}.")
     return rows, {"source": "NSE official full bhavcopy", "url": url, "rows": len(rows), "rejected_rows": errors}
 
-def _upsert_bars(rows):
+def _upsert_bars(rows, dataset_class="historical_validation_dataset"):
     c, pg = _db()
     inserted = 0
+    allowed_classes = {"historical_validation_dataset", "post_cutoff_monitoring"}
     try:
         _init(c, pg)
         stamp = now_utc().isoformat()
         q = _sql(pg, """INSERT INTO mi_exchange_bars
-          (exchange,symbol,trade_date,open,high,low,close,volume,source_url,ingested_at)
-          VALUES(?,?,?,?,?,?,?,?,?,?)
+          (exchange,symbol,trade_date,open,high,low,close,volume,source_url,ingested_at,
+           dataset_class,adjustment_status,adjustment_manifest_sha256,
+           adjusted_open,adjusted_high,adjusted_low,adjusted_close)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
           ON CONFLICT(exchange,symbol,trade_date) DO UPDATE SET
           open=excluded.open,high=excluded.high,low=excluded.low,close=excluded.close,
-          volume=excluded.volume,source_url=excluded.source_url,ingested_at=excluded.ingested_at""")
+          volume=excluded.volume,source_url=excluded.source_url,ingested_at=excluded.ingested_at,
+          dataset_class=excluded.dataset_class,adjustment_status='RAW_UNADJUSTED',
+          adjustment_manifest_sha256='',adjusted_open=NULL,adjusted_high=NULL,
+          adjusted_low=NULL,adjusted_close=NULL""")
         for r in rows:
+            row_class = r.get("dataset_class") or dataset_class
+            if row_class not in allowed_classes:
+                raise ValueError("unsupported dataset_class")
             if not (r["open"] > 0 and r["high"] >= max(r["open"], r["close"], r["low"])
                     and r["low"] <= min(r["open"], r["close"]) and r["close"] > 0 and r["volume"] >= 0):
                 continue
             c.execute(q, (r["exchange"], _clean_symbol(r["symbol"]), _parse_date(r["trade_date"]),
                           r["open"], r["high"], r["low"], r["close"], r["volume"],
-                          str(r["source_url"]), stamp))
+                          str(r["source_url"]), stamp, row_class, "RAW_UNADJUSTED", "", None, None, None, None))
             inserted += 1
         c.commit()
-        return {"accepted_rows": inserted, "persistence": "PostgreSQL" if pg else "SQLite (ephemeral on Render)"}
+        return {"accepted_rows": inserted, "persistence": "PostgreSQL" if pg else "SQLite (ephemeral on Render)",
+                "dataset_class": dataset_class, "adjustment_status": "RAW_UNADJUSTED"}
     finally:
         c.close()
 
@@ -197,6 +207,7 @@ class Bar(BaseModel):
     open: float = Field(gt=0); high: float = Field(gt=0); low: float = Field(gt=0)
     close: float = Field(gt=0); volume: float = Field(ge=0)
     source_url: HttpUrl
+    dataset_class: Literal["historical_validation_dataset", "post_cutoff_monitoring"] = "historical_validation_dataset"
 class BarBatch(BaseModel):
     bars: list[Bar] = Field(min_length=1, max_length=10000)
 class EvidenceItem(BaseModel):
