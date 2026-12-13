@@ -1,5 +1,6 @@
 name: MarketIntel three-barrier recovery checks
 # Final-status output aggregation uses bracket notation for hyphenated job IDs.
+# Research parser tests use requirements-test.txt (pandas, requests, scikit-learn).
 on:
   push:
     branches: [main]
@@ -24,7 +25,7 @@ jobs:
         continue-on-error: true
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pytest
+          pip install -r requirements-test.txt
       - name: Primary validation (retry once for transient runner issues)
         id: primary
         continue-on-error: true
@@ -77,7 +78,7 @@ jobs:
         run: |
           set +e
           for attempt in 1 2 3; do
-            python -m pip install --no-cache-dir -r requirements.txt pytest
+            python -m pip install --no-cache-dir -r requirements-test.txt
             rc=$?
             echo "Fallback install attempt $attempt exit=$rc"
             if [ "$rc" -eq 0 ]; then exit 0; fi
@@ -138,7 +139,7 @@ jobs:
           python -m pip cache purge
           rm -rf .pytest_cache __pycache__
           find . -type d -name __pycache__ -prune -exec rm -rf {} +
-          python -m pip install --no-cache-dir --force-reinstall -r requirements.txt pytest
+          python -m pip install --no-cache-dir --force-reinstall -r requirements-test.txt
           exit $?
       - name: Final independent diagnosis and full verification
         id: verify
