@@ -404,14 +404,23 @@ def main():
              "N_HITS":"NeuralForecast training is not installed in this reproducible CPU run.",
              "TFT":"NeuralForecast training is not installed in this reproducible CPU run.",
              "TCN":"NeuralForecast training is not installed in this reproducible CPU run.",
-             "CHRONOS_3":"Requires pinned pretrained weights/runtime; not loaded in this run.",
-             "TIMESFM_3":"Requires pinned pretrained weights/runtime and version/license verification; not loaded in this run.",
-             "TIMEGPT_2_1":"Requires user-authorized hosted API credentials and terms; no key is available to this runner."}
+             "CHRONOS_3":"Executed separately by the free local advanced-forecast runner; not part of this baseline runner.",
+             "TIMESFM_3":"EXCLUDED: pretrained TimesFM 3.0 license is non-commercial/non-production; not used by MarketIntel.",
+             "TIMEGPT_2_1":"EXCLUDED: hosted paid inference is prohibited by the zero-purchase operating policy."}
     for model,reason in blocked.items():
         model_status.append({"model":model,"status":"BLOCKED_NOT_EXECUTED","scorecard_rows":0,"reason":reason})
     pd.DataFrame(model_status).to_csv(outdir/"model_execution_status.csv",index=False)
     coverage={
         "status":"COLLECTED_WITH_GAPS" if failures else "COLLECTED",
+        "data_usage_scope":"INTERNAL_PERSONAL_RESEARCH_ONLY",
+        "data_rights":{
+            "source":"Official NSE EOD bhavcopy and public Nifty index history",
+            "redistribution":"NOT_PERMITTED_WITHOUT_EXCHANGE_PERMISSION",
+            "commercial_use":"NOT_CLEARED; obtain the applicable exchange permission/licence before any commercial use",
+            "secondary_dataset_candidate":"TejHQ/indian-markets is free for personal/research use; its MIT licence covers code only, not exchange-derived data. Not used as an operational production feed.",
+            "paid_api_use":"NONE",
+            "source_access_does_not_grant_data_redistribution_rights":True
+        },
         "period":{"start":args.start,"end":args.end},
         "nse_rows":len(bars),"nse_symbols":int(bars.symbol.nunique()),
         "index_rows":len(indices),"indices":sorted(indices["index"].dropna().unique().tolist()) if not indices.empty else [],
