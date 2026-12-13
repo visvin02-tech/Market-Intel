@@ -60,8 +60,9 @@ def initialize_database_schema():
                 "INSERT INTO schema_migrations(version, applied_at, description) VALUES(?,?,?)",
                 (1, datetime.now(timezone.utc).isoformat(), "Initial direction ledger and audit schema")
             )
+        logbook_enabled = os.getenv("MARKETINTEL_ENABLE_PROGRAMME_LOGBOOK", "").lower() == "true"
         applied2 = c.execute("SELECT version FROM schema_migrations WHERE version=?", (2,)).fetchone()
-        if applied2 is None:
+        if applied2 is None and logbook_enabled:
             if isinstance(c, PgCompat):
                 c.execute("""CREATE TABLE IF NOT EXISTS programme_logbook (
                     id BIGSERIAL PRIMARY KEY, created_at TEXT NOT NULL, event_type TEXT NOT NULL,
@@ -228,20 +229,29 @@ def verify_programme_logbook():
 
 @app.get("/api/programme/logbook/health")
 def programme_logbook_health():
+    database = "postgres_configured" if os.getenv("DATABASE_URL") else "sqlite_ephemeral"
+    if os.getenv("MARKETINTEL_ENABLE_PROGRAMME_LOGBOOK", "").lower() != "true" or database != "postgres_configured":
+        return {"status": "blocked", "database": database, "reason": "DURABLE_POSTGRES_AND_EXPLICIT_FEATURE_FLAG_REQUIRED"}
     with connect() as c:
         row = c.execute("SELECT COUNT(*) AS entry_count, MAX(created_at) AS latest_entry_at FROM programme_logbook").fetchone()
-    return {"status": "ok", "database": "postgres_configured" if os.getenv("DATABASE_URL") else "sqlite_ephemeral",
-            "entry_count": row["entry_count"], "latest_entry_at": row["latest_entry_at"]}
+    return {"status": "ok", "database": database, "entry_count": row["entry_count"],
+            "latest_entry_at": row["latest_entry_at"]}
 
 
 @app.get("/api/programme/logbook/verify")
 def programme_logbook_verify():
+    from fastapi import HTTPException
+    if os.getenv("MARKETINTEL_ENABLE_PROGRAMME_LOGBOOK", "").lower() != "true" or not os.getenv("DATABASE_URL"):
+        raise HTTPException(status_code=503, detail="PROGRAMME_LOGBOOK_NOT_CONFIGURED")
     result = verify_programme_logbook()
     return {"status": "ok" if result["valid"] else "integrity_error", **result}
 
 
 @app.post("/api/programme/logbook")
 def programme_logbook_append(req: ProgrammeLogbookRequest):
+    from fastapi import HTTPException
+    if os.getenv("MARKETINTEL_ENABLE_PROGRAMME_LOGBOOK", "").lower() != "true" or not os.getenv("DATABASE_URL"):
+        raise HTTPException(status_code=503, detail="PROGRAMME_LOGBOOK_NOT_CONFIGURED")
     return append_programme_logbook_entry(req)
 
 
