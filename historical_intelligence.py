@@ -242,7 +242,7 @@ def historical_decision_from_store(
     cost_bps_round_trip: float = 20.0,
 ):
     """Run the historical model directly on already-ingested exchange EOD bars."""
-    from exchange_intelligence import _bars
+    from exchange_intelligence import _bars, verify_adjustment_manifest
 
     clean_symbol = "".join(ch for ch in symbol.upper() if ch.isalnum() or ch in "._-")[:32]
     if not clean_symbol:
@@ -282,6 +282,14 @@ def historical_decision_from_store(
             "symbol": clean_symbol, "manifest_count": len(manifest_hashes),
             "next_step": "Use one validated point-in-time adjustment manifest for the full decision window."
         })
+    manifest_hash = next(iter(manifest_hashes))
+    if not verify_adjustment_manifest(manifest_hash):
+        from fastapi import HTTPException
+        raise HTTPException(422, {
+            "code": "UNVERIFIED_ADJUSTMENT_MANIFEST",
+            "symbol": clean_symbol, "manifest_sha256": manifest_hash,
+            "next_step": "Register and verify the adjustment manifest in mi_data_manifests before any stored decision."
+        })
     rows = rows[-10000:]
     bars = []
     for row in rows:
@@ -302,9 +310,10 @@ def historical_decision_from_store(
     result["historical_rows_available"] = len(rows)
     result["data_provenance"]["storage_source"] = "mi_exchange_bars"
     result["data_provenance"]["adjustment_status"] = "ADJUSTED_TOTAL_RETURN"
-    result["data_provenance"]["adjustment_manifest_sha256"] = next(iter(manifest_hashes))
+    result["data_provenance"]["adjustment_manifest_sha256"] = manifest_hash
     result["data_provenance"]["dataset_classes"] = sorted({str(x.get("dataset_class")) for x in rows})
     result["data_provenance"]["provenance_verified"] = True
+    result["data_provenance"]["adjustment_manifest_registered"] = True
     result["trade_permission"] = "NO_TRADE"
     result["execution_eligible"] = False
     return result
