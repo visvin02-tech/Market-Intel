@@ -124,11 +124,20 @@ def test_adjustment_manifest_registry_requires_verified_status(monkeypatch, tmp_
     finally:
         conn.close()
     assert exchange_intelligence.verify_adjustment_manifest(manifest) is False
+    verified_manifest = "d" * 64
     conn, _ = exchange_intelligence._db()
     try:
-        conn.execute("UPDATE mi_data_manifests SET validation_status='VERIFIED' WHERE manifest_sha256=?", (manifest,))
+        conn.execute("""INSERT INTO mi_data_manifests
+            (manifest_sha256,source,dataset_class,adjustment_status,validation_status,as_of_date,created_at,details)
+            VALUES(?,?,?,?,?,?,?,?)""",
+            (verified_manifest,"official NSE + validated CA","historical_validation_dataset",
+             "ADJUSTED_TOTAL_RETURN","VERIFIED","2026-11-11","2026-12-13T00:00:00Z","{}"))
         conn.commit()
+        with pytest.raises(Exception):
+            conn.execute("UPDATE mi_data_manifests SET validation_status='PENDING' WHERE manifest_sha256=?", (verified_manifest,))
+        with pytest.raises(Exception):
+            conn.execute("DELETE FROM mi_data_manifests WHERE manifest_sha256=?", (verified_manifest,))
     finally:
         conn.close()
-    assert exchange_intelligence.verify_adjustment_manifest(manifest) is True
+    assert exchange_intelligence.verify_adjustment_manifest(verified_manifest) is True
 
