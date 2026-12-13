@@ -142,3 +142,22 @@ def test_adjustment_manifest_registry_requires_verified_status(monkeypatch, tmp_
         conn.close()
     assert exchange_intelligence.verify_adjustment_manifest(verified_manifest) is True
 
+def test_nse_ingest_rejects_historical_data_after_cutoff():
+    request = exchange_intelligence.NSEHistoryRequest(
+        start_date="2026-11-01", end_date="2026-11-12",
+        dataset_class="historical_validation_dataset"
+    )
+    with pytest.raises(HTTPException) as exc:
+        exchange_intelligence.ingest_nse_history(request)
+    assert exc.value.status_code == 422
+
+
+def test_nse_ingest_rejects_monitoring_before_cutoff():
+    request = exchange_intelligence.NSEHistoryRequest(
+        start_date="2026-11-10", end_date="2026-11-12",
+        dataset_class="post_cutoff_monitoring"
+    )
+    with pytest.raises(HTTPException) as exc:
+        exchange_intelligence.ingest_nse_history(request)
+    assert exc.value.status_code == 422
+
