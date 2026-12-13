@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+import sqlite3
 
 import pytest
 from fastapi import HTTPException
@@ -133,7 +134,7 @@ def test_adjustment_manifest_registry_requires_verified_status(monkeypatch, tmp_
             (verified_manifest,"official NSE + validated CA","historical_validation_dataset",
              "ADJUSTED_TOTAL_RETURN","VERIFIED","2026-11-11","2026-12-13T00:00:00Z","{}"))
         conn.commit()
-        with pytest.raises(Exception):
+        with pytest.raises(sqlite3.IntegrityError):
             conn.execute("UPDATE mi_data_manifests SET validation_status='PENDING' WHERE manifest_sha256=?", (verified_manifest,))
         with pytest.raises(Exception):
             conn.execute("DELETE FROM mi_data_manifests WHERE manifest_sha256=?", (verified_manifest,))
