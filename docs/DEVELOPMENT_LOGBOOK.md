@@ -73,3 +73,13 @@ Record UTC timestamp, event type, actor, repository, branch, commit SHA, Render 
 ## Version-controlled record
 
 Source code, migrations, tests, workflows and dated handoff documents remain in the GitHub repository. This document is the human-readable operational summary; the PostgreSQL table is the canonical runtime event record. Never publish raw exchange datasets or redistribute them without verified rights.
+
+## Planned schema v4 — free NSE EOD ingestion and adjustment gate (PR54, not yet deployed)
+
+- PR54 extends the exchange schema with per-row dataset class, raw/adjusted status, adjusted OHLC placeholders, adjustment manifest hash and a manifest registry.
+- Initial backfill data is explicitly tagged `historical_validation_dataset` and cannot extend beyond 2026-11-11. Daily observations are tagged `post_cutoff_monitoring` and must start after the cutoff.
+- Official NSE EOD rows are ingested as `RAW_UNADJUSTED`; adjusted values are never fabricated by the ingestion client.
+- Stored historical decisions require adjusted OHLC, one consistent manifest hash, and a matching `mi_data_manifests` row marked `VERIFIED`. Backtests use only the historical validation class and enforce the same manifest gate.
+- Until the adjustment pipeline and manifest verification are complete, stored decisions return an explicit 422 block and backtests return `BLOCKED_UNADJUSTED_DATA`. Trade permission remains NO_TRADE.
+- The free-only GitHub Actions backfill uses the existing authenticated MarketIntel API and the existing `MARKETINTEL_API_TOKEN` GitHub secret if present. If absent, it safely skips; it never prints the token or connects directly to PostgreSQL.
+- This is planned code only until PR54 passes CI, merges, deploys, and passes production smoke. Do not mark schema v4 or ingestion accepted before that evidence exists.
