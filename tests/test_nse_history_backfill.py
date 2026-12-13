@@ -82,7 +82,7 @@ def test_ingestion_fails_if_database_is_not_durable_postgres():
         run_backfill(date(2026, 1, 1), date(2026, 1, 31), "backfill",
                      "https://example.invalid", "test-token", requester=fake_request)
     except RuntimeError as exc:
-        assert "Durable PostgreSQL is not confirmed" in str(exc)
+        assert "not durable PostgreSQL" in str(exc)
     else:
         raise AssertionError("SQLite must be rejected before ingestion")
     assert not any(url.endswith("/api/exchange-intelligence/ingest/nse-history")
