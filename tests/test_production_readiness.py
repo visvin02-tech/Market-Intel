@@ -44,8 +44,10 @@ def test_startup_schema_bootstrap_is_idempotent_and_creates_required_tables(monk
                 "SELECT name FROM sqlite_master WHERE type='table'"
             ).fetchall()
         }
-        assert {"direction_ledger", "audit", "schema_migrations"} <= tables
+        assert {"direction_ledger", "audit", "schema_migrations", "programme_logbook"} <= tables
         versions = conn.execute("SELECT version FROM schema_migrations").fetchall()
-        assert versions == [(1,)]
+        assert versions == [(1,), (2,)]
+        triggers = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='trigger'").fetchall()}
+        assert {"mi_programme_logbook_no_update", "mi_programme_logbook_no_delete"} <= triggers
     finally:
         conn.close()
