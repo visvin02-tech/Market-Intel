@@ -77,6 +77,8 @@ def initialize_database_schema():
                 BEFORE UPDATE ON development_logbook BEGIN SELECT RAISE(ABORT, 'development_logbook is append-only'); END""")
             c.execute("""CREATE TRIGGER IF NOT EXISTS development_logbook_no_delete
                 BEFORE DELETE ON development_logbook BEGIN SELECT RAISE(ABORT, 'development_logbook is append-only'); END""")
+        from exchange_intelligence import _init as initialize_exchange_schema
+        initialize_exchange_schema(c, bool(os.getenv("DATABASE_URL", "").strip()))
         c.commit()
     finally:
         c.close()

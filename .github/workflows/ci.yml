@@ -24,7 +24,7 @@ jobs:
         continue-on-error: true
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pytest
+          pip install -r requirements-test.txt
       - name: Primary validation (retry once for transient runner issues)
         id: primary
         continue-on-error: true
@@ -33,7 +33,7 @@ jobs:
           for attempt in 1 2; do
             echo "Primary validation attempt $attempt"
             python -m compileall -q . &&
-            python -c "import main, market_data_sources, ipo_decision, exchange_intelligence" &&
+            python -c "import main, market_data_sources, ipo_decision, exchange_intelligence, scripts.public_data_tournament, scripts.marketintel_advanced_research" &&
             PYTHONPATH=. pytest -q
             rc=$?
             echo "Attempt $attempt exit=$rc" | tee -a barrier-results/barrier1.txt
@@ -77,7 +77,7 @@ jobs:
         run: |
           set +e
           for attempt in 1 2 3; do
-            python -m pip install --no-cache-dir -r requirements.txt pytest
+            python -m pip install --no-cache-dir -r requirements-test.txt
             rc=$?
             echo "Fallback install attempt $attempt exit=$rc"
             if [ "$rc" -eq 0 ]; then exit 0; fi
@@ -138,7 +138,7 @@ jobs:
           python -m pip cache purge
           rm -rf .pytest_cache __pycache__
           find . -type d -name __pycache__ -prune -exec rm -rf {} +
-          python -m pip install --no-cache-dir --force-reinstall -r requirements.txt pytest
+          python -m pip install --no-cache-dir --force-reinstall -r requirements-test.txt
           exit $?
       - name: Final independent diagnosis and full verification
         id: verify
