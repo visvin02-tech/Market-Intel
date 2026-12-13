@@ -60,6 +60,24 @@ def initialize_database_schema():
                 "INSERT INTO schema_migrations(version, applied_at, description) VALUES(?,?,?)",
                 (1, datetime.now(timezone.utc).isoformat(), "Initial direction ledger and audit schema")
             )
+        applied_v2 = c.execute("SELECT version FROM schema_migrations WHERE version=?", (2,)).fetchone()
+        if applied_v2 is None:
+            c.execute(
+                "INSERT INTO schema_migrations(version, applied_at, description) VALUES(?,?,?)",
+                (2, datetime.now(timezone.utc).isoformat(), "Append-only development and deployment logbook")
+            )
+        if os.getenv("DATABASE_URL", "").strip():
+            c.execute("""CREATE OR REPLACE FUNCTION prevent_development_logbook_mutation()
+                RETURNS trigger LANGUAGE plpgsql AS $
+                BEGIN RAISE EXCEPTION 'development_logbook is append-only'; END;
+                $""")
+            c.execute("DROP TRIGGER IF EXISTS development_logbook_no_update ON development_logbook")
+            c.execute("CREATE TRIGGER development_logbook_no_update BEFORE UPDATE OR DELETE ON development_logbook FOR EACH ROW EXECUTE FUNCTION prevent_development_logbook_mutation()")
+        else:
+            c.execute("""CREATE TRIGGER IF NOT EXISTS development_logbook_no_update
+                BEFORE UPDATE ON development_logbook BEGIN SELECT RAISE(ABORT, 'development_logbook is append-only'); END""")
+            c.execute("""CREATE TRIGGER IF NOT EXISTS development_logbook_no_delete
+                BEFORE DELETE ON development_logbook BEGIN SELECT RAISE(ABORT, 'development_logbook is append-only'); END""")
         c.commit()
     finally:
         c.close()
@@ -73,7 +91,8 @@ def initialize_persistent_schema():
 
 @app.middleware("http")
 async def secure_mutations(request: Request, call_next):
-    if request.method in {"POST","PUT","PATCH","DELETE"}:
+    is_admin_logbook = request.url.path.startswith("/api/admin/")
+    if is_admin_logbook or request.method in {"POST","PUT","PATCH","DELETE"}:
         token = os.getenv("MARKETINTEL_API_TOKEN", "")
         if not token:
             return JSONResponse(status_code=503, content={"detail":"Write API disabled until MARKETINTEL_API_TOKEN is configured."})
@@ -103,10 +122,22 @@ def connect():
         c=PgCompat(url)
         c.execute("CREATE TABLE IF NOT EXISTS direction_ledger(id BIGSERIAL PRIMARY KEY,created_at TEXT NOT NULL,domain TEXT NOT NULL,subject TEXT NOT NULL,direction TEXT NOT NULL,payload TEXT NOT NULL)")
         c.execute("CREATE TABLE IF NOT EXISTS audit(id BIGSERIAL PRIMARY KEY,created_at TEXT NOT NULL,event TEXT NOT NULL,payload TEXT NOT NULL)")
+        c.execute("""CREATE TABLE IF NOT EXISTS development_logbook(
+            id BIGSERIAL PRIMARY KEY, recorded_at TEXT NOT NULL, event_type TEXT NOT NULL,
+            actor TEXT NOT NULL, repository TEXT NOT NULL, branch TEXT, commit_sha TEXT,
+            deployment_id TEXT, workflow_run_id TEXT, status TEXT NOT NULL, details TEXT NOT NULL
+        )""")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_development_logbook_recorded_at ON development_logbook(recorded_at)")
         return c
     c=sqlite3.connect(DB_PATH);c.row_factory=sqlite3.Row
     c.execute("""CREATE TABLE IF NOT EXISTS direction_ledger(id INTEGER PRIMARY KEY,created_at TEXT NOT NULL,domain TEXT NOT NULL,subject TEXT NOT NULL,direction TEXT NOT NULL,payload TEXT NOT NULL)""")
     c.execute("""CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,created_at TEXT NOT NULL,event TEXT NOT NULL,payload TEXT NOT NULL)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS development_logbook(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, recorded_at TEXT NOT NULL, event_type TEXT NOT NULL,
+        actor TEXT NOT NULL, repository TEXT NOT NULL, branch TEXT, commit_sha TEXT,
+        deployment_id TEXT, workflow_run_id TEXT, status TEXT NOT NULL, details TEXT NOT NULL
+    )""")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_development_logbook_recorded_at ON development_logbook(recorded_at)")
     return c
 
 class DirectionRequest(BaseModel):
@@ -161,3 +192,53 @@ def publish_direction(req: DirectionRequest):
         c.execute("INSERT INTO audit(created_at,event,payload) VALUES(?,?,?)",
           (now,"direction_published",json.dumps({"domain":report["domain"],"subject":report["subject"],"status":report["internal_status"]})))
     return {"published_at":now,"direction":report}
+
+
+class DevelopmentLogEntry(BaseModel):
+    event_type: str = Field(min_length=2, max_length=80)
+    actor: str = Field(default="MarketIntel Automation", max_length=80)
+    repository: str = Field(default="visvin02-tech/Market-Intel", max_length=200)
+    branch: str | None = Field(default=None, max_length=200)
+    commit_sha: str | None = Field(default=None, max_length=64)
+    deployment_id: str | None = Field(default=None, max_length=80)
+    workflow_run_id: str | None = Field(default=None, max_length=40)
+    status: str = Field(pattern="^(PASS|PARTIAL|BLOCKED|FAIL)$")
+    details: dict = Field(default_factory=dict)
+
+@app.post("/api/admin/development-logbook")
+def append_development_log(entry: DevelopmentLogEntry):
+    """Append one immutable engineering/deployment event to the database logbook."""
+    now = datetime.now(timezone.utc).isoformat()
+    with connect() as c:
+        row = c.execute(
+            """INSERT INTO development_logbook(
+                recorded_at,event_type,actor,repository,branch,commit_sha,
+                deployment_id,workflow_run_id,status,details
+            ) VALUES(?,?,?,?,?,?,?,?,?,?) RETURNING id""",
+            (now, entry.event_type, entry.actor, entry.repository, entry.branch,
+             entry.commit_sha, entry.deployment_id, entry.workflow_run_id,
+             entry.status, json.dumps(entry.details, ensure_ascii=False)),
+        ).fetchone()
+        c.execute(
+            "INSERT INTO audit(created_at,event,payload) VALUES(?,?,?)",
+            (now, "development_logbook_appended",
+             json.dumps({"event_type": entry.event_type, "status": entry.status, "commit_sha": entry.commit_sha})),
+        )
+    return {"id": row["id"], "recorded_at": now, "event_type": entry.event_type, "status": entry.status}
+
+@app.get("/api/admin/development-logbook")
+def read_development_log(limit: int = 100):
+    limit = max(1, min(limit, 500))
+    with connect() as c:
+        rows = c.execute(
+            "SELECT id,recorded_at,event_type,actor,repository,branch,commit_sha,deployment_id,workflow_run_id,status,details FROM development_logbook ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return {"items": [
+        {"id": r["id"], "recorded_at": r["recorded_at"], "event_type": r["event_type"],
+         "actor": r["actor"], "repository": r["repository"], "branch": r["branch"],
+         "commit_sha": r["commit_sha"], "deployment_id": r["deployment_id"],
+         "workflow_run_id": r["workflow_run_id"], "status": r["status"],
+         "details": json.loads(r["details"])}
+        for r in rows
+    ]}
