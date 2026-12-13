@@ -1,6 +1,6 @@
 from datetime import date
 
-from scripts.ingest_nse_history_via_api import choose_window, run_backfill
+from ops.ingest_nse_history_via_api import choose_window, run_backfill
 
 
 def test_backfill_uses_bounded_windows_and_logs_to_database():
