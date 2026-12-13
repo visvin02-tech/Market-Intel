@@ -60,6 +60,12 @@ def initialize_database_schema():
                 "INSERT INTO schema_migrations(version, applied_at, description) VALUES(?,?,?)",
                 (1, datetime.now(timezone.utc).isoformat(), "Initial direction ledger and audit schema")
             )
+        applied_v2 = c.execute("SELECT version FROM schema_migrations WHERE version=?", (2,)).fetchone()
+        if applied_v2 is None:
+            c.execute(
+                "INSERT INTO schema_migrations(version, applied_at, description) VALUES(?,?,?)",
+                (2, datetime.now(timezone.utc).isoformat(), "Legacy programme_logbook retained; no destructive schema changes")
+            )
         applied_v3 = c.execute("SELECT version FROM schema_migrations WHERE version=?", (3,)).fetchone()
         if applied_v3 is None:
             c.execute(
