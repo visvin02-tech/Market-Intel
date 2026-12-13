@@ -209,12 +209,13 @@ class DevelopmentLogEntry(BaseModel):
 def append_development_log(entry: DevelopmentLogEntry):
     """Append one immutable engineering/deployment event to the database logbook."""
     now = datetime.now(timezone.utc).isoformat()
+    details_placeholder = "?::jsonb" if os.getenv("DATABASE_URL", "").strip() else "?"
     with connect() as c:
         row = c.execute(
-            """INSERT INTO development_logbook(
+            f"""INSERT INTO development_logbook(
                 recorded_at,event_type,actor,repository,branch,commit_sha,
                 deployment_id,workflow_run_id,status,details
-            ) VALUES(?,?,?,?,?,?,?,?,?,?) RETURNING id""",
+            ) VALUES(?,?,?,?,?,?,?,?,?,{details_placeholder}) RETURNING id""",
             (now, entry.event_type, entry.actor, entry.repository, entry.branch,
              entry.commit_sha, entry.deployment_id, entry.workflow_run_id,
              entry.status, json.dumps(entry.details, ensure_ascii=False)),
