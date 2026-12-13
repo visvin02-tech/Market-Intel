@@ -284,7 +284,7 @@ def run_ingestion():
     output = {"started_at": now_utc().isoformat(), "sources": [], "errors": []}
     try:
         rows, meta = _nse_bhavcopy(day)
-        meta.update(_upsert_bars(rows))
+        meta.update(_upsert_bars(rows, dataset_class="post_cutoff_monitoring"))
         output["sources"].append(meta)
     except Exception as exc:
         output["errors"].append({"source": "NSE_BHAVCOPY", "error": str(exc)})
@@ -305,7 +305,7 @@ def run_ingestion():
                 for x in records:
                     x["exchange"] = exchange
                     x["source_url"] = x.get("source_url") or url
-                output["sources"].append({"source": env_name, **_upsert_bars(records)})
+                output["sources"].append({"source": env_name, **_upsert_bars(records, dataset_class="post_cutoff_monitoring")})
             else:
                 records = raw.get("items", [])
                 for x in records:
@@ -322,17 +322,24 @@ class NSEHistoryRequest(BaseModel):
     start_date: str
     end_date: str
     max_sessions: int = Field(default=10, ge=1, le=30)
+    dataset_class: Literal["historical_validation_dataset", "post_cutoff_monitoring"] = "historical_validation_dataset"
 
 @router.post("/ingest/nse-history")
 def ingest_nse_history(req: NSEHistoryRequest):
     """Bounded historical bhavcopy backfill; repeat with the next date window."""
     start, end = date.fromisoformat(_parse_date(req.start_date)), date.fromisoformat(_parse_date(req.end_date))
+    cutoff = date(2026, 11, 11)
     if start >= end or (end-start).days > 365:
         raise HTTPException(422, "Choose an ordered date range no longer than 366 calendar days.")
     if end > date.today():
         raise HTTPException(422, "Historical backfill end_date cannot be in the future.")
+    if req.dataset_class == "historical_validation_dataset" and end > cutoff:
+        raise HTTPException(422, "Historical validation backfill must end on or before 2026-11-11.")
+    if req.dataset_class == "post_cutoff_monitoring" and start <= cutoff:
+        raise HTTPException(422, "Post-cutoff monitoring must start after 2026-11-11.")
     output = {"exchange": "NSE", "requested_start": start.isoformat(),
-              "requested_end": end.isoformat(), "days_checked": 0,
+              "requested_end": end.isoformat(), "dataset_class": req.dataset_class,
+              "adjustment_status": "RAW_UNADJUSTED", "days_checked": 0,
               "trading_days_attempted": 0, "rows_ingested": 0, "errors": []}
     day = start
     while day <= end and output["trading_days_attempted"] < req.max_sessions:
@@ -340,7 +347,7 @@ def ingest_nse_history(req: NSEHistoryRequest):
             output["trading_days_attempted"] += 1
             try:
                 rows, meta = _nse_bhavcopy(day)
-                saved = _upsert_bars(rows)
+                saved = _upsert_bars(rows, dataset_class=req.dataset_class)
                 output["rows_ingested"] += saved["accepted_rows"]
             except Exception as exc:
                 output["errors"].append({"date": day.isoformat(), "reason": str(exc)})
@@ -358,7 +365,15 @@ def exchange_health():
         _init(c, pg)
         bars = c.execute("SELECT COUNT(*) AS n FROM mi_exchange_bars").fetchone()["n"]
         ev = c.execute("SELECT COUNT(*) AS n FROM mi_exchange_evidence").fetchone()["n"]
+        quality = c.execute("""SELECT
+            COALESCE(SUM(CASE WHEN adjustment_status='RAW_UNADJUSTED' THEN 1 ELSE 0 END),0) AS raw_unadjusted_rows,
+            COALESCE(SUM(CASE WHEN adjustment_status='ADJUSTED_TOTAL_RETURN'
+                AND adjusted_close IS NOT NULL AND adjustment_manifest_sha256<>'' THEN 1 ELSE 0 END),0) AS adjusted_total_return_rows,
+            COALESCE(SUM(CASE WHEN dataset_class='historical_validation_dataset' THEN 1 ELSE 0 END),0) AS historical_validation_rows,
+            COALESCE(SUM(CASE WHEN dataset_class='post_cutoff_monitoring' THEN 1 ELSE 0 END),0) AS post_cutoff_monitoring_rows
+            FROM mi_exchange_bars""").fetchone()
         return {"status": "implemented", "bar_rows": bars, "evidence_rows": ev,
+                "data_quality": dict(quality), "schema_version": 4,
                 "database": "PostgreSQL" if pg else "SQLite_EPHEMERAL_NOT_PRODUCTION_SAFE",
                 "nse_bhavcopy": "official EOD full-bhavcopy connector",
                 "bse_feed": "authorized JSON adapter " + ("configured" if os.getenv("MARKETINTEL_BSE_EOD_JSON_URL") else "NOT_CONFIGURED"),
@@ -387,7 +402,10 @@ def _bars(exchange, symbol, start, end):
     c, pg = _db()
     try:
         _init(c, pg)
-        q = _sql(pg, "SELECT trade_date,open,high,low,close,volume FROM mi_exchange_bars WHERE exchange=? AND symbol=? AND trade_date>=? AND trade_date<=? ORDER BY trade_date")
+        q = _sql(pg, """SELECT trade_date,open,high,low,close,volume,source_url,dataset_class,
+            adjustment_status,adjustment_manifest_sha256,adjusted_open,adjusted_high,adjusted_low,adjusted_close
+            FROM mi_exchange_bars WHERE exchange=? AND symbol=? AND trade_date>=? AND trade_date<=?
+            ORDER BY trade_date""")
         return [dict(r) for r in c.execute(q, (exchange, symbol, start, end)).fetchall()]
     finally:
         c.close()
