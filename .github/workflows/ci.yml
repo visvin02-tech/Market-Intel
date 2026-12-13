@@ -1,5 +1,6 @@
 name: MarketIntel three-barrier recovery checks
 # Final-status output aggregation uses bracket notation for hyphenated job IDs.
+# Research parser tests use requirements-test.txt (pandas, requests, scikit-learn).
 on:
   push:
     branches: [main]
