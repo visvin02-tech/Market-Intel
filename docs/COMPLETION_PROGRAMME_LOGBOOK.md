@@ -265,3 +265,11 @@ This section supersedes earlier baseline statements where explicitly noted; earl
 - PR #63 passed three-barrier CI #270 / `49075001166` and merged as `a5e1373bd5642ca9a7d842bf691919470fc89890`; main tournament workflow now has full 2020-01-01–2026-11-11 cutoff and environment capture. PR #60's non-cancelling concurrency fix is also merged.
 - PR #64 (`marketintel-free-only-tournament-current-main-20261213`, current head `a7146f70a4f133f824eaeacd4ff7f957ebf1225a`) rebases free-only research scripts/tests onto current main. Three-barrier run #`49075211671`: Barrier 1 PASS; Barrier 2 IN_PROGRESS; Barrier 3 pending. Full tournament workflow run #59 / `49075233458` is PENDING with no jobs yet; it is configured for 2020–2026 and non-cancelling concurrency. No fresh tournament artifact exists yet. PR #64 remains open/unmerged.
 - **Outcome:** historical ingestion safely blocked by missing Actions auth; current-main 2020–2026 tournament launched but pending; predictive edge, adjusted total-return data, PIT macro/fundamentals, evidence-derived decision engine, intelligence E2E, forecast service auth, public network review and independent encrypted offsite backup remain unaccepted. Keep RESEARCH ONLY / NO TRADE.
+
+
+## 17. PR #64 current-head validation — 2026-12-13 06:10–06:12 UTC / 11:40–11:42 IST
+
+- PR #64 current head `a7146f70a4f133f824eaeacd4ff7f957ebf1225a` has a fresh three-barrier run #`49075233435`: Barrier 1 SUCCESS, Barrier 2 SUCCESS, Barrier 3 IN_PROGRESS. This is the acceptance run for the corrected HAR-RV documentation and current-main branch.
+- The earlier run #`49075211671` is still in progress against superseded head `9ea4caddfcf8829f4622ccc7776e80c1b640a572`; do not use it as current-head acceptance.
+- Full tournament run #59 / `49075233458` remains PENDING with no jobs/artifacts. It is using current head `a7146f70a4f133f824eaeacd4ff7f957ebf1225a` and base workflow window 2020-01-01–2026-11-11 with non-cancelling concurrency.
+- **Outcome:** current-head CI partial PASS; tournament still pending; no fresh dataset/model scorecard artifact; no model promotion.
