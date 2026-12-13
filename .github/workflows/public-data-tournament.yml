@@ -16,6 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   collect-and-benchmark:
+    if: hashFiles('scripts/public_data_tournament.py') != ''
     runs-on: ubuntu-latest
     timeout-minutes: 299
     steps:
