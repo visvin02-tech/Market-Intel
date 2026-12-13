@@ -60,6 +60,22 @@ def _init(c, pg):
       adjustment_status TEXT NOT NULL, validation_status TEXT NOT NULL,
       as_of_date TEXT NOT NULL, created_at TEXT NOT NULL, details TEXT NOT NULL)""")
     if pg:
+        c.execute("""CREATE OR REPLACE FUNCTION mi_reject_manifest_mutation() RETURNS trigger
+            LANGUAGE plpgsql AS $ BEGIN RAISE EXCEPTION 'mi_data_manifests is append-only'; END; $""")
+        c.execute("DROP TRIGGER IF EXISTS mi_data_manifests_no_update ON mi_data_manifests")
+        c.execute("DROP TRIGGER IF EXISTS mi_data_manifests_no_delete ON mi_data_manifests")
+        c.execute("""CREATE TRIGGER mi_data_manifests_no_update BEFORE UPDATE ON mi_data_manifests
+            FOR EACH ROW EXECUTE FUNCTION mi_reject_manifest_mutation()""")
+        c.execute("""CREATE TRIGGER mi_data_manifests_no_delete BEFORE DELETE ON mi_data_manifests
+            FOR EACH ROW EXECUTE FUNCTION mi_reject_manifest_mutation()""")
+    else:
+        c.execute("""CREATE TRIGGER IF NOT EXISTS mi_data_manifests_no_update
+            BEFORE UPDATE ON mi_data_manifests BEGIN
+            SELECT RAISE(ABORT, 'mi_data_manifests is append-only'); END""")
+        c.execute("""CREATE TRIGGER IF NOT EXISTS mi_data_manifests_no_delete
+            BEFORE DELETE ON mi_data_manifests BEGIN
+            SELECT RAISE(ABORT, 'mi_data_manifests is append-only'); END""")
+    if pg:
         existing = {r["column_name"] for r in c.execute(
             "SELECT column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='mi_exchange_bars'"
         ).fetchall()}
