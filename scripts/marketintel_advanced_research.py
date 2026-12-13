@@ -332,7 +332,8 @@ def main():
         "company_feeds":"NSE official JSON feeds attempted on both nseindia.com and nseindia.in; publication timestamps retained in raw payload.",
         "intraday":"No authorised open intraday dataset has passed provenance/terms review; Yahoo hourly data is not used.",
         "HAR_RV":"Computed from hourly squared log returns only where hourly observations exist; no EOD proxy is mislabeled as true intraday RV."},
-      "symbol_universe_selection":"Top three by 2024 median volume, frozen before the 2025-2026 test period.",\n      "not_promoted_to_production":True}
+      "symbol_universe_selection":"Top three by 2024 median volume, frozen before the 2025-2026 test period.",
+      "not_promoted_to_production":True}
     (OUT/"dataset_readiness_manifest.json").write_text(json.dumps(manifest,indent=2))
     print(json.dumps({"fo":aux,"pages":pages,"company":company,"intraday":intraday,"har":har,"models":models},indent=2))
 
