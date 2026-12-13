@@ -8,6 +8,7 @@ from fastapi import HTTPException
 def _load_main(monkeypatch, tmp_path):
     monkeypatch.setenv("MARKETINTEL_DB", str(tmp_path / "marketintel-logbook-test.db"))
     monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("MARKETINTEL_ENABLE_PROGRAMME_LOGBOOK", "true")
     import main
     return importlib.reload(main)
 
