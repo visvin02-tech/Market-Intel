@@ -102,3 +102,33 @@ def test_adjusted_stored_decision_remains_non_executable(monkeypatch):
     assert result["execution_eligible"] is False
     assert result["data_provenance"]["provenance_verified"] is True
 
+def test_adjustment_manifest_registry_requires_verified_status(monkeypatch, tmp_path):
+    db = tmp_path / "manifest.sqlite"
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("MARKETINTEL_DB", str(db))
+    exchange_intelligence._upsert_bars([{
+        "exchange": "NSE", "symbol": "TEST", "trade_date": "2026-01-02",
+        "open": 100.0, "high": 102.0, "low": 99.0, "close": 101.0,
+        "volume": 1000, "source_url": "https://nsearchives.nseindia.com/test.csv",
+        "dataset_class": "historical_validation_dataset",
+    }])
+    manifest = "c" * 64
+    conn, _ = exchange_intelligence._db()
+    try:
+        conn.execute("""INSERT INTO mi_data_manifests
+            (manifest_sha256,source,dataset_class,adjustment_status,validation_status,as_of_date,created_at,details)
+            VALUES(?,?,?,?,?,?,?,?)""",
+            (manifest,"official NSE + validated CA","historical_validation_dataset",
+             "ADJUSTED_TOTAL_RETURN","PENDING","2026-11-11","2026-12-13T00:00:00Z","{}"))
+        conn.commit()
+    finally:
+        conn.close()
+    assert exchange_intelligence.verify_adjustment_manifest(manifest) is False
+    conn, _ = exchange_intelligence._db()
+    try:
+        conn.execute("UPDATE mi_data_manifests SET validation_status='VERIFIED' WHERE manifest_sha256=?", (manifest,))
+        conn.commit()
+    finally:
+        conn.close()
+    assert exchange_intelligence.verify_adjustment_manifest(manifest) is True
+
