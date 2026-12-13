@@ -8,7 +8,7 @@ Use the existing PostgreSQL table development_logbook as the canonical runtime d
 A live production audit reported PostgreSQL connected, migration version 1, development_logbook present and seven existing entries. The table has an append-only guard. The new API exposes the existing entries without changing or deleting them.
 
 ## Schema and migration
-- Migration version: 2.
+- Migration version: 3 (canonical development logbook). Version 2 remains the legacy hash-chained programme logbook migration.
 - Existing table: development_logbook.
 - Fields: recorded_at, event_type, actor, repository, branch, commit_sha, deployment_id, workflow_run_id, status, details.
 - PostgreSQL details use JSONB; SQLite is used only for isolated tests.
