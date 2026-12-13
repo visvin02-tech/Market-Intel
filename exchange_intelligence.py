@@ -319,7 +319,16 @@ def exchange_health():
         _init(c, pg)
         bars = c.execute("SELECT COUNT(*) AS n FROM mi_exchange_bars").fetchone()["n"]
         ev = c.execute("SELECT COUNT(*) AS n FROM mi_exchange_evidence").fetchone()["n"]
+        db_size_bytes = None
+        if pg:
+            try:
+                db_size_bytes = int(c.execute(
+                    "SELECT pg_database_size(current_database()) AS n"
+                ).fetchone()["n"])
+            except Exception:
+                db_size_bytes = None
         return {"status": "implemented", "bar_rows": bars, "evidence_rows": ev,
+                "database_size_bytes": db_size_bytes,
                 "database": "PostgreSQL" if pg else "SQLite_EPHEMERAL_NOT_PRODUCTION_SAFE",
                 "nse_bhavcopy": "official EOD full-bhavcopy connector",
                 "bse_feed": "authorized JSON adapter " + ("configured" if os.getenv("MARKETINTEL_BSE_EOD_JSON_URL") else "NOT_CONFIGURED"),
