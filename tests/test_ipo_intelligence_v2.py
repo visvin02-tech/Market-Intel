@@ -63,7 +63,10 @@ def test_walk_forward_needs_minimum_sample():
     out=walk_forward_validation({"observations":[]})
     assert out["status"]=="INSUFFICIENT_SAMPLE"
 
-def test_decision_engine_fails_closed_without_approved_calibration():
+def test_decision_engine_fails_closed_without_approved_calibration(monkeypatch):
+    monkeypatch.delenv("MARKETINTEL_IPO_MODEL_STATUS",raising=False)
+    monkeypatch.delenv("MARKETINTEL_IPO_MODEL_VERSION",raising=False)
+    monkeypatch.delenv("MARKETINTEL_IPO_MODEL_VALIDATION_REF",raising=False)
     from ipo_intelligence_v2 import DecisionRequest, SourceObservation, ipo_decision
     now=datetime.now(timezone.utc)
     factors=["business_quality","financial_quality","valuation","governance","issue_structure","demand_and_positioning","listing_gain_setup"]
@@ -75,7 +78,7 @@ def test_decision_engine_fails_closed_without_approved_calibration():
         document_hash="b"*64,capture_status="CLAIM_REVIEWED",rights_status="LICENSED"))
     req=DecisionRequest(company="Demo IPO",stage="UPCOMING",issue_price_high=100,lot_size=100,capital_inr=15000,
       scores={k:4 for k in ["business_quality","financial_quality","valuation","governance","issue_structure","demand_and_positioning","listing_gain_setup"]},
-      evidence=evidence)
+      evidence=evidence,model_validation_status="APPROVED")
     out=ipo_decision(req)
     assert out["recommendation"]=="PROVISIONAL — NO APPLY SIGNAL"
     assert out["live_market_price_required"] is False
