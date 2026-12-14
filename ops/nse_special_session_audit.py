@@ -37,6 +37,23 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def fetch_official(parser, session, day):
+    attempts = (
+        ("FULL_BHAVCOPY", parser.NSE_FULL.format(d=day.strftime("%d%m%Y"))),
+        ("UDIFF", parser.NSE_UDIFF.format(d=day.strftime("%Y%m%d"))),
+        ("LEGACY", parser.NSE_LEGACY.format(year=day.year, month=day.strftime("%b").upper(), day=day.strftime("%d"))),
+    )
+    errors = []
+    for source, url in attempts:
+        try:
+            raw = parser.get_bytes(session, url)
+            frame = parser.parse_nse(raw, day, source)
+            return frame, source, _sha256(raw)
+        except Exception as exc:
+            errors.append(type(exc).__name__)
+    raise RuntimeError("All official NSE archive variants failed: " + ",".join(errors))
+
+
 def run_audit(output_dir: Path) -> dict:
     import duckdb
 
@@ -72,12 +89,12 @@ def run_audit(output_dir: Path) -> dict:
             for day in candidate_dates():
                 record = {"date": day.isoformat(), "weekend": day.weekday() >= 5}
                 try:
-                    official = parser.fetch_bhav(session, day)
+                    official, source_name, source_hash = fetch_official(parser, session, day)
                     raw_rows = official[["symbol","series","open","high","low","close","volume"]].to_dict("records")
                     record["official_status"] = "HTTP_FETCH_AND_PARSE_PASS"
-                    record["official_source"] = str(official["source"].iloc[0]) if len(official) else "EMPTY"
+                    record["official_source"] = source_name
+                    record["official_source_sha256"] = source_hash
                     record["official_rows"] = len(raw_rows)
-                    source_bytes_hash = None
                     official_map = {
                         (str(row["symbol"]).strip().upper(), str(row["series"]).strip().upper()): row
                         for row in raw_rows
@@ -125,13 +142,18 @@ def run_audit(output_dir: Path) -> dict:
         for day in candidate_dates() if day.weekday() >= 5
     )
     gtlinfra = next((r for r in records if r["date"] == "2020-07-13"), {})
+    all_ohlc_match = all(row.get("ohlc_mismatches", 0) == 0 for row in records if row.get("official_status") == "HTTP_FETCH_AND_PARSE_PASS")
+    all_volume_match = all(row.get("volume_mismatches", 0) == 0 for row in records if row.get("official_status") == "HTTP_FETCH_AND_PARSE_PASS")
     report = {
         "dataset_revision": DATASET_REVISION,
         "candidate_dates": list(CANDIDATE_DATES),
         "records": records,
         "weekend_sessions_verified_from_official_archive": weekend_pass,
         "gtlinfra_2020_07_13_volume_match": gtlinfra.get("gtlinfra_volume_match"),
-        "status": "PASS" if weekend_pass and gtlinfra.get("official_status") == "HTTP_FETCH_AND_PARSE_PASS" else "PARTIAL",
+        "all_ohlc_match": all_ohlc_match,
+        "all_volume_match": all_volume_match,
+        "volume_data_status": "PASS" if all_volume_match else "PARTIAL",
+        "status": "PASS" if weekend_pass and all_ohlc_match and all_volume_match else "PARTIAL",
         "raw_data_policy": "No raw source file or row-level record is written to the artifact; only aggregate counts and mismatch flags are retained.",
         "source_rights": "Official NSE public archive used for internal verification only; no raw data redistribution.",
     }
@@ -144,8 +166,8 @@ def run_audit(output_dir: Path) -> dict:
                 "date","weekend","official_status","official_source","official_rows","tejhq_rows",
                 "matched_keys","official_only_keys","tejhq_only_keys","ohlc_mismatches","volume_mismatches","status"
             )) + "\n")
-    if not weekend_pass or gtlinfra.get("official_status") != "HTTP_FETCH_AND_PARSE_PASS":
-        raise RuntimeError("Official NSE special-session or volume-source audit incomplete; inspect aggregate report")
+    if not weekend_pass or gtlinfra.get("official_status") != "HTTP_FETCH_AND_PARSE_PASS" or not all_ohlc_match:
+        raise RuntimeError("Official NSE source retrieval or OHLC reconciliation incomplete; inspect aggregate report")
     return report
 
 
