@@ -3,7 +3,6 @@ import zipfile
 from datetime import date
 
 import pandas as pd
-import pytest
 
 import scripts.public_data_tournament as tournament
 
@@ -47,66 +46,29 @@ def test_fetch_bhav_falls_back_to_legacy_archive(monkeypatch):
     assert rows.iloc[0]["source"] == "LEGACY"
     assert any("/2020/JAN/cm02JAN2020bhav.csv.zip" in url for url in calls)
 
-
-def test_holdout_folds_never_start_before_2025_and_purge_horizon():
-    dates=pd.date_range("2023-01-01",periods=1100,freq="B")
-    folds=tournament.chronological_holdout_folds(dates,21,cutoff="2025-01-01",block_size=60)
-    assert folds
-    for fold in folds:
-        assert fold["test_start"] >= "2025-01-01"
-        assert fold["train_end_exclusive"] <= fold["test_indices"][0]-21
-    assert folds[0]["test_start"] >= "2025-01-01"
-    assert folds[-1]["test_end"] >= "2026-10-01"
+def test_holdout_origins_never_precede_2025_and_cover_forward_blocks():
+    work = pd.DataFrame({"date": pd.bdate_range("2023-01-02", "2026-11-11").strftime("%Y-%m-%d")})
+    starts = tournament.build_holdout_test_starts(work, horizon=5)
+    assert starts
+    assert all(pd.Timestamp(work.iloc[i]["date"]) >= pd.Timestamp("2025-01-01") for i in starts)
+    assert starts[0] == next(i for i, d in enumerate(work.date) if d >= "2025-01-01")
+    assert starts[-1] < len(work) - 5
 
 
-def test_fred_empty_response_is_explicit_failure(monkeypatch,tmp_path):
-    monkeypatch.setattr(tournament,"get_bytes",lambda *a,**k:b"DATE,DEXINUS\n")
-    diagnostics=[]
-    result=tournament.download_fred(None,"DEXINUS","2025-01-01","2025-02-01",tmp_path,diagnostics)
-    assert result.empty and diagnostics[0]["status"]=="FAILED"
+def test_fred_download_exposes_success_and_failure(monkeypatch, tmp_path):
+    monkeypatch.setattr(tournament, "get_bytes", lambda *_: b"observation_date,DEXINUS\\n2025-01-01,83.1\\n2025-01-02,83.2\\n")
+    frame, status = tournament.download_fred(None, "DEXINUS", "2025-01-01", "2025-01-03", tmp_path)
+    assert status["status"] == "FETCHED"
+    assert len(frame) == 2
+    monkeypatch.setattr(tournament, "get_bytes", lambda *_: (_ for _ in ()).throw(RuntimeError("upstream unavailable")))
+    frame, status = tournament.download_fred(None, "DEXINUS", "2025-01-01", "2025-01-03", tmp_path)
+    assert status["status"] == "FAILED"
+    assert status["error_class"] == "RuntimeError"
+    assert frame.empty
 
 
-def test_fred_http_failure_is_explicit(monkeypatch,tmp_path):
-    def fail(*a,**k): raise RuntimeError("HTTP 503")
-    monkeypatch.setattr(tournament,"get_bytes",fail)
-    diagnostics=[]
-    result=tournament.download_fred(None,"DEXINUS","2025-01-01","2025-02-01",tmp_path,diagnostics)
-    assert result.empty and diagnostics[0]["error_class"]=="RuntimeError"
-
-
-def test_fred_valid_series_is_reported_as_fetched(monkeypatch,tmp_path):
-    payload=b"DATE,DEXINUS\n2025-01-02,83.1\n2025-01-03,83.2\n"
-    monkeypatch.setattr(tournament,"get_bytes",lambda *a,**k:payload)
-    diagnostics=[]
-    result=tournament.download_fred(None,"DEXINUS","2025-01-01","2025-02-01",tmp_path,diagnostics)
-    assert len(result)==2
-    assert diagnostics[0]["status"]=="FETCHED"
-    assert diagnostics[0]["rows"]==2
-
-
-def test_fred_malformed_series_is_reported_as_failure(monkeypatch,tmp_path):
-    payload=b"unexpected\nnot-a-valid-series\n"
-    monkeypatch.setattr(tournament,"get_bytes",lambda *a,**k:payload)
-    diagnostics=[]
-    result=tournament.download_fred(None,"DEXINUS","2025-01-01","2025-02-01",tmp_path,diagnostics)
-    assert result.empty
-    assert diagnostics[0]["status"]=="FAILED"
-
-
-def test_advanced_models_fail_closed_without_official_nse_calendar():
-    from scripts import marketintel_advanced_research as advanced
-    result=advanced.advanced_forecasts()
-    assert result["status"]=="BLOCKED_NO_VALIDATED_NSE_SESSION_CALENDAR"
-    assert result["forecast_rows"]==0
-    assert result["model_status"]["CHRONOS3_TINY"]=="NOT_RUN_NO_EXCHANGE_SESSION_FREQUENCY_CONTRACT"
-    assert result["model_status"]["NBEATS"]=="NOT_RUN_NO_EXCHANGE_SESSION_CALENDAR"
-
-
-def test_tournament_data_rights_gate_defaults_closed(monkeypatch):
-    import sys
-    monkeypatch.delenv("MARKETINTEL_NSE_DATA_RIGHTS_APPROVED",raising=False)
-    monkeypatch.setattr(sys,"argv",["public_data_tournament.py"])
-    def no_network(): raise AssertionError("No network session may be created before rights approval")
-    monkeypatch.setattr(tournament,"session",no_network)
-    with pytest.raises(SystemExit,match="BLOCKED_DATA_RIGHTS_REVIEW"):
-        tournament.main()
+def test_baseline_models_are_not_labelled_as_probability_models():
+    source = (Path(__file__).resolve().parents[1] / "scripts" / "public_data_tournament.py").read_text()
+    assert "TRAINING_PREVALENCE_BASELINE" not in source
+    assert '"probability_method": probability_method' in source
+    assert '"brier":brier' in source

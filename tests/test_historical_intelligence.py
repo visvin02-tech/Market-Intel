@@ -44,6 +44,8 @@ def test_historical_decision_returns_horizon_outputs_without_fabricated_probabil
     assert set(data["horizon_decisions"]) == {"SHORT", "MID", "LONG"}
     assert data["policy"]["probabilities_fabricated"] is False
     assert data["policy"]["orders_placed"] is False
+    assert data["trade_permission"] == "NO_TRADE"
+    assert data["execution_eligible"] is False
     assert data["as_of"] == bars[-1]["timestamp"]
 
 
