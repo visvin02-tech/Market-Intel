@@ -3,6 +3,7 @@ import zipfile
 from datetime import date
 
 import pandas as pd
+import pytest
 
 import scripts.public_data_tournament as tournament
 
@@ -99,3 +100,13 @@ def test_advanced_models_fail_closed_without_official_nse_calendar():
     assert result["forecast_rows"]==0
     assert result["model_status"]["CHRONOS3_TINY"]=="NOT_RUN_NO_EXCHANGE_SESSION_FREQUENCY_CONTRACT"
     assert result["model_status"]["NBEATS"]=="NOT_RUN_NO_EXCHANGE_SESSION_CALENDAR"
+
+
+def test_tournament_data_rights_gate_defaults_closed(monkeypatch):
+    import sys
+    monkeypatch.delenv("MARKETINTEL_NSE_DATA_RIGHTS_APPROVED",raising=False)
+    monkeypatch.setattr(sys,"argv",["public_data_tournament.py"])
+    def no_network(): raise AssertionError("No network session may be created before rights approval")
+    monkeypatch.setattr(tournament,"session",no_network)
+    with pytest.raises(SystemExit,match="BLOCKED_DATA_RIGHTS_REVIEW"):
+        tournament.main()
