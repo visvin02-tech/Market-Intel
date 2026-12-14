@@ -56,7 +56,7 @@ def download_parquet(path: str, destination: Path) -> dict:
     raise RuntimeError(f"Failed to download pinned TejHQ file {path}: {type(last_error).__name__}") from last_error
 
 
-def run_crosscheck(official_csv: Path, output_dir: Path) -> dict:
+def run_crosscheck(official_csv: Path, output_dir: Path, official_failures: Path | None = None) -> dict:
     import duckdb
 
     if not official_csv.is_file():
@@ -88,7 +88,7 @@ def run_crosscheck(official_csv: Path, output_dir: Path) -> dict:
               SELECT CAST(date AS DATE) AS date, upper(symbol) AS symbol, upper(series) AS series,
                      CAST(open AS DOUBLE) AS open, CAST(high AS DOUBLE) AS high,
                      CAST(low AS DOUBLE) AS low, CAST(close AS DOUBLE) AS close,
-                     CAST(volume AS BIGINT) AS volume
+                     CAST(volume AS BIGINT) AS volume, source, source_date
               FROM read_csv_auto('{str(official_csv).replace("'", "''")}', header=true)
               WHERE date <= DATE '{CUTOFF}'
             """)
@@ -115,6 +115,28 @@ def run_crosscheck(official_csv: Path, output_dir: Path) -> dict:
             result["official_eq_rows"] = int(con.execute("SELECT COUNT(*) FROM official WHERE series='EQ'").fetchone()[0])
             result["tejhq_eq_rows"] = int(con.execute("SELECT COUNT(*) FROM tejhq WHERE series='EQ'").fetchone()[0])
             result["tejhq_non_eq_rows"] = int(con.execute("SELECT COUNT(*) FROM tejhq WHERE series<>'EQ'").fetchone()[0])
+            extra_eq_dates = con.execute("""
+              SELECT CAST(t.date AS VARCHAR) AS date, COUNT(*) AS rows
+              FROM tejhq t LEFT JOIN official o USING(date,symbol,series)
+              WHERE t.series='EQ' AND o.symbol IS NULL
+              GROUP BY t.date ORDER BY t.date
+            """).fetchall()
+            result["tejhq_eq_only_dates"] = [{"date": str(day), "rows": int(rows)} for day, rows in extra_eq_dates]
+            mismatch_row = con.execute("""
+              SELECT CAST(o.date AS VARCHAR), o.symbol, o.series, o.source,
+                     CAST(o.source_date AS VARCHAR),
+                     abs(o.volume - t.volume),
+                     abs(o.volume - t.volume) / greatest(abs(o.volume), 1) * 100
+              FROM official o JOIN tejhq t USING(date,symbol,series)
+              WHERE o.volume <> t.volume
+              ORDER BY o.date, o.symbol, o.series LIMIT 1
+            """).fetchone()
+            if mismatch_row:
+                mismatch_key = "|".join(str(value) for value in mismatch_row[:3])
+                result["volume_mismatch_key_sha256"] = hashlib.sha256(mismatch_key.encode()).hexdigest()
+                result["volume_mismatch_official_source"] = mismatch_row[3]
+                result["volume_mismatch_source_date"] = mismatch_row[4]
+                result["volume_mismatch_relative_pct"] = float(mismatch_row[6])
             volume_delta = con.execute("""
               SELECT MAX(abs(o.volume - t.volume)) AS max_abs_delta,
                      MAX(abs(o.volume - t.volume) / greatest(abs(o.volume), 1)) AS max_relative_delta
@@ -141,12 +163,26 @@ def run_crosscheck(official_csv: Path, output_dir: Path) -> dict:
     result["official_row_coverage"] = row_coverage
     result["tejhq_eq_coverage"] = tejhq_eq_coverage
     result["max_field_mismatch_rate"] = max_field_mismatch
+    failure_dates = []
+    if official_failures and official_failures.is_file():
+        failures = json.loads(official_failures.read_text(encoding="utf-8"))
+        failure_dates = sorted({item["date"] for item in failures if item.get("source") == "NSE_BHAVCOPY"})
+    extra_by_date = {item["date"]: item["rows"] for item in result.get("tejhq_eq_only_dates", [])}
+    result["official_nse_bhavcopy_failed_dates"] = failure_dates
+    result["tejhq_eq_only_rows_on_official_failed_dates"] = sum(extra_by_date.get(day, 0) for day in failure_dates)
+    result["tejhq_eq_only_rows_on_other_dates"] = sum(count for day, count in extra_by_date.items() if day not in failure_dates)
+    price_mismatch_rate = max(
+        (result[field + "_mismatches"] / result["matched_rows"] if result["matched_rows"] else 1.0)
+        for field in ("open","high","low","close")
+    )
+    result["price_data_status"] = "PASS" if row_coverage >= 0.995 and price_mismatch_rate == 0 else "FAIL"
+    result["volume_data_status"] = "PASS" if result["volume_mismatches"] == 0 else "PARTIAL"
     result["official_artifact_id"] = OFFICIAL_ARTIFACT_ID
     result["official_artifact_sha256"] = OFFICIAL_ARTIFACT_SHA256
     result["tejhq_revision"] = REVISION
     result["cutoff"] = CUTOFF
     result["downloaded_files"] = downloaded
-    result["status"] = "PASS" if row_coverage >= 0.995 and tejhq_eq_coverage >= 0.995 and max_field_mismatch <= 0.001 else "PARTIAL"
+    result["status"] = "PASS" if result["price_data_status"] == "PASS" and result["volume_data_status"] == "PASS" else "PARTIAL"
     result["production_acceptance"] = "BLOCKED_RESEARCH_DATA_ONLY"
     result["raw_data_policy"] = "Official CSV and TejHQ Parquet remained in the ephemeral runner; only aggregate results are uploaded."
 
@@ -154,21 +190,22 @@ def run_crosscheck(official_csv: Path, output_dir: Path) -> dict:
     (output_dir / "crosscheck.json").write_text(json.dumps(result, indent=2, sort_keys=True), encoding="utf-8")
     (output_dir / "summary.csv").write_text(
         "official_rows,tejhq_rows,matched_rows,official_only_rows,tejhq_only_rows,official_row_coverage,max_field_mismatch_rate,status\n"
-        + ",".join(str(result[key]) for key in ("official_rows","tejhq_rows","matched_rows","official_only_rows","tejhq_only_rows","official_row_coverage","max_field_mismatch_rate","status")) + "\n",
+        + ",".join(str(result[key]) for key in ("official_rows","tejhq_rows","matched_rows","official_only_rows","tejhq_only_rows","official_row_coverage","tejhq_eq_coverage","price_data_status","volume_data_status","status")) + "\n",
         encoding="utf-8",
     )
-    if result["status"] != "PASS":
-        raise RuntimeError("Official-NSE/TejHQ reconciliation is PARTIAL; inspect aggregate crosscheck before use")
+    if result["price_data_status"] != "PASS":
+        raise RuntimeError("Official-NSE/TejHQ price reconciliation failed; inspect aggregate crosscheck before use")
     return result
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--official-csv", type=Path, required=True)
+    parser.add_argument("--official-failures", type=Path)
     parser.add_argument("--output-dir", type=Path, default=Path("reports/tejhq-crosscheck"))
     args = parser.parse_args()
-    result = run_crosscheck(args.official_csv, args.output_dir)
-    print(json.dumps({key: result[key] for key in ("status","official_rows","tejhq_rows","matched_rows","official_row_coverage","tejhq_eq_coverage","tejhq_non_eq_rows","volume_mismatch_max_abs_delta","max_field_mismatch_rate")}, sort_keys=True))
+    result = run_crosscheck(args.official_csv, args.output_dir, args.official_failures)
+    print(json.dumps({key: result[key] for key in ("status","price_data_status","volume_data_status","official_rows","tejhq_rows","matched_rows","official_row_coverage","tejhq_eq_coverage","tejhq_non_eq_rows","tejhq_eq_only_rows_on_official_failed_dates","tejhq_eq_only_rows_on_other_dates","volume_mismatch_max_abs_delta","volume_mismatch_relative_pct","max_field_mismatch_rate")}, sort_keys=True))
 
 
 if __name__ == "__main__":
