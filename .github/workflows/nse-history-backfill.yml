@@ -7,6 +7,11 @@ on:
       - ".github/workflows/nse-history-backfill.yml"
   workflow_dispatch:
     inputs:
+      source_rights_approved:
+        description: "Confirm written authorization for automated NSE data access and permitted use"
+        required: true
+        type: boolean
+        default: false
       mode:
         description: "Historical backfill or recent EOD monitoring"
         type: choice
@@ -35,6 +40,7 @@ permissions:
   id-token: write
 jobs:
   ingest:
+    if: vars.NSE_DATA_AUTOMATION_AUTHORIZED == 'true' && vars.NSE_DATA_AUTHORIZATION_REFERENCE != '' && (github.event_name != 'workflow_dispatch' || inputs.source_rights_approved == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
