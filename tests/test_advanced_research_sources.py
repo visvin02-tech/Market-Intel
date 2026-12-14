@@ -25,3 +25,10 @@ def test_advanced_research_contains_no_yahoo_fallback_or_provider_reference():
     source = (Path(__file__).resolve().parents[1] / "scripts" / "marketintel_advanced_research.py").read_text().lower()
     assert "yahoo" not in source
     assert "yfinance" not in source
+
+def test_deep_models_use_regular_session_clock_without_fabricating_exchange_bars():
+    source = (Path(__file__).resolve().parents[1] / "scripts" / "marketintel_advanced_research.py").read_text()
+    assert 'pd.date_range("2000-01-03",periods=cut,freq="D")' in source
+    assert 'NeuralForecast(models=[instance],freq="D")' in source
+    assert "SYNTHETIC_DAILY_INDEX_OF_OBSERVED_NSE_SESSIONS" in source
+    assert 'pd.bdate_range("2000-01-03"' not in source

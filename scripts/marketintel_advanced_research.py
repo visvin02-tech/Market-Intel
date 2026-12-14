@@ -291,7 +291,7 @@ def advanced_forecasts(run_deep_models=True, max_series=None, bounded=False):
                             ]
                         for model,instance in configs:
                             try:
-                                nf=NeuralForecast(models=[instance],freq="B")
+                                nf=NeuralForecast(models=[instance],freq="D")
                                 nf.fit(df=train)
                                 fc=nf.predict()
                                 col=[c for c in fc.columns if c not in ("unique_id","ds")][0]
