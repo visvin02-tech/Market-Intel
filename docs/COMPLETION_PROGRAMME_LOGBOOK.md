@@ -344,3 +344,8 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Main production route smoke run `49209861911` PASS. It verified all nine configured main-app routes, Oregon PostgreSQL readiness/schema v3/logbook 22 rows, expected historical decision 422 INSUFFICIENT_HISTORICAL_BARS and unauthenticated write/admin routes 401. The integrated forecast-engine health route returned a transient 503 on first attempt and 200 on retry; classify as PASS_WITH_TRANSIENT_RETRY, not stable first-attempt availability.
 - Current three-barrier CI run `49216068193` exposed a dependency-wiring defect: full-suite test collection imports the new research script, but CI barriers install the application requirements without pandas. Added pandas and requests as CI-only test dependencies in all three barriers; production requirements/runtime are unchanged. Fresh exact-head CI is required.
 - Bounded tournament run `49215970728` on the pre-final probability-metric head passed compile and targeted tests and is still collecting; its scorecard is not final acceptance. Corrected latest run `49216068160` is queued behind it; no cancellation or duplicate collection.
+
+
+### Follow-up — FRED fixture regression correction
+- Current-head three-barrier run `49216161741` found one test-fixture defect: the valid FRED CSV bytes literal contained escaped backslash-n characters instead of actual newline delimiters, so pandas correctly parsed a single malformed column. Application code was not implicated.
+- Corrected the valid/empty/malformed FRED test fixture newline encoding in commit `474d5abfbe29297e029a3fba956e5ea5e0377c5c`. The run is not accepted; the corrected exact-head CI must pass all three barriers.
