@@ -21,27 +21,33 @@ jobs:
           FORECAST_BASE_URL: https://marketintel-forecast-engine.onrender.com
         run: |
           python - <<'PY'
-          import json, os, urllib.error, urllib.request
+          import json, os, time, urllib.error, urllib.request
           base=os.environ['FORECAST_BASE_URL'].rstrip('/')
-          def get(path):
-              req=urllib.request.Request(base+path,headers={'Accept':'application/json'})
-              with urllib.request.urlopen(req,timeout=20) as r:
-                  return r.status,json.loads(r.read().decode())
-          status,health=get('/health')
+          def request(path, data=None, method='GET', attempts=6):
+              last=None
+              for attempt in range(attempts):
+                  try:
+                      req=urllib.request.Request(base+path,data=data,headers={'Accept':'application/json','Content-Type':'application/json'},method=method)
+                      with urllib.request.urlopen(req,timeout=55) as response:
+                          raw=response.read(); return response.status,json.loads(raw.decode()) if raw else {}
+                  except urllib.error.HTTPError as exc:
+                      raw=exc.read()
+                      return exc.code,json.loads(raw.decode()) if raw else {}
+                  except Exception as exc:
+                      last=exc
+                      print(json.dumps({'path':path,'attempt':attempt+1,'error_class':type(exc).__name__,'error':str(exc)[:180]}),flush=True)
+                      if attempt+1<attempts: time.sleep(8)
+              raise RuntimeError(f'{path} unavailable after {attempts} bounded attempts: {type(last).__name__}: {last}')
+          status,health=request('/health')
           assert status==200 and health.get('status')=='ok',health
-          status,spec=get('/openapi.json')
+          status,spec=request('/openapi.json')
           assert status==200 and '/decision' in spec.get('paths',{}), 'decision route missing'
           assert '/forecast/technical' in spec.get('paths',{}), 'technical route missing'
-          try:
-              req=urllib.request.Request(base+'/decision',data=b'{}',headers={'Content-Type':'application/json'},method='POST')
-              urllib.request.urlopen(req,timeout=20)
-              raise AssertionError('decision route unexpectedly accepted a request')
-          except urllib.error.HTTPError as exc:
-              body=json.loads(exc.read().decode())
-              detail=body.get('detail',{})
-              assert exc.code==409 and detail.get('code')=='MODEL_DECISION_GATE_DISABLED',body
-          print(json.dumps({'health_http':status,'service':health.get('service'),'version':health.get('version'),
+          status,body=request('/decision',data=b'{}',method='POST',attempts=2)
+          detail=body.get('detail',{})
+          assert status==409 and detail.get('code')=='MODEL_DECISION_GATE_DISABLED',body
+          print(json.dumps({'health_http':200,'service':health.get('service'),'version':health.get('version'),
                             'openapi_routes':['/health','/forecast/technical','/decision'],
-                            'decision_http':409,'decision_code':'MODEL_DECISION_GATE_DISABLED',
+                            'decision_http':status,'decision_code':detail.get('code'),
                             'live_market_data':health.get('live_market_data'),'broker_execution':health.get('broker_execution')},sort_keys=True))
           PY
