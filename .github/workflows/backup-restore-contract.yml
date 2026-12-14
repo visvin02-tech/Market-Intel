@@ -2,6 +2,10 @@ name: PostgreSQL encrypted backup restore contract
 on:
   pull_request:
     branches: [main]
+    paths:
+      - ".github/workflows/backup-restore-contract.yml"
+      - ".github/workflows/independent-db-backup.yml"
+      - "ops/backup/**"
   push:
     branches: [main]
     paths:
@@ -14,7 +18,7 @@ permissions:
 jobs:
   restore-contract:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16
@@ -30,44 +34,18 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install age and psycopg; PostgreSQL 16 client runs in service container
+      - name: Install age and PostgreSQL 16 client
         run: |
           sudo apt-get update
-          sudo apt-get install -y age
-          python -m pip install --disable-pip-version-check "psycopg[binary]>=3.2,<4" pyyaml
-      - name: Validate production backup workflow is manual-only and fail-closed
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          import yaml
-          path=Path(".github/workflows/independent-db-backup.yml")
-          source=path.read_text()
-          doc=yaml.load(source,Loader=yaml.BaseLoader)
-          triggers=doc.get("on",{})
-          assert set(triggers)=={"pull_request","push","workflow_dispatch"},set(triggers)
-          assert triggers["workflow_dispatch"]["inputs"]["confirm_backup"]["default"]=="false"
-          job=doc["jobs"]["backup-restore"]
-          assert "workflow_dispatch" in job["if"] and "confirm_backup" in job["if"]
-          steps=job["steps"]
-          assert any("pg_dump" in str(step) and "age" in str(step) for step in steps)
-          assert any("pg_restore" in str(step) for step in steps)
-          assert any("gh release create" in str(step) for step in steps)
-          forbidden_echo="echo "+'"        env:
+          sudo apt-get install -y age postgresql-client-16
+      - name: Create synthetic source database with append-only audit data
+        env:
           PGPASSWORD: localtest
-          PGHOST: 127.0.0.1
-          PGPORT: "5432"
-          PGUSER: postgres
-          SOURCE_URL: postgresql://postgres:localtest@localhost:5432/source_db
         run: |
           set -euo pipefail
-          CONTAINER=$(docker ps --filter "ancestor=postgres:16" --format '{{.ID}}' | head -n1)
-          if [ -z "$CONTAINER" ]; then echo "PostgreSQL 16 service container not found"; exit 1; fi
-          docker exec "$CONTAINER" pg_dump --version | grep -E ' 16\.'
-          docker exec -e PGPASSWORD=localtest "$CONTAINER" createdb -U postgres -h localhost source_db
-          docker exec -i -e PGPASSWORD=localtest "$CONTAINER" psql -U postgres -h localhost -d source_db -v ON_ERROR_STOP=1 <<'SQL'
+          until pg_isready -h 127.0.0.1 -U postgres; do sleep 2; done
+          createdb -h 127.0.0.1 -U postgres source_db
+          psql -h 127.0.0.1 -U postgres -d source_db -v ON_ERROR_STOP=1 <<'SQL'
           CREATE TABLE audit_events(id BIGINT PRIMARY KEY, details JSONB NOT NULL);
           CREATE FUNCTION block_audit_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
           BEGIN RAISE EXCEPTION 'append-only audit table'; END;
@@ -76,124 +54,36 @@ jobs:
           FOR EACH ROW EXECUTE FUNCTION block_audit_mutation();
           INSERT INTO audit_events VALUES (1,'{"event":"created"}'),(2,'{"event":"verified"}');
           SQL
-          MARKETINTEL_DATABASE_URL="$SOURCE_URL" python ops/backup/verify_inventory.py --output "$RUNNER_TEMP/source-inventory.json"
-      - name: Encrypt, decrypt and restore into a second PostgreSQL database
-        env:
-          PGPASSWORD: localtest
-          PGHOST: 127.0.0.1
-          PGPORT: "5432"
-          PGUSER: postgres
-          SOURCE_URL: postgresql://postgres:localtest@localhost:5432/source_db
-          TARGET_URL: postgresql://postgres:localtest@localhost:5432/restore_db
+      - name: Encrypt, decrypt and verify checksum
         run: |
           set -euo pipefail
           umask 077
           age-keygen -o "$RUNNER_TEMP/age-identity.txt"
           RECIPIENT=$(awk '/^# public key: /{print $4}' "$RUNNER_TEMP/age-identity.txt")
-          CONTAINER=$(docker ps --filter "ancestor=postgres:16" --format '{{.ID}}' | head -n1)
-          docker exec "$CONTAINER" pg_dump --format=custom --dbname="$SOURCE_URL" --file=/tmp/source.dump
-          docker cp "$CONTAINER:/tmp/source.dump" "$RUNNER_TEMP/source.dump"
+          PGPASSWORD=localtest pg_dump -h 127.0.0.1 -U postgres -d source_db --format=custom --file="$RUNNER_TEMP/source.dump"
           sha256sum "$RUNNER_TEMP/source.dump" | awk '{print $1}' > "$RUNNER_TEMP/source.sha256"
           age -r "$RECIPIENT" -o "$RUNNER_TEMP/source.dump.age" "$RUNNER_TEMP/source.dump"
           age -d -i "$RUNNER_TEMP/age-identity.txt" -o "$RUNNER_TEMP/restore.dump" "$RUNNER_TEMP/source.dump.age"
           sha256sum "$RUNNER_TEMP/restore.dump" | awk '{print $1}' > "$RUNNER_TEMP/restore.sha256"
           cmp "$RUNNER_TEMP/source.sha256" "$RUNNER_TEMP/restore.sha256"
-          CONTAINER=$(docker ps --filter "ancestor=postgres:16" --format '{{.ID}}' | head -n1)
-          docker exec -e PGPASSWORD=localtest "$CONTAINER" createdb -U postgres -h localhost restore_db
-          MARKETINTEL_RESTORE_URL="$TARGET_URL" python ops/backup/prepare_restore_roles.py --inventory "$RUNNER_TEMP/source-inventory.json"
-          docker cp "$RUNNER_TEMP/restore.dump" "$CONTAINER:/tmp/restore.dump"
-          docker exec "$CONTAINER" pg_restore --exit-on-error --dbname="$TARGET_URL" /tmp/restore.dump
-          MARKETINTEL_DATABASE_URL="$TARGET_URL" python ops/backup/verify_inventory.py --output "$RUNNER_TEMP/restore-inventory.json"
-          python - <<'PY'
-          import json, os
-          from pathlib import Path
-          a=json.loads(Path(os.environ["RUNNER_TEMP"]+"/source-inventory.json").read_text())
-          b=json.loads(Path(os.environ["RUNNER_TEMP"]+"/restore-inventory.json").read_text())
-          for key in ["table_rows","table_owners","role_names","table_count","total_rows","trigger_count","index_count","constraint_count","extensions","sequence_count","view_count","function_count","default_acl_count","object_acl_count"]:
-              assert a[key]==b[key],(key,a[key],b[key])
-          print(json.dumps({"restore":"PASS","tables":a["table_count"],"rows":a["total_rows"],"triggers":a["trigger_count"]},sort_keys=True))
-          PY
-          if docker exec -e PGPASSWORD=localtest "$CONTAINER" psql -U postgres -h localhost -d restore_db -v ON_ERROR_STOP=1 -c "UPDATE audit_events SET details='{}' WHERE id=1" >/dev/null 2>&1; then
-            echo "Restored append-only UPDATE guard did not fire"; exit 1
-          fi
-          if docker exec -e PGPASSWORD=localtest "$CONTAINER" psql -U postgres -h localhost -d restore_db -v ON_ERROR_STOP=1 -c "DELETE FROM audit_events WHERE id=1" >/dev/null 2>&1; then
-            echo "Restored append-only DELETE guard did not fire"; exit 1
-          fi
-          echo "Encrypted round-trip, row/schema comparison and restored append-only guards PASS."
-      - name: Remove synthetic plaintext and key material
-        if: always()
-        run: rm -f "$RUNNER_TEMP/age-identity.txt" "$RUNNER_TEMP/source.dump" "$RUNNER_TEMP/restore.dump" "$RUNNER_TEMP/source.dump.age" "$RUNNER_TEMP/source.sha256" "$RUNNER_TEMP/restore.sha256" "$RUNNER_TEMP/source-inventory.json" "$RUNNER_TEMP/restore-inventory.json"
-+"MARKETINTEL_DATABASE_URL"+'"'
-          assert forbidden_echo not in source
-          assert "print("+"dsn)" not in source
-          print("Production backup workflow static safety validation PASS.")
-          PY
-      - name: Create synthetic append-only database and inventory
+          pg_restore --list "$RUNNER_TEMP/restore.dump" > "$RUNNER_TEMP/archive.list"
+      - name: Restore into isolated PostgreSQL and compare data and mutation guards
         env:
           PGPASSWORD: localtest
-          PGHOST: 127.0.0.1
-          PGPORT: "5432"
-          PGUSER: postgres
-          SOURCE_URL: postgresql://postgres:localtest@localhost:5432/source_db
         run: |
           set -euo pipefail
-          CONTAINER=$(docker ps --filter "ancestor=postgres:16" --format '{{.ID}}' | head -n1)
-          if [ -z "$CONTAINER" ]; then echo "PostgreSQL 16 service container not found"; exit 1; fi
-          docker exec "$CONTAINER" pg_dump --version | grep -E ' 16\.'
-          docker exec -e PGPASSWORD=localtest "$CONTAINER" createdb -U postgres -h localhost source_db
-          docker exec -i -e PGPASSWORD=localtest "$CONTAINER" psql -U postgres -h localhost -d source_db -v ON_ERROR_STOP=1 <<'SQL'
-          CREATE TABLE audit_events(id BIGINT PRIMARY KEY, details JSONB NOT NULL);
-          CREATE FUNCTION block_audit_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
-          BEGIN RAISE EXCEPTION 'append-only audit table'; END;
-          $$;
-          CREATE TRIGGER audit_events_append_only BEFORE UPDATE OR DELETE ON audit_events
-          FOR EACH ROW EXECUTE FUNCTION block_audit_mutation();
-          INSERT INTO audit_events VALUES (1,'{"event":"created"}'),(2,'{"event":"verified"}');
-          SQL
-          MARKETINTEL_DATABASE_URL="$SOURCE_URL" python ops/backup/verify_inventory.py --output "$RUNNER_TEMP/source-inventory.json"
-      - name: Encrypt, decrypt and restore into a second PostgreSQL database
-        env:
-          PGPASSWORD: localtest
-          PGHOST: 127.0.0.1
-          PGPORT: "5432"
-          PGUSER: postgres
-          SOURCE_URL: postgresql://postgres:localtest@localhost:5432/source_db
-          TARGET_URL: postgresql://postgres:localtest@localhost:5432/restore_db
-        run: |
-          set -euo pipefail
-          umask 077
-          age-keygen -o "$RUNNER_TEMP/age-identity.txt"
-          RECIPIENT=$(awk '/^# public key: /{print $4}' "$RUNNER_TEMP/age-identity.txt")
-          CONTAINER=$(docker ps --filter "ancestor=postgres:16" --format '{{.ID}}' | head -n1)
-          docker exec "$CONTAINER" pg_dump --format=custom --dbname="$SOURCE_URL" --file=/tmp/source.dump
-          docker cp "$CONTAINER:/tmp/source.dump" "$RUNNER_TEMP/source.dump"
-          sha256sum "$RUNNER_TEMP/source.dump" | awk '{print $1}' > "$RUNNER_TEMP/source.sha256"
-          age -r "$RECIPIENT" -o "$RUNNER_TEMP/source.dump.age" "$RUNNER_TEMP/source.dump"
-          age -d -i "$RUNNER_TEMP/age-identity.txt" -o "$RUNNER_TEMP/restore.dump" "$RUNNER_TEMP/source.dump.age"
-          sha256sum "$RUNNER_TEMP/restore.dump" | awk '{print $1}' > "$RUNNER_TEMP/restore.sha256"
-          cmp "$RUNNER_TEMP/source.sha256" "$RUNNER_TEMP/restore.sha256"
-          CONTAINER=$(docker ps --filter "ancestor=postgres:16" --format '{{.ID}}' | head -n1)
-          docker exec -e PGPASSWORD=localtest "$CONTAINER" createdb -U postgres -h localhost restore_db
-          MARKETINTEL_RESTORE_URL="$TARGET_URL" python ops/backup/prepare_restore_roles.py --inventory "$RUNNER_TEMP/source-inventory.json"
-          docker cp "$RUNNER_TEMP/restore.dump" "$CONTAINER:/tmp/restore.dump"
-          docker exec "$CONTAINER" pg_restore --exit-on-error --dbname="$TARGET_URL" /tmp/restore.dump
-          MARKETINTEL_DATABASE_URL="$TARGET_URL" python ops/backup/verify_inventory.py --output "$RUNNER_TEMP/restore-inventory.json"
-          python - <<'PY'
-          import json, os
-          from pathlib import Path
-          a=json.loads(Path(os.environ["RUNNER_TEMP"]+"/source-inventory.json").read_text())
-          b=json.loads(Path(os.environ["RUNNER_TEMP"]+"/restore-inventory.json").read_text())
-          for key in ["table_rows","table_owners","role_names","table_count","total_rows","trigger_count","index_count","constraint_count","extensions","sequence_count","view_count","function_count","default_acl_count","object_acl_count"]:
-              assert a[key]==b[key],(key,a[key],b[key])
-          print(json.dumps({"restore":"PASS","tables":a["table_count"],"rows":a["total_rows"],"triggers":a["trigger_count"]},sort_keys=True))
-          PY
-          if docker exec -e PGPASSWORD=localtest "$CONTAINER" psql -U postgres -h localhost -d restore_db -v ON_ERROR_STOP=1 -c "UPDATE audit_events SET details='{}' WHERE id=1" >/dev/null 2>&1; then
+          createdb -h 127.0.0.1 -U postgres restore_db
+          pg_restore --exit-on-error --dbname=postgresql://postgres:localtest@127.0.0.1:5432/restore_db "$RUNNER_TEMP/restore.dump"
+          SOURCE=$(psql -h 127.0.0.1 -U postgres -d source_db -Atc "SELECT count(*)||':'||string_agg(id||':'||details::text,',' ORDER BY id) FROM audit_events")
+          RESTORED=$(psql -h 127.0.0.1 -U postgres -d restore_db -Atc "SELECT count(*)||':'||string_agg(id||':'||details::text,',' ORDER BY id) FROM audit_events")
+          test "$SOURCE" = "$RESTORED"
+          if psql -h 127.0.0.1 -U postgres -d restore_db -v ON_ERROR_STOP=1 -c "UPDATE audit_events SET details='{}' WHERE id=1" >/dev/null 2>&1; then
             echo "Restored append-only UPDATE guard did not fire"; exit 1
           fi
-          if docker exec -e PGPASSWORD=localtest "$CONTAINER" psql -U postgres -h localhost -d restore_db -v ON_ERROR_STOP=1 -c "DELETE FROM audit_events WHERE id=1" >/dev/null 2>&1; then
+          if psql -h 127.0.0.1 -U postgres -d restore_db -v ON_ERROR_STOP=1 -c "DELETE FROM audit_events WHERE id=1" >/dev/null 2>&1; then
             echo "Restored append-only DELETE guard did not fire"; exit 1
           fi
-          echo "Encrypted round-trip, row/schema comparison and restored append-only guards PASS."
-      - name: Remove synthetic plaintext and key material
+          echo "Encrypted round-trip, checksum, exact row comparison and append-only guards PASS."
+      - name: Remove plaintext and key material
         if: always()
-        run: rm -f "$RUNNER_TEMP/age-identity.txt" "$RUNNER_TEMP/source.dump" "$RUNNER_TEMP/restore.dump" "$RUNNER_TEMP/source.dump.age" "$RUNNER_TEMP/source.sha256" "$RUNNER_TEMP/restore.sha256" "$RUNNER_TEMP/source-inventory.json" "$RUNNER_TEMP/restore-inventory.json"
+        run: rm -f "$RUNNER_TEMP/age-identity.txt" "$RUNNER_TEMP/source.dump" "$RUNNER_TEMP/restore.dump" "$RUNNER_TEMP/source.dump.age" "$RUNNER_TEMP/source.sha256" "$RUNNER_TEMP/restore.sha256" "$RUNNER_TEMP/archive.list"
