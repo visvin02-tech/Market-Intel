@@ -10,9 +10,41 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from fastapi import APIRouter, HTTPException, Request as FastAPIRequest
+from forecast_rate_limit import SlidingWindowRateLimiter
 
 router = APIRouter(prefix="/api/forecast-engine", tags=["forecast-engine"])
 DEFAULT_ENGINE_URL = "https://marketintel-forecast-engine.onrender.com"
+MAX_PROXY_BODY_BYTES = 2 * 1024 * 1024
+_RATE_LIMITER = SlidingWindowRateLimiter()
+
+
+def _enforce_rate_limit(request: FastAPIRequest, route: str, limit: int) -> None:
+    # Use the ASGI peer address; never trust caller-supplied X-Forwarded-For.
+    client_ip = request.client.host if request.client else 'unknown'
+    retry_after = _RATE_LIMITER.check(f'{client_ip}:{route}', limit, 60)
+    if retry_after is not None:
+        raise HTTPException(status_code=429, detail={'code': 'FORECAST_PROXY_RATE_LIMITED', 'route': route}, headers={'Retry-After': str(retry_after)})
+
+
+async def _read_json_payload(request: FastAPIRequest) -> dict:
+    content_length = request.headers.get('content-length')
+    if content_length:
+        try:
+            declared_size = int(content_length)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail='Invalid Content-Length.') from exc
+        if declared_size > MAX_PROXY_BODY_BYTES:
+            raise HTTPException(status_code=413, detail='Forecast request body exceeds 2 MiB.')
+    body = await request.body()
+    if len(body) > MAX_PROXY_BODY_BYTES:
+        raise HTTPException(status_code=413, detail='Forecast request body exceeds 2 MiB.')
+    try:
+        payload = json.loads(body.decode('utf-8'))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=400, detail='Valid JSON is required.') from exc
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=422, detail='JSON object required.')
+    return payload
 
 
 def _engine_url() -> str:
@@ -56,7 +88,8 @@ def _forward(path: str, method: str = "GET", payload: dict | None = None):
 
 
 @router.get("/health")
-def forecast_engine_health():
+def forecast_engine_health(request: FastAPIRequest):
+    _enforce_rate_limit(request, "health", 60)
     upstream = _forward("/health")
     if upstream.get("status") != "ok":
         raise HTTPException(status_code=503, detail={
@@ -75,9 +108,8 @@ def forecast_engine_health():
 
 @router.post("/technical")
 async def forecast_technical(request: FastAPIRequest):
-    payload = await request.json()
-    if not isinstance(payload, dict):
-        raise HTTPException(status_code=422, detail="JSON object required.")
+    _enforce_rate_limit(request, "technical", 10)
+    payload = await _read_json_payload(request)
     result = _forward("/forecast/technical", "POST", payload)
     return {
         "integration": "marketintel-forecast-engine",
@@ -89,9 +121,8 @@ async def forecast_technical(request: FastAPIRequest):
 
 @router.post("/scenarios")
 async def forecast_scenarios(request: FastAPIRequest):
-    payload = await request.json()
-    if not isinstance(payload, dict):
-        raise HTTPException(status_code=422, detail="JSON object required.")
+    _enforce_rate_limit(request, "scenarios", 20)
+    payload = await _read_json_payload(request)
     result = _forward("/forecast/scenarios", "POST", payload)
     return {
         "integration": "marketintel-forecast-engine",
@@ -102,7 +133,8 @@ async def forecast_scenarios(request: FastAPIRequest):
 
 
 @router.get("/validation/factor-requirements")
-def forecast_factor_requirements():
+def forecast_factor_requirements(request: FastAPIRequest):
+    _enforce_rate_limit(request, "factor-requirements", 30)
     return {
         "integration": "marketintel-forecast-engine",
         "result": _forward("/validation/factor-requirements"),
@@ -112,9 +144,8 @@ def forecast_factor_requirements():
 
 @router.post("/validation/walk-forward")
 async def forecast_walk_forward_validation(request: FastAPIRequest):
-    payload = await request.json()
-    if not isinstance(payload, dict):
-        raise HTTPException(status_code=422, detail="JSON object required.")
+    _enforce_rate_limit(request, "walk-forward", 3)
+    payload = await _read_json_payload(request)
     result = _forward("/validation/walk-forward", "POST", payload)
     return {
         "integration": "marketintel-forecast-engine",
@@ -126,7 +157,8 @@ async def forecast_walk_forward_validation(request: FastAPIRequest):
 
 
 @router.post("/decision")
-def forecast_decision_disabled():
+def forecast_decision_disabled(request: FastAPIRequest):
+    _enforce_rate_limit(request, "decision", 30)
     raise HTTPException(status_code=409, detail={
         "code": "MODEL_DECISION_GATE_DISABLED",
         "message": "The prototype decision endpoint accepts caller-supplied verification flags. It is intentionally not exposed as a production decision route. Use /api/trade/preflight after independent evidence verification.",
