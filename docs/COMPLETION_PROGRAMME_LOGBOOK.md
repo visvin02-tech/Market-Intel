@@ -307,3 +307,11 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 ### Follow-up action after 08:16 IST inspection
 - Confirmed the current-main workflow/code mismatch by a complete recursive Git tree scan (`truncated=false`): the only file under `scripts/` is `scripts/migrate_render_to_neon.py`, while `.github/workflows/public-data-tournament.yml` invokes two absent research runners. Opened tracking issue [#74](https://github.com/visvin02-tech/Market-Intel/issues/74) with exact file evidence and acceptance tests. This is a latent workflow defect; no failing run was launched against unchanged code.
 - Opened documentation-only surveillance PR [#73](https://github.com/visvin02-tech/Market-Intel/pull/73) with the current addendum and logbook append. PR remains open pending its own checks; no merge was attempted.
+
+
+## 2026-12-14 — IPO pre-listing recommendation engine remediation
+
+- Inspected current-main IPO implementation. Root causes and remediation are recorded in [IPO pre-listing recommendation engine audit](docs/IPO_PRELISTING_RECOMMENDATION_ENGINE_2026-12-14.md).
+- Existing apply-vs-wait engine depended on seven manually entered score dimensions and caller-asserted filing/evidence flags; exchange discovery did not populate underwriting evidence. Separate demand engine was not integrated and demanded QIB confirmation even before the subscription window, preventing a clear pre-open APPLY outcome.
+- Implemented isolated branch `fix/ipo-prelisting-recommendation-engine` from main `235436c229427f829cb3e1d476dd97c97e408584`: new `ipo_prelisting.py`, route mounting, explicit decision labels, no live share-price/ohlcv/broker requirement, evidence/source and capital gates, QIB as an optional stage-aware modifier, and regression tests. CI API smoke now requires the new routes.
+- No production deployment, merge, trade, broker order, IPO application, DB write/migration, paid service or secret access. CI and production acceptance are pending. Maintain RESEARCH ONLY until PR tests and independent evidence checks pass.
