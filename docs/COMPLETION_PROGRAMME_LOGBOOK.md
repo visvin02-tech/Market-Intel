@@ -321,3 +321,12 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 
 
 - IPO engine refinement: expanded the pre-listing scorecard to seven dimensions by adding an explicit listing-gain setup factor (peer pricing, issue float/supply and listing setup) and a hard-weakness floor. Added unresolved contrary-evidence downgrade. The existing business-demand engine is now optionally consumed by the pre-listing engine; a complete demand dossier supplies the demand/positioning score, while an incomplete linked dossier fails closed. Dashboard accepts optional detailed demand-assessment JSON and captures gaps/contrary evidence. Exact-head CI is being rerun; no production deployment yet.
+
+
+## 2026-12-14 10:24 IST / 04:54 UTC — remediation control-loop
+
+- Current main and deployed app SHA: `113276c27ce73c3c45fbf02882810235f654ef90`; main Render deploy `dep-dcfmnhmtlv9c73e3u5jg` LIVE. Main production route smoke `49209861911` PASS; nine application routes plus DB readiness, historical fail-closed and unauthenticated mutation rejection were checked. Separate forecast service route remains NOT TESTED.
+- Reproduced missing-script workflow defect and opened fresh current-main branch `fix/current-main-marketdata-validation-20261214`, not merging divergent PR #68. Added date-gated 2025+ holdout with horizon purge, explicit FRED diagnostics, separated forecast-sign and classifier-probability metrics, blocked deep models pending official NSE session calendar, and bounded the core job to 180 minutes. Added holdout/purge and FRED error tests. Exact-head CI pending.
+- Neon read-only inventory: Oregon PostgreSQL 16.16, schema v3, development_logbook 22 rows; exchange bars/evidence tables exist but contain 0 rows; schema-v4 manifest table absent. No DB writes.
+- Owner dependency: GitHub Actions secret `MARKETINTEL_API_TOKEN` was previously confirmed missing. Owner must configure the existing authorised Render token under that exact repository secret name; never send it in chat. No ingestion attempted.
+- Independent encrypted backup/restore, schema v4, PIT-adjusted data, source rights, predictive edge and intelligence E2E remain BLOCKED. No secret, production deploy, DB mutation, paid service, broker order or trade. Outcome PARTIAL / RESEARCH ONLY / NO TRADE. See [remediation addendum](docs/addenda/2026-12-14-remediation-1024-ist.md).
