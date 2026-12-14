@@ -133,3 +133,45 @@ def test_self_diagnostics_exposes_known_capability_gaps():
     report = run_diagnostics()
     assert report["status"] == "PARTIAL"
     assert any(x["check"] == "source_content_verification" and x["status"] == "GAP" for x in report["checks"])
+
+
+def test_gmp_positive_is_separate_and_never_upgrades_decision():
+    observations = [
+        {"source_url":"https://example-one.test/ipo","observed_at":NOW,"premium_inr":50,"issue_price":100},
+        {"source_url":"https://example-two.test/ipo","observed_at":NOW,"premium_inr":48,"issue_price":100},
+    ]
+    result = assess_prelisting(PreListingRequest(**payload(gmp_observations=observations)))
+    assert result["gmp_sentiment"]["status"] == "POSITIVE_CONSENSUS"
+    assert result["recommendation"] == "APPLY"
+
+
+def test_negative_gmp_caps_apply_but_does_not_change_fundamental_score():
+    observations = [
+        {"source_url":"https://example-one.test/ipo","observed_at":NOW,"premium_inr":-8,"issue_price":100},
+        {"source_url":"https://example-two.test/ipo","observed_at":NOW,"premium_inr":-10,"issue_price":100},
+    ]
+    result = assess_prelisting(PreListingRequest(**payload(gmp_observations=observations)))
+    assert result["gmp_sentiment"]["status"] == "NEGATIVE_CONSENSUS"
+    assert result["recommendation"] == "APPLY SPECULATIVELY"
+    assert result["score"] == 80.0
+
+
+def test_gmp_mirror_hosts_do_not_count_as_independent_sources():
+    from ipo_gmp_sentiment import GMPObservation, assess_gmp
+    observations = [
+        GMPObservation(source_url="https://tracker.test/a", observed_at=NOW, premium_inr=10, issue_price=100),
+        GMPObservation(source_url="https://tracker.test/b", observed_at=NOW, premium_inr=11, issue_price=100),
+    ]
+    result = assess_gmp(observations)
+    assert result["source_count"] == 1
+    assert result["status"] == "SINGLE_SOURCE_LOW_CONFIDENCE"
+
+
+def test_gmp_source_disagreement_is_not_hidden():
+    observations = [
+        {"source_url":"https://example-one.test/ipo","observed_at":NOW,"premium_inr":5,"issue_price":100},
+        {"source_url":"https://example-two.test/ipo","observed_at":NOW,"premium_inr":30,"issue_price":100},
+    ]
+    result = assess_prelisting(PreListingRequest(**payload(gmp_observations=observations)))
+    assert result["gmp_sentiment"]["status"] == "SOURCE_DISAGREEMENT"
+    assert result["recommendation"] == "APPLY SPECULATIVELY"
