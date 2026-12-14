@@ -34,6 +34,47 @@
 <button class="btn" onclick="runDecision()">Calculate scenarios & decision</button>
 <p id="decisionStatus" class="meta"></p><pre id="decisionResult" class="result">Decision results appear here. Inputs are assumptions until source-verified.</pre>
 </section>
+<section class="card"><h2>IPO Pre-Listing Recommendation</h2><p>Evaluate an IPO before listing. This decision uses issuer filings, financials, valuation, governance, issue structure and business demand. It does not need live share prices or intraday market data. Reuses the bearer token above; no application is submitted.</p>
+<div class="fields">
+<label>Company<input id="ipoCompany" placeholder="IPO company name"></label>
+<label>IPO stage<select id="ipoStage"><option value="UPCOMING">Upcoming</option><option value="OPEN_PRE_SUBSCRIPTION">Open — before subscription data</option><option value="OPEN_DAY1">Open — Day 1</option><option value="OPEN_DAY2">Open — Day 2</option><option value="OPEN_FINAL">Open — final day</option><option value="CLOSED_PRELISTING">Closed — before listing</option></select></label>
+<label>Issue price — lower ₹<input id="ipoLow" type="number" min="0.01" step="0.01"></label>
+<label>Issue price — upper ₹<input id="ipoHigh" type="number" min="0.01" step="0.01"></label>
+<label>Lot size (shares)<input id="ipoLot" type="number" min="1"></label>
+<label>Available capital ₹<input id="ipoCapital" type="number" min="1" value="15000"></label>
+</div>
+<h3>Underwriting scores (0 = weakest, 5 = strongest)</h3><div class="fields">
+<label>Business quality<input id="ipoBusiness" type="number" min="0" max="5" step="0.5" value="3"></label>
+<label>Financial quality<input id="ipoFinancial" type="number" min="0" max="5" step="0.5" value="3"></label>
+<label>Valuation<input id="ipoValuation" type="number" min="0" max="5" step="0.5" value="3"></label>
+<label>Governance<input id="ipoGovernance" type="number" min="0" max="5" step="0.5" value="3"></label>
+<label>Issue structure<input id="ipoStructure" type="number" min="0" max="5" step="0.5" value="3"></label>
+<label>Demand & positioning<input id="ipoDemand" type="number" min="0" max="5" step="0.5" value="3"></label>
+</div>
+<h3>Primary evidence (RHP, exchange, regulator or audited accounts)</h3><div class="fields">
+<label>Primary source URL<input id="ipoPrimaryUrl" type="url" placeholder="https://..."></label>
+<label>Source class<select id="ipoPrimaryClass"><option>ISSUER_RHP</option><option>EXCHANGE</option><option>REGULATOR</option><option>AUDITED_FINANCIALS</option></select></label>
+<label>Claim supported<input id="ipoPrimaryClaim" placeholder="Specific fact supported by this source"></label>
+<label>Published at<input id="ipoPrimaryPublished" type="datetime-local"></label>
+<label>Observed at<input id="ipoPrimaryObserved" type="datetime-local"></label>
+<label>Supported factors (comma separated)<input id="ipoPrimarySupports" value="business_quality,financial_quality,valuation,governance,issue_structure,demand_and_positioning"></label>
+</div>
+<h3>Independent evidence (research or credit rating)</h3><div class="fields">
+<label>Independent source URL<input id="ipoIndependentUrl" type="url" placeholder="https://..."></label>
+<label>Source class<select id="ipoIndependentClass"><option>INDEPENDENT_RESEARCH</option><option>CREDIT_RATING</option></select></label>
+<label>Claim supported<input id="ipoIndependentClaim" placeholder="Independent fact or assessment"></label>
+<label>Published at<input id="ipoIndependentPublished" type="datetime-local"></label>
+<label>Observed at<input id="ipoIndependentObserved" type="datetime-local"></label>
+<label>Supported factors (comma separated)<input id="ipoIndependentSupports" value="business_quality,financial_quality,valuation,governance,issue_structure,demand_and_positioning"></label>
+</div>
+<h3>Subscription snapshot (optional before subscription begins)</h3><div class="fields">
+<label>QIB subscription multiple ×<input id="ipoQib" type="number" min="0" step="0.01" placeholder="Leave blank if unavailable"></label>
+<label>Subscription observed at<input id="ipoQibObserved" type="datetime-local"></label>
+<label>Official NSE/BSE subscription URL<input id="ipoQibUrl" type="url" placeholder="https://www.nseindia.com/..."></label>
+</div>
+<button class="btn" onclick="runIpoPrelisting()">Generate IPO recommendation</button>
+<p id="ipoStatus" class="meta"></p><pre id="ipoResult" class="result">IPO recommendation will appear here. Scores and source classifications are analyst inputs and are not independently verified by the form.</pre>
+</section>
 <p class="foot">MarketIntel does not guarantee returns. Probabilities and scenario prices are analyst inputs. Missing/conflicting evidence remains a NO ACTION gate. This dashboard does not place trades.</p>
 <script>
 async function load(){document.getElementById('overall').textContent='Checking service…';try{const r=await fetch('/api/system/readiness',{cache:'no-store'});const d=await r.json();document.getElementById('overall').innerHTML='<h3>Overall: '+d.overall+'</h3><div class="meta">Service: '+d.service+' • fail-closed policy</div>';const entries=Object.entries(d.checks);document.getElementById('grid').innerHTML=entries.map(([k,v])=>{const s=v.status||'UNKNOWN';const good=['CONNECTED','CONFIGURED','AVAILABLE'].includes(s);return '<div class="card"><h3>'+k.replaceAll('_',' ')+'</h3><div class="state '+(good?'ok':'bad')+'">'+s+'</div><div class="meta">'+(v.note||v.missing?.join(' • ')||v.details?.warning||v.details?.error_class||v.path||'Status returned by live service')+'</div></div>'}).join('')}catch(e){document.getElementById('overall').textContent='Readiness endpoint unavailable: '+e.message}}
@@ -45,6 +86,21 @@ async function runDecision(){
  const payload={instrument:document.getElementById('instrument').value,instrument_type:type,horizon,horizon_months:num('months'),capital_inr:num('capital'),allotment_probability_pct:document.getElementById('allotment').value===''?null:num('allotment'),max_loss_pct:num('maxloss'),max_loss_probability_pct:num('maxlossprob'),minimum_edge_pct:num('edge'),scenarios:[scenario('BEAR','bp','ba','bw'),scenario('BASE','mp','ma','mw'),scenario('BULL','up','ua','uw')],probability_basis:document.getElementById('basis').value,evidence_verified:document.getElementById('verified').checked,evidence_as_of:document.getElementById('asof').value,source_references:refs,critical_gaps:gaps};
  document.getElementById('decisionStatus').textContent='Calculating…';
  try{const r=await fetch('/api/decision/scenarios',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+document.getElementById('token').value},body:JSON.stringify(payload)});const d=await r.json();document.getElementById('decisionStatus').textContent='HTTP '+r.status+' • '+(d.recommendation||d.detail||'Response received');document.getElementById('decisionResult').textContent=JSON.stringify(d,null,2)}catch(e){document.getElementById('decisionStatus').textContent='Request failed: '+e.message}
+}
+async function runIpoPrelisting(){
+ const val=id=>document.getElementById(id).value;
+ const stamp=id=>{const v=val(id);return v?new Date(v).toISOString():''};
+ const factors=['business_quality','financial_quality','valuation','governance','issue_structure','demand_and_positioning'];
+ const list=id=>val(id).split(',').map(x=>x.trim()).filter(Boolean);
+ const evidence=[
+  {claim:val('ipoPrimaryClaim'),source_url:val('ipoPrimaryUrl'),source_class:val('ipoPrimaryClass'),published_at:stamp('ipoPrimaryPublished'),observed_at:stamp('ipoPrimaryObserved'),supports:list('ipoPrimarySupports')},
+  {claim:val('ipoIndependentClaim'),source_url:val('ipoIndependentUrl'),source_class:val('ipoIndependentClass'),published_at:stamp('ipoIndependentPublished'),observed_at:stamp('ipoIndependentObserved'),supports:list('ipoIndependentSupports')}
+ ];
+ const subscription=val('ipoQib')!==''?{stage:({OPEN_DAY1:'DAY1',OPEN_DAY2:'DAY2',OPEN_FINAL:'FINAL'})[val('ipoStage')],qib_x:Number(val('ipoQib')),observed_at:stamp('ipoQibObserved'),source_url:val('ipoQibUrl')}:null;
+ if(subscription && !subscription.stage){document.getElementById('ipoStatus').textContent='Choose Day 1, Day 2 or final day when entering a QIB snapshot.';return}
+ const payload={company:val('ipoCompany'),stage:val('ipoStage'),issue_price_low:Number(val('ipoLow')),issue_price_high:Number(val('ipoHigh')),lot_size:Number(val('ipoLot')),capital_inr:Number(val('ipoCapital')),scores:{business_quality:Number(val('ipoBusiness')),financial_quality:Number(val('ipoFinancial')),valuation:Number(val('ipoValuation')),governance:Number(val('ipoGovernance')),issue_structure:Number(val('ipoStructure')),demand_and_positioning:Number(val('ipoDemand'))},evidence,subscription};
+ document.getElementById('ipoStatus').textContent='Evaluating pre-listing evidence…';
+ try{const r=await fetch('/api/ipo/prelisting-recommendation',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+val('token')},body:JSON.stringify(payload)});const d=await r.json();document.getElementById('ipoStatus').textContent='HTTP '+r.status+' • '+(d.recommendation||d.detail||'Response received');document.getElementById('ipoResult').textContent=JSON.stringify(d,null,2)}catch(e){document.getElementById('ipoStatus').textContent='Request failed: '+e.message}
 }
 load();
 </script></body></html>
