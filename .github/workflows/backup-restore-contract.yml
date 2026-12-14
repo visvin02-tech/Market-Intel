@@ -69,7 +69,7 @@ jobs:
           age-keygen -o "$RUNNER_TEMP/age-identity.txt"
           RECIPIENT=$(awk '/^# public key: /{print $4}' "$RUNNER_TEMP/age-identity.txt")
           CONTAINER=$(docker ps --filter "ancestor=postgres:16" --format '{{.ID}}' | head -n1)
-          docker exec -e PGDATABASE="$SOURCE_URL" "$CONTAINER" pg_dump --format=custom --file=/tmp/source.dump
+          docker exec "$CONTAINER" pg_dump --format=custom --dbname="$SOURCE_URL" --file=/tmp/source.dump
           docker cp "$CONTAINER:/tmp/source.dump" "$RUNNER_TEMP/source.dump"
           sha256sum "$RUNNER_TEMP/source.dump" | awk '{print $1}' > "$RUNNER_TEMP/source.sha256"
           age -r "$RECIPIENT" -o "$RUNNER_TEMP/source.dump.age" "$RUNNER_TEMP/source.dump"
