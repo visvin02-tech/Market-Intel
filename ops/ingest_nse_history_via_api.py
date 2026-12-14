@@ -57,11 +57,19 @@ def choose_window(mode: str, start_text: str, end_text: str) -> tuple[date, date
 
 def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, requester=request_json, max_sessions: int = 30) -> dict:
     if not token:
-        raise RuntimeError("MARKETINTEL_API_TOKEN is required; no unauthenticated ingest will be attempted.")
+        raise RuntimeError("MARKETINTEL_API_TOKEN or MARKETINTEL_GITHUB_OIDC_TOKEN is required; no unauthenticated ingest will be attempted.")
     base = api_base.rstrip("/")
     admin = requester("GET", base + "/api/admin/development-logbook?limit=1", token)
     if not isinstance(admin, dict) or "items" not in admin:
         raise RuntimeError("Authenticated development logbook preflight did not return the expected response.")
+    readiness = requester("GET", base + "/api/system/readiness", "")
+    db_check = readiness.get("checks", {}).get("persistent_database", {})
+    db_details = db_check.get("details", {})
+    migration_version = int(db_details.get("migration_version", 0))
+    if db_check.get("status") != "CONNECTED" or db_details.get("provider_region", {}).get("region") != "oregon":
+        raise RuntimeError("Same-region Oregon PostgreSQL readiness is not confirmed; ingestion aborted.")
+    if migration_version < 4 or db_details.get("schema_ready") is not True:
+        raise RuntimeError(f"Schema migration v4 is required before NSE ingestion; found version {migration_version}.")
     before = requester("GET", base + "/api/exchange-intelligence/health", "")
     before_database = str(before.get("database", "")).lower()
     if "postgres" not in before_database:
@@ -146,7 +154,7 @@ def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, r
 
 
 def main() -> int:
-    token = os.getenv("MARKETINTEL_API_TOKEN", "")
+    token = os.getenv("MARKETINTEL_API_TOKEN", "") or os.getenv("MARKETINTEL_GITHUB_OIDC_TOKEN", "")
     api_base = os.getenv("MARKETINTEL_API_BASE_URL", DEFAULT_BASE_URL)
     event_name = os.getenv("GITHUB_EVENT_NAME", "")
     mode = os.getenv("MODE", "daily" if event_name == "schedule" else "backfill").strip().lower()
