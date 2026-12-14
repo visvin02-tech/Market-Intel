@@ -32,8 +32,11 @@ def _forward(path: str, method: str = "GET", payload: dict | None = None):
     if body is not None:
         headers["Content-Type"] = "application/json"
     req = Request(base + path, data=body, headers=headers, method=method)
+    # The isolated forecast service runs on a free cross-region instance and may cold-start.
+    # Keep research POSTs tightly bounded; give the read-only health probe a separate bounded budget.
+    timeout_seconds = 30 if method == "GET" and path == "/health" else 12
     try:
-        with urlopen(req, timeout=12) as response:
+        with urlopen(req, timeout=timeout_seconds) as response:
             raw = response.read()
             return json.loads(raw.decode("utf-8")) if raw else {}
     except HTTPError as exc:
