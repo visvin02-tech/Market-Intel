@@ -2,7 +2,13 @@ name: MarketIntel official NSE vs TejHQ cross-check
 
 on:
   pull_request:
-    branches: [marketintel-gates-repair-rebased-2026-12-14]
+    branches: [marketintel-gates-repair-rebased-2026-12-14, tejhq-data-audit-2026-12-14]
+    paths:
+      - ".github/workflows/tejhq-official-crosscheck.yml"
+      - "ops/tejhq_official_crosscheck.py"
+      - "tests/test_tejhq_official_crosscheck.py"
+  push:
+    branches: [tejhq-data-audit-2026-12-14]
     paths:
       - ".github/workflows/tejhq-official-crosscheck.yml"
       - "ops/tejhq_official_crosscheck.py"
@@ -25,7 +31,7 @@ concurrency:
 
 jobs:
   crosscheck:
-    if: github.event_name == 'pull_request' || inputs.confirm_internal_research == true
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || inputs.confirm_internal_research == true
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:

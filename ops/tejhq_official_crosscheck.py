@@ -108,6 +108,21 @@ def run_crosscheck(official_csv: Path, output_dir: Path) -> dict:
             """).fetchone()
             names = ["official_rows","tejhq_rows","matched_rows","official_only_rows","tejhq_only_rows","open_mismatches","high_mismatches","low_mismatches","close_mismatches","volume_mismatches"]
             result = dict(zip(names, counts))
+            official_series = con.execute("SELECT series, COUNT(*) FROM official GROUP BY series ORDER BY series").fetchall()
+            tejhq_series = con.execute("SELECT series, COUNT(*) FROM tejhq GROUP BY series ORDER BY series").fetchall()
+            result["official_series_distribution"] = {str(k): int(v) for k, v in official_series}
+            result["tejhq_series_distribution"] = {str(k): int(v) for k, v in tejhq_series}
+            result["official_eq_rows"] = int(con.execute("SELECT COUNT(*) FROM official WHERE series='EQ'").fetchone()[0])
+            result["tejhq_eq_rows"] = int(con.execute("SELECT COUNT(*) FROM tejhq WHERE series='EQ'").fetchone()[0])
+            result["tejhq_non_eq_rows"] = int(con.execute("SELECT COUNT(*) FROM tejhq WHERE series<>'EQ'").fetchone()[0])
+            volume_delta = con.execute("""
+              SELECT MAX(abs(o.volume - t.volume)) AS max_abs_delta,
+                     MAX(abs(o.volume - t.volume) / greatest(abs(o.volume), 1)) AS max_relative_delta
+              FROM official o JOIN tejhq t USING(date,symbol,series)
+              WHERE o.volume <> t.volume
+            """).fetchone()
+            result["volume_mismatch_max_abs_delta"] = int(volume_delta[0] or 0)
+            result["volume_mismatch_max_relative_pct"] = float((volume_delta[1] or 0) * 100)
             result["field_match_rates"] = {
                 field: match_rate(result[field + "_mismatches"], result["matched_rows"])
                 for field in ("open","high","low","close","volume")
@@ -118,18 +133,20 @@ def run_crosscheck(official_csv: Path, output_dir: Path) -> dict:
             con.close()
 
     row_coverage = result["matched_rows"] / result["official_rows"] if result["official_rows"] else 0.0
+    tejhq_eq_coverage = result["matched_rows"] / result["tejhq_eq_rows"] if result["tejhq_eq_rows"] else 0.0
     max_field_mismatch = max(
         (result[field + "_mismatches"] / result["matched_rows"] if result["matched_rows"] else 1.0)
         for field in ("open","high","low","close","volume")
     )
     result["official_row_coverage"] = row_coverage
+    result["tejhq_eq_coverage"] = tejhq_eq_coverage
     result["max_field_mismatch_rate"] = max_field_mismatch
     result["official_artifact_id"] = OFFICIAL_ARTIFACT_ID
     result["official_artifact_sha256"] = OFFICIAL_ARTIFACT_SHA256
     result["tejhq_revision"] = REVISION
     result["cutoff"] = CUTOFF
     result["downloaded_files"] = downloaded
-    result["status"] = "PASS" if row_coverage >= 0.995 and max_field_mismatch <= 0.001 else "PARTIAL"
+    result["status"] = "PASS" if row_coverage >= 0.995 and tejhq_eq_coverage >= 0.995 and max_field_mismatch <= 0.001 else "PARTIAL"
     result["production_acceptance"] = "BLOCKED_RESEARCH_DATA_ONLY"
     result["raw_data_policy"] = "Official CSV and TejHQ Parquet remained in the ephemeral runner; only aggregate results are uploaded."
 
@@ -151,7 +168,7 @@ def main() -> None:
     parser.add_argument("--output-dir", type=Path, default=Path("reports/tejhq-crosscheck"))
     args = parser.parse_args()
     result = run_crosscheck(args.official_csv, args.output_dir)
-    print(json.dumps({key: result[key] for key in ("status","official_rows","tejhq_rows","matched_rows","official_row_coverage","max_field_mismatch_rate")}, sort_keys=True))
+    print(json.dumps({key: result[key] for key in ("status","official_rows","tejhq_rows","matched_rows","official_row_coverage","tejhq_eq_coverage","tejhq_non_eq_rows","volume_mismatch_max_abs_delta","max_field_mismatch_rate")}, sort_keys=True))
 
 
 if __name__ == "__main__":
