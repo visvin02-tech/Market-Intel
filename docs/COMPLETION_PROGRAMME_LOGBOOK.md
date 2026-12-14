@@ -318,3 +318,6 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 
 
 - Follow-up: added a dedicated IPO Pre-Listing Recommendation form to `dashboard.html`, reusing the existing bearer-token field and posting only to `/api/ipo/prelisting-recommendation`. The form captures capital, lot size, six underwriting scores, dated primary/independent source claims and optional official exchange QIB data. Dashboard integration is present on the feature branch; CI and live route acceptance remain pending.
+
+
+- IPO engine refinement: expanded the pre-listing scorecard to seven dimensions by adding an explicit listing-gain setup factor (peer pricing, issue float/supply and listing setup) and a hard-weakness floor. Added unresolved contrary-evidence downgrade. The existing business-demand engine is now optionally consumed by the pre-listing engine; a complete demand dossier supplies the demand/positioning score, while an incomplete linked dossier fails closed. Dashboard accepts optional detailed demand-assessment JSON and captures gaps/contrary evidence. Exact-head CI is being rerun; no production deployment yet.
