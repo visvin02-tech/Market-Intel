@@ -78,6 +78,7 @@ jobs:
         run: |
           python - <<'PY'
           import json, os, urllib.error, urllib.request
+          from urllib.parse import urlencode
           base=os.environ["MARKETINTEL_API_BASE_URL"].rstrip("/")
           def issue_token():
               base=os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
@@ -141,6 +142,8 @@ jobs:
           else:
               print(json.dumps(out,sort_keys=True))
               with open(os.environ["GITHUB_OUTPUT"],"a") as f: f.write("enabled=false\n")
+              if str(out.get("reason","")).startswith("BLOCKED_PREFLIGHT_"):
+                  raise SystemExit("OIDC or readiness preflight failed; ingestion remains disabled.")
           PY
       - name: Run bounded official NSE backfill
         if: steps.gate.outputs.enabled == 'true'
