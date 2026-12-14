@@ -648,3 +648,110 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Acceptance matrix: Render deployment identity PASS; current production route smoke PASS (#49260419065); main and isolated forecast smoke PASS (#49260418917/#49260418861); same-region durable PostgreSQL identity PASS (schema v3); canonical append-only logbook persistence last verified 22 rows (no new append performed); schema v4 BLOCKED; NSE ingestion BLOCKED (owner secret); production bars/evidence BLOCKED (0/0); independent backup/restore BLOCKED; PIT-adjusted history BLOCKED; predictive edge NOT ACCEPTED; IPO evidence ingestion/calibration PARTIAL; forecast ingress security review BLOCKED; full intelligence/dashboard parity NOT ACCEPTED; broker execution disabled by policy.
 - Outcome PARTIAL. Main production service is live and the exact-head read-only acceptance smoke now passes. Full platform readiness remains NOT_PRODUCTION_READY. Maintain $0 spend, same-region PostgreSQL, authorised/public data only, no secret exposure, no destructive DB actions and RESEARCH ONLY / NO TRADE. Hard delivery date remains 2027-01-01.
 - Next actions: (1) owner configures existing `MARKETINTEL_API_TOKEN` in repository Actions secrets; (2) reconcile PR #68 against current main and repair PIT/scorecard/FRED/Chronos/NBEATS defects before fresh tournament; (3) gate schema-v4 deployment on fresh current-head CI and verified recovery; (4) run bounded authenticated NSE backfill only after schema-v4/Oregon preflight; (5) complete independent encrypted backup/restore; (6) finish IPO source retrieval, subscription corroboration and historical calibration; (7) map forecast callers/auth before any allowlist change.
+
+
+# MarketIntel Completion Programme — 2026-12-14 16:31 IST
+
+- Recorded at: 2026-12-14T11:01:51Z / 2026-12-14 16:31:51 Asia/Kolkata.
+- Actor: ChatGPT-assisted repository and infrastructure control loop.
+- Repository: visvin02-tech/Market-Intel.
+- Main SHA at start of cycle: 5fe997b3305c918367b8c0015d9de4579e2d61d4 (PR #105 squash merge).
+- Working branch: marketintel-gates-repair-2026-12-14.
+- Latest code head: c1cdc6bb528c4e55e2afeb5b92d67fb9599dca75.
+- PR: https://github.com/visvin02-tech/Market-Intel/pull/106.
+- Scope: schema-v4/data quality, NSE EOD backfill, research holdout, macro diagnostics, Chronos/NeuralForecast timestamp contract, IPO GMP diagnostics.
+
+## Verified infrastructure
+
+- Main Render service `srv-dc7rcbvlk1mc73fk1j1g`, Oregon Free, remains LIVE on `dep-dcfrpi6gekts73e5vq40`, application SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`; deployment completed 2026-12-14T09:55:09Z.
+- Production smoke run `49268669564` passed on the exact deployed application SHA. It verified health/readiness, PostgreSQL Oregon identity, migration >=3, core API routes, historical 422 `INSUFFICIENT_HISTORICAL_BARS`, and unauthenticated historical/logbook GET/POST rejection (401). This is route/security acceptance, not data/model readiness.
+- Three-barrier CI run `49268669731` passed all three barriers. Forecast isolated smoke run `49268669641` and IPO route smoke run `49268669618` passed.
+- An earlier production smoke `49258050920` failed because the forecast health proxy returned 503 `FORECAST_ENGINE_UNREACHABLE` on a 12-second upstream timeout. The later deployed 30-second read-only health timeout passed in `49268669564`; no unchanged retry was performed.
+- Forecast Render service `srv-dcai65p7lnhs73bkr7ng`, Singapore Free, latest listed deploy `dep-dce26ogn74is738pe56g`, app SHA `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`. Logs show /health HTTP 200 after instance restart at 10:54:48Z. Broad `0.0.0.0/0` allowlist remains; external /health calls and POST /decision requests returning 409 were observed. No security control was weakened; caller/auth review remains open.
+- Main Render app warning/error log query for 10:00–10:55Z returned no warning/error records. Main request log query for 10:35–10:55Z returned no request rows; app logs previously showed repeated /api/health HTTP 200.
+- Neon project `curly-band-84276734`, main branch `br-young-star-arqyrg6y`, Oregon `aws-us-west-2`, Free v3, PostgreSQL 16.16. Read-only inventory at 10:53Z: schema v3, `development_logbook=22`, `mi_exchange_bars=0`, `mi_exchange_evidence=0`, `mi_data_manifests` absent, 13 public tables.
+- Existing restore-drill branch `br-bitter-fire-arwvbl3a` is stale relative to production: schema v3, development_logbook=9, exchange bars/evidence=0, 11 public tables. It does not match production's 22 logbook rows / 13 tables and is not accepted as a current backup/restore test.
+- A no-compute same-project snapshot branch `backup-20261214-1623-ist` (`br-floral-smoke-ar2goca5`) was created from production at LSN `0/1F94020`, zero compute. It is a point-in-time recovery copy, not an independent offsite backup. It has no compute endpoint, so row-count verification on that branch was unavailable. Do not call this an independent backup.
+- Neon Object Storage is unavailable in Oregon (provider returned region_unavailable; supported regions do not include `aws-us-west-2`). No alternate-region database or paid storage was created.
+
+## Safe code changes staged in PR #106
+
+- Reconciled PR #68 schema-v4 / exchange-ingestion implementation and PR #94 IPO GMP/diagnostics changes onto current main without copying their stale logbook histories.
+- Schema-v4 adds raw-vs-adjusted dataset classification, append-only adjustment manifest registry, readiness counts, and strict manifest verification before stored decisions/backtests can use adjusted prices.
+- Authenticated NSE ingestion workflow uses the existing `MARKETINTEL_API_TOKEN` Actions secret and existing protected API; no DB credential was added. Workflow must skip if token is absent.
+- Research tournament test origins now begin no earlier than 2025-01-01, with 2024-12-31 training cutoff and horizon-sized training purge. This repairs the previous 2023/24 overlap defect; final holdout still requires artifact review and must not be used for model tuning.
+- Probability scorecard now separates forecast-sign direction accuracy from classifier probabilities. ARIMA/ETS/Theta/GARCH/EGARCH training-prevalence pseudo-probabilities were removed; Brier is null when no classifier probability exists, and classifier probability output is explicitly uncalibrated.
+- FRED collection now returns per-series FETCHED/EMPTY/FAILED status and bounded error diagnostics. Empty/malformed/HTTP failures cannot be represented as macro-enabled.
+- NSE index parser strips UTF-8 BOM before header matching.
+- Chronos/NeuralForecast receive a synthetic regular sequence clock where one observed exchange row equals one model step. No weekend/holiday market prices are created. Chronos source documentation explicitly requires regular timestamps and notes that `freq` skips inference without validating the input; this is why the code uses a clearly labelled synthetic session index and records date lineage.
+- NeuralForecast synthetic timestamps and `freq="D"` now agree. Bounded deep-model execution uses three chronological origins, but remains a smoke/research artifact, not a promotion-grade model evaluation.
+- Fixed `max_series` to limit the evaluated fold dictionary.
+- Added regression tests for holdout origin dates, FRED success/failure observability, removal of pseudo-probability labels, and regular synthetic session timestamps.
+- PR #106 currently contains 24 files and two commits; mergeable against main at the last comparison. Exact-head workflow runs and commit status checks were not returned for head `c1cdc6bb528c4e55e2afeb5b92d67fb9599dca75`; CI is NOT VERIFIED. Do not merge or deploy until fresh exact-head checks pass.
+
+## Competitive engineering register
+
+1. **Chronos forecasting — Apache-2.0 code; source:** https://github.com/amazon-science/chronos-forecasting/blob/main/src/chronos/base.py . The public `predict_df` contract requires regular timestamps with no gaps; an optional `freq` skips inference but is not validated against the data. MarketIntel previously failed 16 folds on frequency inference. Adaptation: explicit synthetic session clock, with actual NSE date lineage and no fabricated market observations. Acceptance: unit test confirms monotonic regular sequence and exact actual-date mapping; fresh deep-model run records fold failures and timestamp contract. Status: code staged; CI not yet verified.
+2. **QuantConnect LEAN — Apache-2.0; source:** https://github.com/QuantConnect/Lean/blob/master/LICENSE ; docs: https://www.quantconnect.com/docs/v2/writing-algorithms/securities/asset-classes/us-equity/corporate-actions and https://www.quantconnect.com/docs/v2/cloud-platform/datasets/misconceptions . Pattern: explicit total-return/adjusted normalization and corporate-action events; event-time frontier prevents look-ahead. MarketIntel gap: no point-in-time adjusted total-return prices, ISIN continuity, delisted history, or publication-time contract. Adaptation: immutable adjustment manifest, source hash, action event timestamps, and cutoff-aware tests; schema-v4 code staged, but no adjustment dataset exists. Acceptance: split/dividend perturbation and as-of replay tests; manifest independently reconciles against official issuer/exchange records. Status: BLOCKED pending licensed/public corporate-action history.
+3. **MLflow — Apache-2.0; source:** https://github.com/mlflow/mlflow ; docs: https://www.mlflow.org/docs/latest/registry/ and https://mlflow.org/docs/latest/ml/dataset . Pattern: model registry lineage, versioning, dataset digests, source and schema metadata. MarketIntel gap: no accepted model registry or complete reproducibility record. Adaptation: first use lightweight versioned JSON manifests with SHA-256, code SHA, data source, fold boundaries and metrics; avoid adding a heavyweight server/dependency until a validated model exists. Acceptance: deterministic replay reproduces manifest hash and metric artifact. Status: ADAPT lightweight lineage; full registry DEFERRED.
+4. **Chronological validation**: current code now separates direction from probability metrics and begins test origins in 2025. Remaining gaps include nested model selection, untouched holdout discipline, realistic costs/taxes/slippage, dependence-aware confidence intervals, multiple-testing correction, regime stress and calibration. Status: PARTIAL; no model promotion.
+
+## Owner dependencies and residual blockers
+
+- Owner must configure the already-authorised Render token as GitHub Actions repository secret `MARKETINTEL_API_TOKEN`; do not paste or expose it. Without it, authenticated NSE backfill safely skips.
+- Owner must configure backup workflow secrets `MARKETINTEL_DATABASE_URL`, `MARKETINTEL_BACKUP_AGE_IDENTITY` and variable `MARKETINTEL_BACKUP_AGE_RECIPIENT` if not already configured, then manually dispatch the confirmation-gated backup workflow. No values were accessed. Synthetic workflow contract passing is not an actual production backup.
+- Independent encrypted backup/restore remains BLOCKED; existing restore drill is stale and Neon PIT branches are same-project only.
+- Schema v4 is NOT deployed; production bars/evidence remain 0/0.
+- Full official NSE ingestion, data rights review, point-in-time adjustments, delisted/symbol/ISIN continuity, macro vintages, FO/regulator/company archive coverage, historical IPO outcomes and IPO claim-level source verification remain open.
+- R2 archive remains NOT_CONFIGURED; Neon Object Storage is unavailable in Oregon. No paid service, cross-region database or billing change was used.
+- Forecast public ingress/auth review remains open; allowlists remain unchanged at `0.0.0.0/0`.
+- No predictive edge accepted; no BUY/SELL promotion, broker orders or IPO applications. Maintain RESEARCH ONLY / NO TRADE.
+- Hard delivery deadline remains 2027-01-01 India time.
+
+## Outcome and next action
+
+- Outcome: PARTIAL; production deployment integrity is currently accepted, but MarketIntel platform readiness remains NOT_PRODUCTION_READY.
+- Next: obtain exact-head CI for PR #106; fix only observed failures; review new 2025–2026 artifact; confirm owner Actions secret; run authenticated ingestion only after schema-v4 deployment and verified backup; complete real encrypted backup/restore; then PIT adjustment, model validation and module E2E acceptance.
+
+
+# MarketIntel Completion Programme — 2026-12-14 16:36 IST
+
+- Recorded: 2026-12-14T11:06:00Z / 2026-12-14 16:36 Asia/Kolkata.
+- Branch: `marketintel-gates-repair-2026-12-14`.
+- PR: https://github.com/visvin02-tech/Market-Intel/pull/106.
+- Code head before this append: `c3985310f93ac5b44eb83d8e50f4d3e07dd954db`.
+- Main base: `5fe997b3305c918367b8c0015d9de4579e2d61d4`.
+
+## Critical source-rights finding and containment
+
+- Official NSE Terms of Use: https://betanseapi.nseindia.com/static/nse-terms-of-use . The published terms prohibit systematic/automated data collection and restrict copying, storage, dissemination and redistribution absent permission, subject to the stated downloadable-content provisions.
+- Official NSE Data Sharing & Usage Policy: https://betanseapi.nseindia.com/static/market-data/nse-data-policy . It describes subscriber agreements, ownership retained by NSE/NSE Data, restrictions on redistribution, and documented restrictions/declarations for non-commercial research users.
+- Official EOD/historical data page: https://betanseapi.nseindia.com/static/market-data/eod-historical-data-subscription . It lists subscription/tariff information and contact for EOD/historical data.
+- Classification: SOURCE / LICENSING LIMITATION, not a parser defect. Public URL reachability does not establish authorization for systematic automated collection or platform use.
+- Safe action: both `.github/workflows/public-data-tournament.yml` and `.github/workflows/nse-history-backfill.yml` are now gated by repository variable `NSE_DATA_AUTOMATION_AUTHORIZED=true` plus non-empty `NSE_DATA_AUTHORIZATION_REFERENCE`. Manual dispatch additionally requires explicit boolean input `source_rights_approved=true`; default is false. The tournament does not run on pull_request events. Backfill push/schedule events remain skipped unless the documented authorization variable is set.
+- Added regression test in `tests/test_nse_history_backfill.py` and `tests/test_public_data_tournament.py` for the gates.
+- Previously queued tournament run `49271554497` was cancelled before a job was created; no collection step ran. This was a pending run replaced by the new safety-gated workflow, not a completed data collection.
+- No NSE files were downloaded in this control cycle after the source-rights finding. Do not set the authorization variable until an existing agreement or other documented permission expressly covers automated collection, storage, research use and intended outputs. If no such permission exists, keep NSE ingestion disabled and find a genuinely licensed alternative source.
+
+## Exact-head validation and production
+
+- Earlier exact-head three-barrier run `49271554413` passed all three barriers on head `6e2f9e941cca6666caf506c220883d03a57b543d`; however, this preceded the final source-rights workflow gates and must not be treated as final PR #106 CI.
+- Exact-head production smoke `49271554514` passed against deployed main app SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`, deployment `dep-dcfrpi6gekts73e5vq40`. It verified the current production API routes, PostgreSQL readiness, expected historical 422 fail-closed response, unauthenticated write rejection, and `NO_TRADE`.
+- Forecast isolated smoke `49271554381`, forecast integration `49271554401`, IPO live route smoke `49271554390`, and IPO V2 tests `49271554510` passed on the previous exact head.
+- Latest PR #106 head after the rights-gate and logbook commits requires fresh exact-head CI. Do not merge/deploy until those checks complete.
+- Main Neon Oregon PostgreSQL remains schema v3; last verified inventory 22 canonical development_logbook rows, zero exchange bars, zero exchange evidence, and no `mi_data_manifests`. Schema v4 is staged only.
+- New no-compute same-project Neon branch `backup-20261214-1623-ist` (`br-floral-smoke-ar2goca5`) captures parent LSN `0/1F94020`, but cannot be queried without compute and is not an independent encrypted backup. Existing restore-drill branch `br-bitter-fire-arwvbl3a` has 9 logbook rows and 11 tables, versus production 22 rows and 13 tables; it is stale and not an accepted restore.
+- Neon Object Storage is unavailable in Oregon. No alternate-region DB, paid storage, or billing change was made.
+
+## Owner dependencies
+
+1. Confirm whether an existing written NSE authorization covers automated EOD collection, storage, analysis and intended use. If yes, record a non-secret reference and only then set `NSE_DATA_AUTOMATION_AUTHORIZED=true` and `NSE_DATA_AUTHORIZATION_REFERENCE`. If no, do not enable these workflows.
+2. The previously observed missing GitHub Actions secret `MARKETINTEL_API_TOKEN` still blocks authenticated API backfill. Owner must add the already-authorised Render token under this exact secret name; never share its value in chat.
+3. Actual encrypted backup/restore has not run. Owner must configure the backup workflow's required DB/age secrets and recipient variable (if not already present) and manually dispatch the confirmation-gated workflow. No secret values were inspected.
+4. Forecast service still has broad `0.0.0.0/0` ingress and no demonstrated service-to-service authentication. Its decision endpoint correctly returns 409; public forecast computation endpoints remain a security review item. No allowlist/auth changes were made without a caller map and safe secret provisioning path.
+
+## Outcome
+
+- Outcome: PARTIAL. Production route/deployment integrity passes; full platform readiness remains NOT_PRODUCTION_READY.
+- Keep RESEARCH ONLY / NO TRADE. No live trading, broker orders, IPO applications, paid services or automated NSE data collection occurred.
+- Hard delivery date remains 2027-01-01 India time.

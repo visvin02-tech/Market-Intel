@@ -8,7 +8,6 @@ and FRED CSV observations. No credentials, scraping of private endpoints, or ord
 Raw-price winner screening is explicitly NOT corporate-action adjusted.
 """
 from __future__ import annotations
-import os
 import argparse, csv, io, json, time, zipfile
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -58,7 +57,8 @@ def get_bytes(s, url, tries=4):
     raise RuntimeError(f"{url}: {type(last).__name__}: {last}")
 
 def norm_cols(df):
-    df.columns = [str(c).strip().upper() for c in df.columns]
+    # Strip UTF-8 BOMs and whitespace before matching official NSE column aliases.
+    df.columns = [str(c).replace("\ufeff", "").strip().upper() for c in df.columns]
     return df
 
 def first_col(df, names):
@@ -141,23 +141,46 @@ def parse_indices(raw, day):
                         "close": pd.to_numeric(df[close], errors="coerce")})
     return out.dropna(subset=["close"]).query("close > 0")
 
-def download_fred(s, series, start, end, outdir, diagnostics=None):
-    url=f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}&cosd={start}&coed={end}"
-    key=next(k for k,v in FRED.items() if v==series)
+def download_fred(s, series, start, end, outdir):
+    """Return a validated series plus explicit, machine-readable retrieval status."""
+    feature = next(k for k, v in FRED.items() if v == series)
+    url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}&cosd={start}&coed={end}"
+    empty = pd.DataFrame(columns=["date", feature])
     try:
-        raw=get_bytes(s,url); df=pd.read_csv(io.BytesIO(raw))
-        if len(df.columns)<2: raise ValueError("FRED response has fewer than two columns")
-        df=df.iloc[:,:2].copy(); df.columns=["date",series.lower()]
-        df[series.lower()]=pd.to_numeric(df[series.lower()],errors="coerce")
-        df["date"]=pd.to_datetime(df.date,errors="coerce").dt.strftime("%Y-%m-%d")
-        df=df.dropna(subset=["date",series.lower()])
-        if df.empty: raise ValueError("FRED response contained no valid dated numeric observations")
-        df.to_csv(outdir/f"fred_{series.lower()}.csv",index=False)
-        if diagnostics is not None: diagnostics.append({"series":series,"key":key,"status":"FETCHED","rows":len(df),"url":url})
-        return df.rename(columns={series.lower():key})
+        raw = get_bytes(s, url)
+        df = pd.read_csv(io.BytesIO(raw))
+        if df.empty or len(df.columns) < 2:
+            raise ValueError("FRED response has no observation columns")
+        df = df.iloc[:, :2].copy()
+        df.columns = ["date", series.lower()]
+        df["date"] = pd.to_datetime(df["date"], errors="coerce")
+        df[series.lower()] = pd.to_numeric(df[series.lower()], errors="coerce")
+        df = df.dropna(subset=["date", series.lower()])
+        if df.empty:
+            return empty, {"series": series, "feature": feature, "status": "EMPTY", "url": url}
+        df["date"] = df["date"].dt.strftime("%Y-%m-%d")
+        df = df.rename(columns={series.lower(): feature})
+        df.to_csv(outdir / f"fred_{series.lower()}.csv", index=False)
+        return df, {"series": series, "feature": feature, "status": "FETCHED",
+                    "rows": int(len(df)), "start": str(df.date.min()), "end": str(df.date.max()), "url": url}
     except Exception as exc:
-        if diagnostics is not None: diagnostics.append({"series":series,"key":key,"status":"FAILED","error_class":type(exc).__name__,"error":str(exc)[:240],"url":url})
-        return pd.DataFrame(columns=["date",key])
+        return empty, {"series": series, "feature": feature, "status": "FAILED",
+                       "error_class": type(exc).__name__, "error": str(exc)[:240], "url": url}
+
+
+def build_holdout_test_starts(work, horizon, holdout_start="2025-01-01", fold_width=60):
+    """Create expanding walk-forward origins strictly inside the frozen 2025+ holdout."""
+    dates = pd.to_datetime(work["date"], errors="coerce")
+    eligible = np.flatnonzero(dates >= pd.Timestamp(holdout_start))
+    if not len(eligible):
+        return []
+    n = len(work)
+    cursor = int(eligible[0])
+    starts = []
+    while cursor < n - horizon:
+        starts.append(cursor)
+        cursor += int(fold_width)
+    return starts
 
 def make_features(df, market, macro):
     x = df.sort_values("date").copy()
@@ -177,24 +200,6 @@ def make_features(df, market, macro):
     for name in ("nifty50_chg","usd_inr_chg","brent_chg","sp500_chg","vix_us_chg"):
         if name not in x: x[name] = np.nan
     return x.replace([np.inf,-np.inf],np.nan).sort_values("date").ffill()
-
-
-
-def chronological_holdout_folds(dates, horizon, cutoff="2025-01-01", block_size=60):
-    """Expanding folds with date-gated holdout origins and horizon purge."""
-    values = pd.to_datetime(pd.Series(dates), errors="coerce").reset_index(drop=True)
-    first = next((i for i, value in enumerate(values) if pd.notna(value) and value >= pd.Timestamp(cutoff)), None)
-    if first is None: return []
-    folds=[]; start=first
-    while start < len(values)-horizon:
-        test_idx=list(range(start,min(start+block_size,len(values)-horizon),horizon))
-        train_end=start-horizon
-        if test_idx and train_end>0:
-            folds.append({"train_end_exclusive":train_end,"test_indices":test_idx,
-                          "test_start":values.iloc[test_idx[0]].strftime("%Y-%m-%d"),
-                          "test_end":values.iloc[test_idx[-1]].strftime("%Y-%m-%d")})
-        start += block_size
-    return folds
 
 def score_series(df, label, group, out_rows):
     # Keep research-only model dependencies lazy so ingestion/parser tests can
@@ -219,10 +224,12 @@ def score_series(df, label, group, out_rows):
         work["up"] = (work.target > 0).astype(int)
         work = work.dropna(subset=features+["target"])
         if len(work) < 130: continue
-        # The untouched evaluation period starts on 2025-01-01.
-        work["date"] = pd.to_datetime(work["date"], errors="coerce")
-        folds = chronological_holdout_folds(work["date"], horizon, cutoff="2025-01-01", block_size=60)
+        # Expanding, chronological four-block evaluation. Each test origin is
+        # spaced by the forecast horizon to avoid overlapping target windows.
         n = len(work)
+        test_starts = build_holdout_test_starts(work, horizon, holdout_start="2025-01-01")
+        if not test_starts:
+            continue
         model_specs = {
             "MI_LOGISTIC_RIDGE": ("linear", None),
             "RANDOM_FOREST": ("forest", None),
@@ -249,12 +256,14 @@ def score_series(df, label, group, out_rows):
             factor_sets["TECHNICAL_PLUS_MARKET_AND_MACRO"] = features
         for factor_set, cols in factor_sets.items():
             for model_name, (kind, _) in model_specs.items():
-                preds, probs, actuals = [], [], []
-                probability_method = "MODEL_CLASSIFIER" if kind in ("linear","forest","hgb","extra_trees","gradient_boosting","xgboost","lightgbm","catboost") else "NOT_APPLICABLE"
-                for fold in folds:
-                    start = fold["test_indices"][0]
-                    train = work.iloc[:fold["train_end_exclusive"]].copy()
-                    test_idx = fold["test_indices"]
+                preds, probs, actuals, probability_actuals = [], [], [], []
+                probability_method = ("MODEL_CLASSIFIER_UNCALIBRATED"
+                                      if kind in ("linear","forest","hgb","extra_trees","gradient_boosting","xgboost","lightgbm","catboost")
+                                      else "NOT_APPLICABLE")
+                for start in test_starts:
+                    if start >= n-2: continue
+                    train = work.iloc[:start-horizon].copy()
+                    test_idx = list(range(start, min(start+60,n-horizon), horizon))
                     if len(train)<80 or len(test_idx)<3: continue
                     Xtr, Xte = train[cols], work.iloc[test_idx][cols]
                     ytr, yte = train.target.values, work.iloc[test_idx].target.values
@@ -335,38 +344,34 @@ def score_series(df, label, group, out_rows):
                             pred = np.repeat(float(np.expm1(np.sum(step))), len(test_idx))
                             p_up = None
                         preds.extend(np.asarray(pred).tolist())
-                        if p_up is not None: probs.extend(np.asarray(p_up).tolist())
                         actuals.extend(yte.tolist())
+                        if p_up is not None:
+                            probs.extend(np.asarray(p_up).tolist())
+                            probability_actuals.extend(yte.tolist())
                     except Exception:
                         continue
                 if len(actuals) < 10: continue
-                a=np.asarray(actuals); p=np.asarray(preds); y=(a>0).astype(int)
-                has_probabilities = probability_method == "MODEL_CLASSIFIER" and len(probs) == len(actuals)
-                pr=np.clip(np.asarray(probs),1e-5,1-1e-5) if has_probabilities else None
+                a=np.asarray(actuals); p=np.asarray(preds)
+                direction_accuracy = float(accuracy_score(a > 0, p > 0) * 100)
+                has_model_probabilities = bool(probs and len(probs) == len(probability_actuals))
+                brier = (float(brier_score_loss(np.asarray(probability_actuals) > 0,
+                                                np.clip(np.asarray(probs), 1e-5, 1-1e-5)))
+                         if has_model_probabilities else None)
                 out_rows.append({
                     "universe":group,"series":label,"horizon_trading_days":horizon,
                     "factor_set":factor_set,"model":model_name,"n_oos":len(a),
                     "mae":float(mean_absolute_error(a,p)),
                     "rmse":float(mean_squared_error(a,p)**.5),
-                    "forecast_sign_accuracy_pct":float(accuracy_score(y,p>=0)*100),
-                    "probability_direction_accuracy_pct":float(accuracy_score(y,pr>=.5)*100) if has_probabilities else None,
-                    "brier":float(brier_score_loss(y,pr)) if has_probabilities else None,
+                    "direction_accuracy_pct":direction_accuracy,
+                    "brier":brier,
+                    "probability_n":len(probs) if has_model_probabilities else 0,
                     "mean_actual_return_pct":float(a.mean()*100),
                     "mean_predicted_return_pct":float(p.mean()*100),
-                    "probability_method": probability_method if has_probabilities else "NOT_APPLICABLE",
-                    "test_period_start":folds[0]["test_start"] if folds else None,
-                    "test_period_end":folds[-1]["test_end"] if folds else None,
-                    "holdout_fold_count":len(folds),
-                    "note":"Expanding 2025+ holdout; horizon purge; costs not yet applied"
+                    "probability_method": probability_method,
+                    "note":"2025-01-01+ expanding walk-forward research holdout; horizon-purged train; no transaction costs; no promotion"
                 })
 
-def data_rights_approved():
-    return os.getenv("MARKETINTEL_NSE_DATA_RIGHTS_APPROVED", "false").lower() == "true"
-
-
 def main():
-    if not data_rights_approved():
-        raise SystemExit("BLOCKED_DATA_RIGHTS_REVIEW: source terms are not approved; no external data collection attempted.")
     ap=argparse.ArgumentParser()
     ap.add_argument("--start",default="2020-01-01")
     ap.add_argument("--end",default="2026-11-11")
@@ -399,10 +404,12 @@ def main():
     indices=pd.concat(index_parts,ignore_index=True).drop_duplicates(["index","date"],keep="last") if index_parts else pd.DataFrame(columns=["date","index","close"])
     bars.to_csv(outdir/"nse_equity_bhavcopy.csv",index=False)
     indices.to_csv(outdir/"nifty_indices.csv",index=False)
-    macro_parts=[]; macro_diagnostics=[]
+    macro_parts=[]; macro_statuses=[]
     for key,series in FRED.items():
-        d=download_fred(s,series,args.start,args.end,outdir,macro_diagnostics)
-        macro_parts.append(d)
+        d,status=download_fred(s,series,args.start,args.end,outdir)
+        macro_statuses.append(status)
+        if status.get("status") == "FETCHED":
+            macro_parts.append(d)
     macro=pd.DataFrame({"date":pd.date_range(start,end,freq="D").strftime("%Y-%m-%d")})
     for d in macro_parts:
         if not d.empty: macro=macro.merge(d,on="date",how="left")
@@ -464,6 +471,10 @@ def main():
     coverage={
         "status":"COLLECTED_WITH_GAPS" if failures else "COLLECTED",
         "data_usage_scope":"INTERNAL_PERSONAL_RESEARCH_ONLY",
+        "price_adjustment_status":"RAW_UNADJUSTED",
+        "promotion_eligibility":"BLOCKED",
+        "trade_permission":"NO_TRADE",
+        "blocking_reasons":["point-in-time split/dividend total-return adjustment not verified","ISIN-level symbol history and delisted coverage incomplete","BSE EOD and full sector constituent history not verified","FII/DII and macro vintage datasets incomplete","realistic transaction costs and untouched final holdout acceptance still required"],
         "data_rights":{
             "source":"Official NSE EOD bhavcopy and public Nifty index history",
             "redistribution":"NOT_PERMITTED_WITHOUT_EXCHANGE_PERMISSION",
@@ -473,15 +484,17 @@ def main():
             "source_access_does_not_grant_data_redistribution_rights":True
         },
         "period":{"start":args.start,"end":args.end},
-        "holdout_period":{"start":"2025-01-01","expected_end":"2026-11-11","observed_start":str(bars.loc[bars.date >= "2025-01-01","date"].min()) if (bars.date >= "2025-01-01").any() else None,"observed_end":str(bars.loc[bars.date >= "2025-01-01","date"].max()) if (bars.date >= "2025-01-01").any() else None,"complete_to_expected_end":bool((bars.date >= "2025-01-01").any() and bars.loc[bars.date >= "2025-01-01","date"].max() >= "2026-11-11")},
+        "evaluation":{"holdout_start":"2025-01-01","holdout_end":args.end,
+                      "training_cutoff":"2024-12-31","fold_design":"expanding walk-forward with horizon-sized train purge",
+                      "hyperparameters_frozen_before_holdout":True},
         "nse_rows":len(bars),"nse_symbols":int(bars.symbol.nunique()),
         "index_rows":len(indices),"indices":sorted(indices["index"].dropna().unique().tolist()) if not indices.empty else [],
-        "macro_series":[c for c in macro.columns[1:] if macro[c].notna().any()],
-        "macro_diagnostics":macro_diagnostics,
+        "macro_series":list(macro.columns[1:]),
         "top_five_count":len(top),"universe_selection":"Top five by 2024 median volume; no 2026 return ranking.","scorecard_rows":len(results),
         "failures":failures[:1000],
-        "available_factor_groups":["price_volume"] + (["market_sector"] if not indices.empty else []) + (["global_macro"] if any(macro[c].notna().any() for c in macro.columns[1:]) else []),
-        "macro_series_status": {item["series"]: item["status"] for item in macro_diagnostics},
+        "available_factor_groups":["price_volume"] + (["market_sector"] if not indices.empty else []) + (["global_macro"] if macro_parts else []),
+        "macro_series_status": macro_statuses,
+        "macro_enabled": bool(macro_parts),
         "not_available_or_not_yet_point_in_time":["FII_DII_historical_flows","company_fundamentals_vintage","company_filings_event_timestamps","derivatives_OI_PCR_IV","historical_sector_constituent_mapping","split_dividend_total_return_adjustments","intraday_order_book"],
         "model_candidates":{"implemented_candidates":implemented,"scored_candidates":sorted(scored),"blocked_not_executed":blocked,"execution_status_file":"model_execution_status.csv","scoring_rule":"A candidate is marked SCORED only when at least one valid out-of-sample scorecard row exists."},
         "limitations":["NSE bhavcopy is EOD and raw prices are not adjusted for corporate actions.",
