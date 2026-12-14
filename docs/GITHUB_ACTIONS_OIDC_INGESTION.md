@@ -27,3 +27,7 @@ The ingestion script repeats the schema/region check. Schema v3 is insufficient 
 - Ingestion unit tests verify schema v3 blocks before any POST.
 - Live OIDC acceptance must be observed after deployment: workflow should read the protected logbook successfully, report schema v3 blocked, and produce no ingestion POST.
 - No production database migration, data write, secret change or deployment is performed by this PR.
+
+
+## Data-rights gate
+The ingestion workflow also requires the repository variable `MARKETINTEL_NSE_DATA_RIGHTS_APPROVED=true`. It defaults to false. This is intentionally separate from the OIDC, schema-v4 and operator-confirmation gates. NSE's Data Sharing & Usage Policy covers EOD/historical/corporate market data, retains exchange ownership and restricts redistribution absent an applicable agreement. NSE website terms also prohibit systematic automated collection except as permitted for downloadable content. TejHQ's current terms say its MIT licence covers code only, it has no NSE/BSE data licence, and its free dataset terms are for personal/private use, not business/client use or raw-data redistribution. Do not set the variable until the permitted personal-use scope, automated retrieval and private-app exposure are confirmed. No paid data plan is permitted under the user's $0 rule.
