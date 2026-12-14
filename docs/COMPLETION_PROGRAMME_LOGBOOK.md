@@ -394,3 +394,8 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 ### Backup workflow static-test correction — 2026-12-14 11:16 IST
 - PR #83 backup workflow static validation run `49219251751` failed because the test's own literal forbidden-string assertion contained the exact pattern it was searching for (self-match). No secret was printed and production backup job was skipped.
 - Rewrote the test to construct forbidden patterns from concatenated fragments, preventing self-matching. New exact-head CI/contract runs pending.
+
+
+### Backup toolchain adjustment — 2026-12-14 11:20 IST
+- The pinned PGDG client installation step in synthetic restore run `49219251763` failed before database setup. To remove dependency on runner package availability and guarantee version parity, both workflows now execute `pg_dump`/`pg_restore` inside the existing `postgres:16` service container (observed server 16.16), while age and psycopg remain on the runner. The contract asserts client major version 16.
+- This is a bounded implementation change; no production connection or export occurred. Latest-head CI/contract run remains pending.
