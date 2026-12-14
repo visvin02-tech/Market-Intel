@@ -8,13 +8,6 @@ on:
       - "ops/tejhq_data_audit.py"
       - "docs/TEJHQ_DATA_SOURCE_REVIEW.md"
       - "tests/test_tejhq_data_audit.py"
-  pull_request:
-    branches: [marketintel-gates-repair-rebased-2026-12-14]
-    paths:
-      - ".github/workflows/tejhq-data-audit.yml"
-      - "ops/tejhq_data_audit.py"
-      - "docs/TEJHQ_DATA_SOURCE_REVIEW.md"
-      - "tests/test_tejhq_data_audit.py"
   workflow_dispatch:
     inputs:
       confirm_research_use:
@@ -32,7 +25,7 @@ concurrency:
 
 jobs:
   audit:
-    if: github.event_name == 'push' || github.event_name == 'pull_request' || inputs.confirm_research_use == true
+    if: github.event_name == 'push' || inputs.confirm_research_use == true
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
