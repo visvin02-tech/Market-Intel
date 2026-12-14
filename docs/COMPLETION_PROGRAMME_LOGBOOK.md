@@ -399,3 +399,8 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 ### Backup toolchain adjustment — 2026-12-14 11:20 IST
 - The pinned PGDG client installation step in synthetic restore run `49219251763` failed before database setup. To remove dependency on runner package availability and guarantee version parity, both workflows now execute `pg_dump`/`pg_restore` inside the existing `postgres:16` service container (observed server 16.16), while age and psycopg remain on the runner. The contract asserts client major version 16.
 - This is a bounded implementation change; no production connection or export occurred. Latest-head CI/contract run remains pending.
+
+
+### Exact-head rights-gate test defect — 2026-12-14 11:25 IST
+- PR #83 three-barrier CI run `49219586075` barrier 1 found `test_tournament_data_rights_gate_defaults_closed` failing with `NameError: os is not defined` in `scripts/public_data_tournament.py:363`; 125 tests passed and one failed. This is a real missing-import defect in the newly merged source-rights guard, not a data-source or runtime failure.
+- Added the missing standard-library `import os` in commit `412fab00b111781fe7c23a40e252234bff11ed40`. Exact-head CI must pass before PR #83 can merge. No external data collection, production DB write or migration occurred.
