@@ -13,6 +13,7 @@ from ipo_decision import router as ipo_router
 from ipo_demand_intelligence import router as ipo_demand_router
 from ipo_feed import router as ipo_feed_router
 from ipo_prelisting import router as ipo_prelisting_router
+from ipo_evidence_provenance import router as ipo_evidence_router
 from ipo_intelligence_v2 import router as ipo_v2_router
 from market_data_sources import router as market_data_router
 from market_open_verification import router as market_open_router
@@ -32,6 +33,7 @@ app.include_router(ipo_router)
 app.include_router(ipo_demand_router)
 app.include_router(ipo_feed_router)
 app.include_router(ipo_prelisting_router)
+app.include_router(ipo_evidence_router)
 app.include_router(ipo_v2_router)
 app.include_router(market_data_router)
 app.include_router(market_open_router)
