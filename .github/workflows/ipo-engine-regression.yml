@@ -1,0 +1,66 @@
+name: MarketIntel focused IPO regression suite
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "ipo_prelisting.py"
+      - "ipo_demand_intelligence.py"
+      - "ipo_decision.py"
+      - "ipo_feed.py"
+      - "tests/test_ipo_prelisting.py"
+      - "tests/test_ipo_demand_intelligence.py"
+      - "tests/test_ipo_decision.py"
+      - ".github/workflows/ipo-engine-regression.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: marketintel-ipo-regression
+  cancel-in-progress: false
+jobs:
+  ipo-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install application and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest pandas requests
+      - name: Compile IPO modules
+        run: python -m py_compile ipo_prelisting.py ipo_demand_intelligence.py ipo_decision.py ipo_feed.py
+      - name: Run focused IPO regression tests
+        env:
+          PYTHONPATH: .
+        run: pytest -q tests/test_ipo_prelisting.py tests/test_ipo_demand_intelligence.py tests/test_ipo_decision.py
+      - name: Verify live IPO API health and route contract
+        env:
+          MARKETINTEL_BASE_URL: https://marketintel-v12-o4qc.onrender.com
+        run: |
+          python - <<'PY'
+          import json, os, time, urllib.request
+          base=os.environ['MARKETINTEL_BASE_URL'].rstrip('/')
+          def get(path):
+              last=None
+              for i in range(4):
+                  try:
+                      with urllib.request.urlopen(base+path,timeout=45) as r:
+                          return r.status,json.loads(r.read().decode())
+                  except Exception as e:
+                      last=e
+                      if i<3: time.sleep(6)
+              raise RuntimeError(f'{path}: {last}')
+          checks={}
+          for path in ['/api/ipo/prelisting-health','/api/ipo/demand-health']:
+              status,payload=get(path)
+              assert status==200 and payload.get('status')=='ready',(path,status,payload)
+              checks[path]={'http':status,'status':payload['status']}
+          status,spec=get('/openapi.json')
+          assert status==200
+          for path in ['/api/ipo/prelisting-recommendation','/api/ipo/demand-assessment']:
+              assert path in spec.get('paths',{}),path
+          print(json.dumps({'checks':checks,'routes':'PASS','application_execution':False},sort_keys=True))
+          PY
