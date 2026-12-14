@@ -29,6 +29,12 @@ jobs:
           --health-retries 10
     env:
       MARKETINTEL_DATABASE_URL: ${{ secrets.MARKETINTEL_DATABASE_URL }}
+      MARKETINTEL_BACKUP_STORE_URL: ${{ secrets.MARKETINTEL_BACKUP_STORE_URL }}
+      MARKETINTEL_BACKUP_SOURCE_PROJECT_ID: curly-band-84276734
+      MARKETINTEL_BACKUP_SOURCE_BRANCH_ID: br-young-star-arqyrg6y
+      MARKETINTEL_BACKUP_SOURCE_DATABASE: marketintel
+      MARKETINTEL_BACKUP_DESTINATION_PROJECT_ID: young-mode-29511253
+      MARKETINTEL_BACKUP_DESTINATION_BRANCH_ID: br-dark-leaf-bf0v383q
       MARKETINTEL_BACKUP_AGE_IDENTITY: ${{ secrets.MARKETINTEL_BACKUP_AGE_IDENTITY }}
       MARKETINTEL_BACKUP_AGE_RECIPIENT: ${{ vars.MARKETINTEL_BACKUP_AGE_RECIPIENT }}
       MARKETINTEL_RESTORE_URL: postgresql://postgres:localrestore@127.0.0.1:5432/postgres
@@ -118,16 +124,32 @@ jobs:
           if diffs:
               raise SystemExit("Restore comparison failed: " + json.dumps(diffs, sort_keys=True))
           dump_sha = Path(os.environ["RUNNER_TEMP"] + "/dump.sha256").read_text().strip()
-          manifest = {"status": "PASS", "backup_sha256": dump_sha, "source_inventory": src, "restored_inventory": dst, "restore_test": "isolated PostgreSQL 16 restore and exact table row/schema-object comparison"}
+          manifest = {"status": "PASS", "backup_id": "marketintel-" + os.environ["GITHUB_RUN_ID"], "backup_sha256": dump_sha, "source_project_id": os.environ["MARKETINTEL_BACKUP_SOURCE_PROJECT_ID"], "source_branch_id": os.environ["MARKETINTEL_BACKUP_SOURCE_BRANCH_ID"], "source_database": os.environ["MARKETINTEL_BACKUP_SOURCE_DATABASE"], "destination_project_id": os.environ["MARKETINTEL_BACKUP_DESTINATION_PROJECT_ID"], "destination_branch_id": os.environ["MARKETINTEL_BACKUP_DESTINATION_BRANCH_ID"], "code_sha": os.environ["GITHUB_SHA"], "source_inventory": src, "restored_inventory": dst, "restore_test": "isolated PostgreSQL 16 restore and exact table row/schema-object comparison"}
           Path(os.environ["RUNNER_TEMP"] + "/backup-manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True))
           print(json.dumps({"status": "PASS", "table_count": src["table_count"], "total_rows": src["total_rows"], "trigger_count": src["trigger_count"], "index_count": src["index_count"], "migration_version": src["migration_version"], "backup_sha256": dump_sha}, sort_keys=True))
           PY
-      - name: Record isolated restore result without public publication
+      - name: Encrypt verification manifest
         shell: bash
         run: |
-          echo "RESTORE_TEST_PASS_BACKUP_NOT_PERSISTED"
-          echo "The encrypted export and verification manifest are ephemeral runner files and will be deleted."
-          echo "Independent durable backup remains BLOCKED until an approved private free destination is configured."
+          set -euo pipefail
+          set +x
+          age -r "$MARKETINTEL_BACKUP_AGE_RECIPIENT" -o "$RUNNER_TEMP/backup-manifest.json.age" "$RUNNER_TEMP/backup-manifest.json"
+      - name: Persist encrypted backup in private same-region Neon project
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          python ops/backup/store_encrypted_backup.py --ciphertext "$RUNNER_TEMP/marketintel.dump.age" --manifest "$RUNNER_TEMP/backup-manifest.json" --manifest-ciphertext "$RUNNER_TEMP/backup-manifest.json.age"
+        env:
+          MARKETINTEL_BACKUP_STORE_URL: ${{ secrets.MARKETINTEL_BACKUP_STORE_URL }}
+          MARKETINTEL_BACKUP_SOURCE_PROJECT_ID: curly-band-84276734
+          MARKETINTEL_BACKUP_SOURCE_BRANCH_ID: br-young-star-arqyrg6y
+          MARKETINTEL_BACKUP_SOURCE_DATABASE: marketintel
+          MARKETINTEL_BACKUP_DESTINATION_PROJECT_ID: young-mode-29511253
+          MARKETINTEL_BACKUP_DESTINATION_BRANCH_ID: br-dark-leaf-bf0v383q
+      - name: Confirm encrypted backup persistence and isolated restore
+        shell: bash
+        run: echo "BACKUP_STORE_PERSISTED_AND_RESTORE_VERIFIED"
       - name: Remove plaintext dump and key material
         if: always()
         run: rm -f "$RUNNER_TEMP/marketintel.dump" "$RUNNER_TEMP/marketintel.dump.age" "$RUNNER_TEMP/restore.dump" "$RUNNER_TEMP/age-identity.txt" "$RUNNER_TEMP/backup-manifest.json" "$RUNNER_TEMP/backup-manifest.json.age" "$RUNNER_TEMP/source-inventory.json" "$RUNNER_TEMP/restore-inventory.json" "$RUNNER_TEMP/dump.sha256" "$RUNNER_TEMP/restore.sha256" "$RUNNER_TEMP/archive.list"
