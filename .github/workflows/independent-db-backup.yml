@@ -6,12 +6,6 @@ on:
       - ".github/workflows/independent-db-backup.yml"
       - ".github/workflows/backup-restore-contract.yml"
       - "ops/backup/**"
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/independent-db-backup.yml"
-      - ".github/workflows/backup-restore-contract.yml"
-      - "ops/backup/**"
   workflow_dispatch:
     inputs:
       confirm_backup:
@@ -23,7 +17,7 @@ permissions:
   contents: read
 jobs:
   validate-workflow:
-    if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+    if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -38,7 +32,7 @@ jobs:
           import yaml
           doc=yaml.load(Path(".github/workflows/independent-db-backup.yml").read_text(),Loader=yaml.BaseLoader)
           triggers=doc.get("on",{})
-          assert set(triggers)=={"pull_request","push","workflow_dispatch"},set(triggers)
+          assert set(triggers)=={"pull_request","workflow_dispatch"},set(triggers)
           assert "confirm_backup" in triggers["workflow_dispatch"]["inputs"]
           assert triggers["workflow_dispatch"]["inputs"]["confirm_backup"]["default"]=="false"
           job=doc["jobs"]["backup-restore"]
