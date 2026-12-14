@@ -52,7 +52,8 @@ def test_daily_mode_is_labeled_post_cutoff_monitoring():
     assert dataset_class == "post_cutoff_monitoring"
 
 
-def test_backfill_requires_token_before_any_api_call():
+def test_backfill_requires_token_before_any_api_call(monkeypatch):
+    monkeypatch.setenv('MARKETINTEL_NSE_DATA_RIGHTS_APPROVED','true')
     calls = []
     def fake_request(*args, **kwargs):
         calls.append(args)
