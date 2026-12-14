@@ -321,23 +321,3 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 
 
 - IPO engine refinement: expanded the pre-listing scorecard to seven dimensions by adding an explicit listing-gain setup factor (peer pricing, issue float/supply and listing setup) and a hard-weakness floor. Added unresolved contrary-evidence downgrade. The existing business-demand engine is now optionally consumed by the pre-listing engine; a complete demand dossier supplies the demand/positioning score, while an incomplete linked dossier fails closed. Dashboard accepts optional detailed demand-assessment JSON and captures gaps/contrary evidence. Exact-head CI is being rerun; no production deployment yet.
-
-
-## 2026-12-14 10:40 IST / 05:10 UTC — remove owner Actions-secret dependency via scoped OIDC
-- Created fresh branch `fix/github-oidc-nse-ingestion-20261214` from current main `113276c27ce73c3c45fbf02882810235f654ef90`; separate PR pending.
-- Added `github_oidc.py` using open-source PyJWT to validate GitHub's short-lived OIDC JWT (RS256/JWKS, issuer, audience, expiry, repository name/ID, main ref, exact workflow_ref and allowed event). Trust is limited to NSE EOD POST and canonical development_logbook GET/POST only. Other write/admin routes still require the existing API token.
-- Updated the Actions workflow to request a short-lived OIDC token with audience `marketintel-nse-ingestion`; no long-lived secret is needed or exposed. Added bounded retries for Render deploy warm-up.
-- Updated ingestion script to accept the OIDC bearer and independently require Oregon PostgreSQL, schema_ready and migration v4 before any NSE POST. Workflow preflight also requires schema v4 and explicit `confirm_ingestion=true`; scheduled ingestion additionally requires an explicit repository variable. Push-triggered runs only preflight. Current production schema v3 therefore safely skips ingestion.
-- Added OIDC claim/route restriction tests and schema-v3 no-write test. Exact-head CI and post-deploy OIDC smoke remain pending; no production deployment, schema migration, data write, secret access or trade performed.
-
-
-### OIDC PR #79 test correction
-- Three-barrier CI run `49217009194` found the OIDC refresh test had not set `MARKETINTEL_GITHUB_OIDC_TOKEN` to match the initial bearer, so the production helper correctly treated the fixture as a non-OIDC API token and did not refresh it. This was a test setup defect, not an auth implementation failure.
-- Added the explicit fixture environment variable in commit `c1c5ea08e68a2ae7235e540459d1ae0ea73dadb9`; latest-head CI must now verify the refresh path.
-
-
-### 2026-12-14 10:48 IST / 05:18 UTC — market-data rights review
-- Reviewed NSE Data Sharing & Usage Policy (https://www.nseindia.in/static/market-data/nse-data-policy; updated 2025-12-11) and NSE website Terms of Use (https://www.nse.in/static/nse-terms-of-use). Policy scope includes EOD, historical and corporate market data; ownership remains NSE/NSE Data and redistribution is restricted absent an applicable agreement. Website terms prohibit systematic/automated collection except where specifically permitted for downloadable content. Automated archive ingestion rights for this deployment are not yet conclusively established. 
-- Reviewed TejHQ data terms (https://tejhq.dev/data-terms; updated 2026-11-26), dataset card (https://huggingface.co/datasets/tejhq/indian-markets) and pipeline README. TejHQ states MIT applies to code, not data; it has no NSE/BSE data licence; free use is personal/private research and dashboards; business/client use requires paid Pro; raw data redistribution is prohibited. User's $0 rule excludes Pro. A hosted app with public ingress must not expose this dataset without confirming private access and rights.
-- Decision: mark source rights/licensing BLOCKED for automated production ingestion and public exposure; no data retrieval initiated from TejHQ and no NSE backfill initiated. Added fail-closed `MARKETINTEL_NSE_DATA_RIGHTS_APPROVED` repository-variable gate, default false, in both workflow and ingestion script. Tests assert no API call occurs without approval. Existing OIDC/schema-v4/manual-confirmation gates remain.
-- Sources: NSE policy `https://www.nseindia.in/static/market-data/nse-data-policy`; NSE terms `https://www.nse.in/static/nse-terms-of-use`; TejHQ terms `https://tejhq.dev/data-terms`; dataset `https://huggingface.co/datasets/tejhq/indian-markets`.
