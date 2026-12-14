@@ -5,9 +5,9 @@ from ipo_intelligence_v2 import GMPObservation, GmpRequest, Scenario, ScenarioRe
 def test_gmp_is_sentiment_only_and_rights_gated():
     now=datetime.now(timezone.utc)
     req=GmpRequest(company="Demo",observations=[
-      GMPObservation(source_name="A",source_url="https://a.example/gmp",observed_at=now,gmp_inr=50,issue_price=100,rights_status="PUBLIC_PERMITTED"),
-      GMPObservation(source_name="B",source_url="https://b.example/gmp",observed_at=now,gmp_inr=60,issue_price=100,rights_status="LICENSED"),
-      GMPObservation(source_name="C",source_url="https://c.example/gmp",observed_at=now,gmp_inr=90,issue_price=100,rights_status="UNKNOWN")])
+      GMPObservation(source_name="Source A",source_url="https://a.example/gmp",observed_at=now,gmp_inr=50,issue_price=100,rights_status="PUBLIC_PERMITTED"),
+      GMPObservation(source_name="Source B",source_url="https://b.example/gmp",observed_at=now,gmp_inr=60,issue_price=100,rights_status="LICENSED"),
+      GMPObservation(source_name="Source C",source_url="https://c.example/gmp",observed_at=now,gmp_inr=90,issue_price=100,rights_status="UNKNOWN")])
     out=gmp_sentiment(req)
     assert out["median_gmp_inr"]==55
     assert out["sentiment_only"] is True
