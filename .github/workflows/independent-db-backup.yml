@@ -1,4 +1,4 @@
-name: MarketIntel independent encrypted PostgreSQL backup and restore
+name: MarketIntel encrypted PostgreSQL export and isolated restore validation
 on:
   workflow_dispatch:
     inputs:
@@ -12,8 +12,6 @@ permissions:
 jobs:
   backup-restore:
     if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.confirm_backup == 'true' }}
-    permissions:
-      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 60
     services:
@@ -34,7 +32,6 @@ jobs:
       MARKETINTEL_BACKUP_AGE_IDENTITY: ${{ secrets.MARKETINTEL_BACKUP_AGE_IDENTITY }}
       MARKETINTEL_BACKUP_AGE_RECIPIENT: ${{ vars.MARKETINTEL_BACKUP_AGE_RECIPIENT }}
       MARKETINTEL_RESTORE_URL: postgresql://postgres:localrestore@127.0.0.1:5432/postgres
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -91,7 +88,7 @@ jobs:
           pg_dump --dbname="$MARKETINTEL_DATABASE_URL" --format=custom --file="$RUNNER_TEMP/marketintel.dump"
           SIZE=$(stat -c%s "$RUNNER_TEMP/marketintel.dump")
           if [ "$SIZE" -ge 2147483648 ]; then
-            echo "Backup exceeds GitHub release asset 2 GiB per-file limit; stopping."
+            echo "Ephemeral restore-test export exceeds the 2 GiB runner safety limit; stopping."
             exit 1
           fi
           sha256sum "$RUNNER_TEMP/marketintel.dump" | awk '{print $1}' > "$RUNNER_TEMP/dump.sha256"
@@ -125,15 +122,12 @@ jobs:
           Path(os.environ["RUNNER_TEMP"] + "/backup-manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True))
           print(json.dumps({"status": "PASS", "table_count": src["table_count"], "total_rows": src["total_rows"], "trigger_count": src["trigger_count"], "index_count": src["index_count"], "migration_version": src["migration_version"], "backup_sha256": dump_sha}, sort_keys=True))
           PY
-      - name: Encrypt verification manifest and publish encrypted release assets
+      - name: Record isolated restore result without public publication
         shell: bash
         run: |
-          set -euo pipefail
-          set +x
-          age -r "$MARKETINTEL_BACKUP_AGE_RECIPIENT" -o "$RUNNER_TEMP/backup-manifest.json.age" "$RUNNER_TEMP/backup-manifest.json"
-          TAG="marketintel-db-backup-$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_RUN_ID}"
-          gh release create "$TAG" "$RUNNER_TEMP/marketintel.dump.age" "$RUNNER_TEMP/backup-manifest.json.age" --title "MarketIntel encrypted database backup $TAG" --prerelease --notes "Encrypted PostgreSQL backup and encrypted verification manifest. Isolated PostgreSQL 16 restore test passed. Decryption requires the owner's age identity."
-          echo "Encrypted backup release created: $TAG"
+          echo "RESTORE_TEST_PASS_BACKUP_NOT_PERSISTED"
+          echo "The encrypted export and verification manifest are ephemeral runner files and will be deleted."
+          echo "Independent durable backup remains BLOCKED until an approved private free destination is configured."
       - name: Remove plaintext dump and key material
         if: always()
-        run: rm -f "$RUNNER_TEMP/marketintel.dump" "$RUNNER_TEMP/restore.dump" "$RUNNER_TEMP/age-identity.txt" "$RUNNER_TEMP/backup-manifest.json" "$RUNNER_TEMP/source-inventory.json" "$RUNNER_TEMP/restore-inventory.json" "$RUNNER_TEMP/dump.sha256" "$RUNNER_TEMP/restore.sha256" "$RUNNER_TEMP/archive.list"
+        run: rm -f "$RUNNER_TEMP/marketintel.dump" "$RUNNER_TEMP/marketintel.dump.age" "$RUNNER_TEMP/restore.dump" "$RUNNER_TEMP/age-identity.txt" "$RUNNER_TEMP/backup-manifest.json" "$RUNNER_TEMP/backup-manifest.json.age" "$RUNNER_TEMP/source-inventory.json" "$RUNNER_TEMP/restore-inventory.json" "$RUNNER_TEMP/dump.sha256" "$RUNNER_TEMP/restore.sha256" "$RUNNER_TEMP/archive.list"
