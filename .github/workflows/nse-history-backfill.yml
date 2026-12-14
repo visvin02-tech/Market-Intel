@@ -83,7 +83,9 @@ jobs:
               url=base+("&" if "?" in base else "?")+urlencode({"audience":"marketintel-nse-ingestion"})
               req=urllib.request.Request(url,headers={"Authorization":"Bearer "+os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
               with urllib.request.urlopen(req,timeout=20) as response:
-                  return json.loads(response.read().decode())["value"]
+                  value=json.loads(response.read().decode())["value"]
+              print("::add-mask::"+value)
+              return value
           def get(path, auth=False, attempts=12):
               headers={"Accept":"application/json"}
               if auth: headers["Authorization"]="Bearer "+issue_token()
