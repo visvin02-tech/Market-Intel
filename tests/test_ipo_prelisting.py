@@ -106,3 +106,30 @@ def test_business_demand_engine_is_linked_into_prelisting_recommendation():
     assert result["factor_scores"]["demand_and_positioning"] == 4.0
     assert result["linked_business_demand_assessment"]["evidence_complete"] is True
     assert result["recommendation"] == "APPLY"
+
+
+def test_low_qib_also_downgrades_speculative_base_case_to_avoid():
+    scores = {k: 4.0 for k in FACTORS}
+    scores["business_quality"] = 3.0
+    scores["financial_quality"] = 3.0
+    scores["valuation"] = 3.0
+    scores["governance"] = 3.0
+    scores["issue_structure"] = 3.0
+    scores["demand_and_positioning"] = 3.0
+    scores["listing_gain_setup"] = 3.0
+    subscription = {"stage": "FINAL", "qib_x": 0.3, "nii_x": 1.4, "retail_x": 2.0, "observed_at": NOW, "source_url": "https://www.nseindia.com/ipo"}
+    result = assess_prelisting(PreListingRequest(**payload(stage="OPEN_FINAL", scores=scores, subscription=subscription)))
+    assert result["recommendation"] == "AVOID"
+
+
+def test_unresolved_contrary_evidence_caps_speculative_case():
+    scores = {k: 3.5 for k in FACTORS}
+    result = assess_prelisting(PreListingRequest(**payload(scores=scores, unresolved_contrary_evidence=["Material litigation unresolved"])))
+    assert result["recommendation"] in {"APPLY SPECULATIVELY", "WAIT / REASSESS", "AVOID"}
+
+
+def test_self_diagnostics_exposes_known_capability_gaps():
+    from ipo_self_diagnostics import run_diagnostics
+    report = run_diagnostics()
+    assert report["status"] == "PARTIAL"
+    assert any(x["check"] == "source_content_verification" and x["status"] == "GAP" for x in report["checks"])
