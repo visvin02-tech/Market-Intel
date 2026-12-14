@@ -1,0 +1,78 @@
+name: MarketIntel live production acceptance smoke
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: marketintel-live-production-smoke
+  cancel-in-progress: false
+jobs:
+  live-read-only-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify current Render deployment and fail-closed production routes
+        env:
+          MARKETINTEL_BASE_URL: https://marketintel-v12-o4qc.onrender.com
+          EXPECTED_APP_SHA: 113276c27ce73c3c45fbf02882810235f654ef90
+        run: |
+          python - <<'PY'
+          import json, os, time, urllib.error, urllib.request
+          base=os.environ['MARKETINTEL_BASE_URL'].rstrip('/')
+          def get(path, attempts=4):
+              last=None
+              for n in range(attempts):
+                  try:
+                      req=urllib.request.Request(base+path,headers={'Accept':'application/json'})
+                      with urllib.request.urlopen(req,timeout=45) as r:
+                          raw=r.read(); return r.status,json.loads(raw.decode()) if raw else {}
+                  except urllib.error.HTTPError as e:
+                      raw=e.read(); return e.code,json.loads(raw.decode()) if raw else {}
+                  except Exception as e:
+                      last=e; print(json.dumps({'path':path,'attempt':n+1,'error_class':type(e).__name__,'error':str(e)[:160]}),flush=True)
+                      if n+1<attempts: time.sleep(7)
+              raise RuntimeError(f'{path} failed after bounded retries: {last}')
+          routes=['/api/health','/api/system/readiness','/api/storage/health','/api/market-data/status',
+                  '/api/exchange-intelligence/health','/api/backtest/health','/api/forecast-engine/health',
+                  '/api/historical/health','/api/ipo/prelisting-health','/api/ipo/demand-health']
+          results={}
+          for path in routes:
+              status,payload=get(path)
+              assert status==200,(path,status,payload)
+              results[path]={'http':status,'status':payload.get('status')}
+              if path=='/api/health':
+                  assert payload.get('database')=='postgres_configured',payload
+                  reported=payload.get('release_commit')
+                  assert reported==os.environ['EXPECTED_APP_SHA'],{'expected':os.environ['EXPECTED_APP_SHA'],'reported':reported}
+              if path=='/api/system/readiness':
+                  db=payload.get('checks',{}).get('persistent_database',{})
+                  details=db.get('details',{})
+                  assert db.get('status')=='CONNECTED' and details.get('schema_ready') is True,payload
+                  assert details.get('provider_region',{}).get('region')=='oregon',details
+                  assert int(details.get('migration_version',0))>=3,details
+                  assert int(details.get('logbook_tables',{}).get('development_logbook',{}).get('rows',0))>=7,details
+          status,decision=get('/api/historical/decision/RELIANCE')
+          assert status==422 and decision.get('detail',{}).get('code')=='INSUFFICIENT_HISTORICAL_BARS',decision
+          results['historical_decision']={'http':status,'code':'INSUFFICIENT_HISTORICAL_BARS'}
+          def unauth(method,path):
+              req=urllib.request.Request(base+path,data=b'{}' if method=='POST' else None,
+                  headers={'Content-Type':'application/json'},method=method)
+              try:
+                  with urllib.request.urlopen(req,timeout=30) as r: return r.status
+              except urllib.error.HTTPError as e: return e.code
+          for method,path in [('POST','/api/historical/decision'),('GET','/api/admin/development-logbook'),('POST','/api/admin/development-logbook')]:
+              status=unauth(method,path); assert status in (401,503),(method,path,status)
+              results[method+' '+path]={'http':status}
+          status,spec=get('/openapi.json')
+          assert status==200
+          for path in ['/api/ipo/prelisting-recommendation','/api/ipo/demand-assessment']:
+              assert path in spec.get('paths',{}),f'missing route {path}'
+          print(json.dumps({'expected_deployment_sha':os.environ['EXPECTED_APP_SHA'],'routes':results,
+                            'readiness_overall':'NOT_PRODUCTION_READY_ALLOWED','broker_execution':False,
+                            'trade_permission':'NO_TRADE'},sort_keys=True))
+          PY
