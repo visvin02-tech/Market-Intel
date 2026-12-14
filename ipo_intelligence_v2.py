@@ -190,7 +190,7 @@ def calibration_metrics(rows):
     bins=[]
     for lo in (0,.2,.4,.6,.8):
         idx=[i for i,p in enumerate(ps) if lo<=p<lo+.2 or (lo==.8 and p==1)]
-        if idx: bins.append({"bin":f"{lo:.1f}-{lo+.1f}","count":len(idx),
+        if idx: bins.append({"bin":f"{lo:.1f}-{lo + 0.2:.1f}","count":len(idx),
             "mean_predicted":sum(ps[i] for i in idx)/len(idx),"observed_rate":sum(ys[i] for i in idx)/len(idx)})
     return {"sample_size":len(rows),"brier_score":round(brier,5),"log_loss":round(logloss,5),
             "calibration_bins":bins,"validation_claim":"Only valid when rows are generated from chronological out-of-sample predictions."}
