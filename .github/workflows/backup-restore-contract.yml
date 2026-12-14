@@ -2,6 +2,12 @@ name: PostgreSQL encrypted backup restore contract
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/backup-restore-contract.yml"
+      - ".github/workflows/independent-db-backup.yml"
+      - "ops/backup/**"
   workflow_dispatch:
 permissions:
   contents: read
@@ -41,7 +47,7 @@ jobs:
           source=path.read_text()
           doc=yaml.load(source,Loader=yaml.BaseLoader)
           triggers=doc.get("on",{})
-          assert set(triggers)=={"pull_request","workflow_dispatch"},set(triggers)
+          assert set(triggers)=={"pull_request","push","workflow_dispatch"},set(triggers)
           assert triggers["workflow_dispatch"]["inputs"]["confirm_backup"]["default"]=="false"
           job=doc["jobs"]["backup-restore"]
           assert "workflow_dispatch" in job["if"] and "confirm_backup" in job["if"]
