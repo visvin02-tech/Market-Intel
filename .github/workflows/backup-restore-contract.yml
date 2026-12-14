@@ -30,13 +30,7 @@ jobs:
       - name: Install PostgreSQL client, age and psycopg
         run: |
           sudo apt-get update
-          sudo apt-get install -y ca-certificates curl gnupg age
-          sudo install -d /usr/share/postgresql-common/pgdg
-          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /usr/share/keyrings/postgresql.gpg
-          echo "deb [signed-by=/usr/share/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
-          sudo apt-get update
-          sudo apt-get install -y postgresql-client-16
-          pg_dump --version | grep -E ' 16\.'
+          sudo apt-get install -y age
           python -m pip install --disable-pip-version-check "psycopg[binary]>=3.2,<4"
       - name: Create synthetic append-only database and inventory
         env:
@@ -47,8 +41,10 @@ jobs:
           SOURCE_URL: postgresql://postgres:localtest@localhost:5432/source_db
         run: |
           set -euo pipefail
-          createdb source_db
-          psql "$SOURCE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          CONTAINER=$(docker ps --filter "ancestor=postgres:16" --format '{{.ID}}' | head -n1)
+          if [ -z "$CONTAINER" ]; then echo "PostgreSQL 16 service container not found"; exit 1; fi
+          docker exec -e PGPASSWORD=localtest "$CONTAINER" createdb -U postgres -h localhost source_db
+          docker exec -i -e PGPASSWORD=localtest "$CONTAINER" psql -U postgres -h localhost -d source_db -v ON_ERROR_STOP=1 <<'SQL'
           CREATE TABLE audit_events(id BIGINT PRIMARY KEY, details JSONB NOT NULL);
           CREATE FUNCTION block_audit_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
           BEGIN RAISE EXCEPTION 'append-only audit table'; END;
@@ -71,15 +67,19 @@ jobs:
           umask 077
           age-keygen -o "$RUNNER_TEMP/age-identity.txt"
           RECIPIENT=$(awk '/^# public key: /{print $4}' "$RUNNER_TEMP/age-identity.txt")
-          pg_dump --format=custom --dbname="$SOURCE_URL" --file="$RUNNER_TEMP/source.dump"
+          CONTAINER=$(docker ps --filter "ancestor=postgres:16" --format '{{.ID}}' | head -n1)
+          docker exec -e PGDATABASE="$SOURCE_URL" "$CONTAINER" pg_dump --format=custom --file=/tmp/source.dump
+          docker cp "$CONTAINER:/tmp/source.dump" "$RUNNER_TEMP/source.dump"
           sha256sum "$RUNNER_TEMP/source.dump" | awk '{print $1}' > "$RUNNER_TEMP/source.sha256"
           age -r "$RECIPIENT" -o "$RUNNER_TEMP/source.dump.age" "$RUNNER_TEMP/source.dump"
           age -d -i "$RUNNER_TEMP/age-identity.txt" -o "$RUNNER_TEMP/restore.dump" "$RUNNER_TEMP/source.dump.age"
           sha256sum "$RUNNER_TEMP/restore.dump" | awk '{print $1}' > "$RUNNER_TEMP/restore.sha256"
           cmp "$RUNNER_TEMP/source.sha256" "$RUNNER_TEMP/restore.sha256"
-          createdb restore_db
+          CONTAINER=$(docker ps --filter "ancestor=postgres:16" --format '{{.ID}}' | head -n1)
+          docker exec -e PGPASSWORD=localtest "$CONTAINER" createdb -U postgres -h localhost restore_db
           MARKETINTEL_RESTORE_URL="$TARGET_URL" python ops/backup/prepare_restore_roles.py --inventory "$RUNNER_TEMP/source-inventory.json"
-          pg_restore --exit-on-error --dbname="$TARGET_URL" "$RUNNER_TEMP/restore.dump"
+          docker cp "$RUNNER_TEMP/restore.dump" "$CONTAINER:/tmp/restore.dump"
+          docker exec "$CONTAINER" pg_restore --exit-on-error --dbname="$TARGET_URL" /tmp/restore.dump
           MARKETINTEL_DATABASE_URL="$TARGET_URL" python ops/backup/verify_inventory.py --output "$RUNNER_TEMP/restore-inventory.json"
           python - <<'PY'
           import json, os
@@ -90,10 +90,10 @@ jobs:
               assert a[key]==b[key],(key,a[key],b[key])
           print(json.dumps({"restore":"PASS","tables":a["table_count"],"rows":a["total_rows"],"triggers":a["trigger_count"]},sort_keys=True))
           PY
-          if psql "$TARGET_URL" -v ON_ERROR_STOP=1 -c "UPDATE audit_events SET details='{}' WHERE id=1" >/dev/null 2>&1; then
+          if docker exec -e PGPASSWORD=localtest "$CONTAINER" psql -U postgres -h localhost -d restore_db -v ON_ERROR_STOP=1 -c "UPDATE audit_events SET details='{}' WHERE id=1" >/dev/null 2>&1; then
             echo "Restored append-only UPDATE guard did not fire"; exit 1
           fi
-          if psql "$TARGET_URL" -v ON_ERROR_STOP=1 -c "DELETE FROM audit_events WHERE id=1" >/dev/null 2>&1; then
+          if docker exec -e PGPASSWORD=localtest "$CONTAINER" psql -U postgres -h localhost -d restore_db -v ON_ERROR_STOP=1 -c "DELETE FROM audit_events WHERE id=1" >/dev/null 2>&1; then
             echo "Restored append-only DELETE guard did not fire"; exit 1
           fi
           echo "Encrypted round-trip, row/schema comparison and restored append-only guards PASS."
