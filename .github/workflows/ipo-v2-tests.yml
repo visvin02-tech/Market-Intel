@@ -1,5 +1,13 @@
 name: IPO Intelligence V2 tests
 on:
+  push:
+    branches: ['feature/**']
+    paths:
+      - 'ipo_*.py'
+      - 'main.py'
+      - 'tests/test_ipo_*.py'
+      - 'requirements.txt'
+      - '.github/workflows/ipo-v2-tests.yml'
   pull_request:
     branches: [main]
     paths:
