@@ -26,11 +26,6 @@ WEIGHTS = {
 TOTAL_WEIGHT = sum(WEIGHTS.values())
 PRIMARY_CLASSES = {"ISSUER_RHP", "EXCHANGE", "REGULATOR", "AUDITED_FINANCIALS"}
 INDEPENDENT_CLASSES = {"INDEPENDENT_RESEARCH", "CREDIT_RATING"}
-TRUSTED_HOSTS = {
-    "nseindia.com", "www.nseindia.com", "bseindia.com", "www.bseindia.com",
-    "sebi.gov.in", "www.sebi.gov.in", "companyrhp.com",
-}
-
 class PreListingEvidence(BaseModel):
     claim: str = Field(min_length=8, max_length=500)
     source_url: str = Field(min_length=12, max_length=2048)
@@ -72,8 +67,8 @@ class SubscriptionSnapshot(BaseModel):
         if stamp.tzinfo is None or stamp > datetime.now(timezone.utc):
             raise ValueError("Subscription timestamp must be timezone-aware and not future-dated.")
         parsed = urlparse(self.source_url)
-        if parsed.scheme != "https" or not parsed.hostname:
-            raise ValueError("Subscription source must be an HTTPS URL.")
+        if parsed.scheme != "https" or (parsed.hostname or "").lower() not in {"nseindia.com", "www.nseindia.com", "bseindia.com", "www.bseindia.com"}:
+            raise ValueError("Subscription source must be an official NSE or BSE HTTPS URL.")
         return self
 
 class PreListingRequest(BaseModel):
@@ -103,6 +98,9 @@ class PreListingRequest(BaseModel):
                 raise ValueError(f"{key} must be scored from 0 to 5.")
         if self.listing_scenarios_pct and set(self.listing_scenarios_pct) != {"bear", "base", "bull"}:
             raise ValueError("Listing scenarios must contain bear, base and bull, or be omitted.")
+        expected_subscription_stage = {"OPEN_DAY1": "DAY1", "OPEN_DAY2": "DAY2", "OPEN_FINAL": "FINAL"}.get(self.stage)
+        if self.subscription and expected_subscription_stage and self.subscription.stage != expected_subscription_stage:
+            raise ValueError("Subscription snapshot stage must match the IPO evaluation stage.")
         return self
 
 def assess_prelisting(req: PreListingRequest) -> dict:
