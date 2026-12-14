@@ -302,3 +302,93 @@ def walk_forward_validation(payload:dict):
             "train_end":train_end.isoformat(),"test_start":test_start.isoformat(),
             "test_end":max(datetime.fromisoformat(x["outcome_at"].replace("Z","+00:00")) for x in observations).isoformat(),
             **metrics,"model_approval":"NOT_GRANTED"}
+
+
+class DecisionRequest(BaseModel):
+    company:str
+    stage:str
+    issue_price_high:float=Field(gt=0)
+    lot_size:int=Field(gt=0)
+    capital_inr:float=Field(gt=0)
+    scores:dict[str,float]
+    evidence:list[SourceObservation]=Field(min_length=2,max_length=100)
+    model_validation_status:str="NOT_VALIDATED"
+    critical_gaps:list[str]=Field(default_factory=list)
+    unresolved_contrary_evidence:list[str]=Field(default_factory=list)
+    qib_x:float|None=Field(default=None,ge=0)
+    qib_observed_at:datetime|None=None
+    qib_source_url:str=""
+    @model_validator(mode="after")
+    def validate_decision(self):
+        expected={"UPCOMING","OPEN_PRE_SUBSCRIPTION","OPEN_DAY1","OPEN_DAY2","OPEN_FINAL","CLOSED_PRELISTING"}
+        if self.stage not in expected: raise ValueError("Unsupported IPO stage.")
+        factors={"business_quality","financial_quality","valuation","governance","issue_structure","demand_and_positioning","listing_gain_setup"}
+        if set(self.scores)!=factors: raise ValueError("All seven underwriting factors must be supplied.")
+        if any(not 0<=v<=5 for v in self.scores.values()): raise ValueError("Factor scores must be between 0 and 5.")
+        if self.qib_observed_at and (self.qib_observed_at.tzinfo is None or self.qib_observed_at>NOW()):
+            raise ValueError("QIB timestamp must be timezone-aware and not future-dated.")
+        if self.qib_source_url and (urlparse(self.qib_source_url).scheme!="https" or _host(self.qib_source_url) not in {"nseindia.com","bseindia.com"}):
+            raise ValueError("QIB source must be official NSE/BSE HTTPS.")
+        return self
+
+@router.post("/decision")
+def ipo_decision(req:DecisionRequest):
+    weights={"business_quality":15,"financial_quality":15,"valuation":20,"governance":15,
+             "issue_structure":10,"demand_and_positioning":10,"listing_gain_setup":15}
+    score=round(sum(req.scores[k]/5*weights[k] for k in weights),1)
+    lot_cost=req.issue_price_high*req.lot_size
+    captured=[e for e in req.evidence if e.capture_status=="CLAIM_REVIEWED" and e.document_hash and e.rights_status in {"PUBLIC_PERMITTED","LICENSED"}]
+    primary=[e for e in captured if e.source_type in PRIMARY]
+    independent_hosts={_host(e.url) for e in captured if e.source_type in INDEPENDENT}
+    evidence_gaps=[]
+    if not primary: evidence_gaps.append("No captured and claim-reviewed primary source.")
+    if not independent_hosts: evidence_gaps.append("No captured and claim-reviewed independent source.")
+    if any(e.capture_status!="CLAIM_REVIEWED" or e.rights_status not in {"PUBLIC_PERMITTED","LICENSED"} for e in req.evidence):
+        evidence_gaps.append("One or more evidence items are unreviewed or lack permitted rights.")
+    if req.critical_gaps: evidence_gaps.extend(req.critical_gaps)
+    hard_weak=[k for k in ("financial_quality","valuation","governance","listing_gain_setup") if req.scores[k]<2]
+    qib_age=None
+    if req.qib_observed_at: qib_age=(NOW()-req.qib_observed_at).total_seconds()/3600
+    qib_fresh=qib_age is not None and 0<=qib_age<=24 and req.qib_x is not None
+    if evidence_gaps:
+        verdict="INSUFFICIENT EVIDENCE"
+        reason="Resolve evidence and rights gaps before underwriting can be decision-grade."
+    elif lot_cost>req.capital_inr:
+        verdict="AVOID — LOT EXCEEDS CAPITAL"
+        reason="One lot exceeds the declared capital."
+    elif hard_weak:
+        verdict="AVOID"
+        reason="Critical underwriting weaknesses: "+", ".join(hard_weak)
+    elif req.model_validation_status!="APPROVED":
+        verdict="PROVISIONAL — NO APPLY SIGNAL"
+        reason="The model has no approved out-of-sample historical calibration. A score alone cannot authorize APPLY."
+    elif req.unresolved_contrary_evidence:
+        verdict="WAIT / REASSESS"
+        reason="Material contrary evidence remains unresolved."
+    elif req.stage in {"OPEN_DAY1","OPEN_DAY2","OPEN_FINAL"} and not qib_fresh:
+        verdict="WAIT / REASSESS"
+        reason="A fresh official QIB snapshot is required while the issue is open."
+    elif req.stage in {"OPEN_DAY1","OPEN_DAY2","OPEN_FINAL"} and req.qib_x is not None and req.qib_x<0.5:
+        verdict="AVOID"
+        reason="Institutional demand is below the minimum policy threshold."
+    elif score>=78:
+        verdict="APPLY"
+        reason="All evidence, risk, demand and approved-model gates pass."
+    elif score>=68:
+        verdict="APPLY SPECULATIVELY"
+        reason="Approved model and evidence gates pass, but composite underwriting strength is moderate."
+    elif score>=55:
+        verdict="WAIT / REASSESS"
+        reason="Composite underwriting strength is below application threshold."
+    else:
+        verdict="AVOID"
+        reason="Composite underwriting score is below minimum threshold."
+    return {"company":req.company,"stage":req.stage,"recommendation":verdict,"score":score,
+            "factor_scores":req.scores,"lot_cost_inr":round(lot_cost,2),"capital_eligible":lot_cost<=req.capital_inr,
+            "primary_reviewed_evidence":len(primary),"independent_reviewed_domains":len(independent_hosts),
+            "qib_fresh_within_24h":qib_fresh,"qib_age_hours":round(qib_age,2) if qib_age is not None else None,
+            "evidence_gaps":evidence_gaps,"hard_weaknesses":hard_weak,
+            "unresolved_contrary_evidence":req.unresolved_contrary_evidence,
+            "model_validation_status":req.model_validation_status,
+            "gmp_policy":"GMP is not used as a standalone recommendation trigger or intrinsic valuation input.",
+            "live_market_price_required":False,"application_submitted":False}
