@@ -409,3 +409,9 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 ### Backup contract connection-string correction — 2026-12-14 11:30 IST
 - Synthetic restore run `49219585979` failed because libpq treats the `PGDATABASE` environment variable as a database name, not a URI in this invocation; `pg_dump` therefore defaulted to OS role `root` and reported that role did not exist. No production connection was involved.
 - Corrected both workflows to pass the URI using `pg_dump --dbname="$...URL"` inside the PostgreSQL 16 service container. The secret remains a GitHub Actions secret, command text logs only the variable name, and shell tracing is disabled. New exact-head restore contract pending.
+
+
+### Synthetic encrypted restore contract PASS — 2026-12-14 11:32 IST
+- PR #84 contract run `49219873841` passed using PostgreSQL 16.16 service container: pg_dump, age encryption/decryption round-trip, pg_restore into separate database, exact table row/owner/role/index/constraint/trigger/function/extension/ACL comparison, and restored append-only UPDATE/DELETE rejection. Synthetic fixture: 1 table, 2 rows, 1 trigger. No production secrets or database were used.
+- Added static validation of the manual production backup workflow to the same contract workflow, so the fail-closed/manual-only settings are checked even if its separate path-filtered workflow does not trigger.
+- Production backup remains BLOCKED pending owner-provided GitHub Actions secrets/variable and explicit manual dispatch.
