@@ -212,3 +212,93 @@ def source_rights():
         {"source":"MCA","host":"mca.gov.in","rights_status":"UNREVIEWED","automated_ingestion_enabled":False},
         {"source":"Issuer offer documents","host":"issuer-specific","rights_status":"REVIEW_PER_DOCUMENT","automated_ingestion_enabled":False}],
         "policy":"Do not infer redistribution or automated extraction rights from public accessibility. Enable only after documented terms review."}
+
+
+class LifecycleEvent(BaseModel):
+    company:str=Field(min_length=2,max_length=180)
+    ipo_id:str=Field(min_length=2,max_length=100)
+    event_type:str
+    occurred_at:datetime
+    source_url:str
+    source_rights:str="UNKNOWN"
+    details:dict=Field(default_factory=dict)
+    @model_validator(mode="after")
+    def valid_event(self):
+        if self.occurred_at.tzinfo is None or self.occurred_at>NOW(): raise ValueError("Lifecycle event timestamp must be timezone-aware and not future-dated.")
+        if urlparse(self.source_url).scheme!="https": raise ValueError("Lifecycle source must use HTTPS.")
+        allowed={"DRHP_FILED","RHP_FILED","PRICE_BAND_ANNOUNCED","ANCHOR_ALLOCATION","SUBSCRIPTION_SNAPSHOT","ISSUE_CLOSED","ALLOTMENT","LISTING","LOCKUP_EXPIRY","POST_LISTING_REVIEW","WITHDRAWN","POSTPONED"}
+        if self.event_type not in allowed: raise ValueError("Unsupported IPO lifecycle event.")
+        return self
+
+@router.post("/lifecycle-event/validate")
+def validate_lifecycle_event(event:LifecycleEvent):
+    return {"company":event.company,"ipo_id":event.ipo_id,"event_type":event.event_type,
+            "occurred_at":event.occurred_at.isoformat(),"event_accepted":True,
+            "rights_permitted":event.source_rights in {"PUBLIC_PERMITTED","LICENSED"},
+            "warning":"Validation only; durable event-ledger persistence and source verification are not implied."}
+
+@router.post("/financial-and-valuation-metrics")
+def financial_and_valuation_metrics(payload:dict):
+    """Calculate transparent ratios from caller-supplied, source-linked inputs."""
+    try:
+        financials=[Financials(**x) for x in payload.get("financials",[])]
+        peers=[Peer(**x) for x in payload.get("peers",[])]
+        terms=IssueTerms(**payload["issue_terms"])
+        market_cap=float(payload["post_issue_market_cap_cr"])
+        enterprise_value=float(payload.get("enterprise_value_cr",market_cap))
+    except Exception as e: raise HTTPException(422,detail=str(e))
+    if len(financials)<2: raise HTTPException(422,detail="At least two financial periods are required.")
+    if market_cap<=0 or enterprise_value<=0: raise HTTPException(422,detail="Market cap and enterprise value must be positive.")
+    ordered=sorted(financials,key=lambda x:x.period)
+    latest=ordered[-1]; prior=ordered[-2]
+    growth=((latest.revenue_inr_cr/prior.revenue_inr_cr)-1)*100 if prior.revenue_inr_cr>0 else None
+    ebitda_margin=(latest.ebitda_inr_cr/latest.revenue_inr_cr*100) if latest.ebitda_inr_cr is not None and latest.revenue_inr_cr else None
+    pat_margin=(latest.pat_inr_cr/latest.revenue_inr_cr*100) if latest.pat_inr_cr is not None and latest.revenue_inr_cr else None
+    cfo_pat=(latest.cfo_inr_cr/latest.pat_inr_cr) if latest.cfo_inr_cr is not None and latest.pat_inr_cr not in (None,0) else None
+    fcf=(latest.cfo_inr_cr-latest.capex_inr_cr) if latest.cfo_inr_cr is not None and latest.capex_inr_cr is not None else None
+    ev_sales=enterprise_value/latest.revenue_inr_cr if latest.revenue_inr_cr else None
+    ev_ebitda=enterprise_value/latest.ebitda_inr_cr if latest.ebitda_inr_cr and latest.ebitda_inr_cr>0 else None
+    peer_ev_sales=[p.ev_sales for p in peers if p.ev_sales is not None]
+    peer_ev_ebitda=[p.ev_ebitda for p in peers if p.ev_ebitda is not None]
+    return {"company":payload.get("company"),"periods":[x.period for x in ordered],
+        "latest_period":latest.period,"revenue_growth_pct":round(growth,2) if growth is not None else None,
+        "ebitda_margin_pct":round(ebitda_margin,2) if ebitda_margin is not None else None,
+        "pat_margin_pct":round(pat_margin,2) if pat_margin is not None else None,
+        "cfo_to_pat":round(cfo_pat,2) if cfo_pat is not None else None,
+        "free_cash_flow_inr_cr":round(fcf,2) if fcf is not None else None,
+        "net_debt_inr_cr":latest.net_debt_inr_cr,
+        "enterprise_value_to_sales":round(ev_sales,2) if ev_sales is not None else None,
+        "enterprise_value_to_ebitda":round(ev_ebitda,2) if ev_ebitda is not None else None,
+        "peer_median_ev_sales":round(median(peer_ev_sales),2) if peer_ev_sales else None,
+        "peer_median_ev_ebitda":round(median(peer_ev_ebitda),2) if peer_ev_ebitda else None,
+        "fresh_issue_pct":round(terms.fresh_issue_cr/terms.issue_size_cr*100,2),
+        "ofs_pct":round(terms.ofs_cr/terms.issue_size_cr*100,2),
+        "peer_sample_size":len(peers),"calculation_status":"DESCRIPTIVE_ONLY",
+        "caveats":["No automatic valuation verdict is generated.","Check accounting comparability, exceptional items, diluted share count and peer business mix.","Caller-supplied inputs must be reconciled to filed source documents."]}
+
+@router.post("/walk-forward-validation")
+def walk_forward_validation(payload:dict):
+    """Validate chronological out-of-sample predictions; reject time leakage."""
+    observations=payload.get("observations",[])
+    if len(observations)<30:
+        return {"status":"INSUFFICIENT_SAMPLE","minimum_sample":30,"received":len(observations)}
+    test_start=datetime.fromisoformat(payload["test_start"].replace("Z","+00:00"))
+    train_end=datetime.fromisoformat(payload["train_end"].replace("Z","+00:00"))
+    if test_start.tzinfo is None or train_end.tzinfo is None or train_end>=test_start:
+        raise HTTPException(422,detail="Training period must end before out-of-sample test period begins.")
+    clean=[]
+    for row in observations:
+        decision=datetime.fromisoformat(row["decision_at"].replace("Z","+00:00"))
+        outcome_at=datetime.fromisoformat(row["outcome_at"].replace("Z","+00:00"))
+        if decision.tzinfo is None or outcome_at.tzinfo is None or decision>=outcome_at:
+            raise HTTPException(422,detail="Invalid decision/outcome chronology.")
+        if decision<test_start or outcome_at<test_start:
+            raise HTTPException(422,detail="Observation is not wholly inside the declared out-of-sample period.")
+        if row.get("model_version")!=payload.get("model_version"):
+            raise HTTPException(422,detail="Mixed model versions are not permitted in one validation batch.")
+        clean.append({"probability":row["probability"],"outcome":row["outcome"]})
+    metrics=calibration_metrics(clean)
+    return {"status":"OUT_OF_SAMPLE_METRICS_ONLY","model_version":payload.get("model_version"),
+            "train_end":train_end.isoformat(),"test_start":test_start.isoformat(),
+            "test_end":max(datetime.fromisoformat(x["outcome_at"].replace("Z","+00:00")) for x in observations).isoformat(),
+            **metrics,"model_approval":"NOT_GRANTED"}
