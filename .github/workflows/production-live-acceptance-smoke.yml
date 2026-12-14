@@ -2,6 +2,13 @@ name: MarketIntel live production acceptance smoke
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - "main.py"
+      - "ipo_*.py"
+      - "ipo_lifecycle_ledger.py"
+      - ".github/workflows/production-live-acceptance-smoke.yml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,7 +26,7 @@ jobs:
       - name: Verify current Render deployment and fail-closed production routes
         env:
           MARKETINTEL_BASE_URL: https://marketintel-v12-o4qc.onrender.com
-          EXPECTED_APP_SHA: 113276c27ce73c3c45fbf02882810235f654ef90
+          EXPECTED_APP_SHA: f350e25abaffcb0dd7bf6b845a8e4cf438c0e5d0
         run: |
           python - <<'PY'
           import json, os, time, urllib.error, urllib.request
@@ -39,7 +46,8 @@ jobs:
               raise RuntimeError(f'{path} failed after bounded retries: {last}')
           routes=['/api/health','/api/system/readiness','/api/storage/health','/api/market-data/status',
                   '/api/exchange-intelligence/health','/api/backtest/health','/api/forecast-engine/health',
-                  '/api/historical/health','/api/ipo/prelisting-health','/api/ipo/demand-health']
+                  '/api/historical/health','/api/ipo/health','/api/ipo/prelisting-health','/api/ipo/demand-health',
+                  '/api/ipo/ledger/outcomes/summary']
           results={}
           for path in routes:
               status,payload=get(path)
@@ -49,6 +57,10 @@ jobs:
                   assert payload.get('database')=='postgres_configured',payload
                   reported=payload.get('release_commit')
                   assert reported==os.environ['EXPECTED_APP_SHA'],{'expected':os.environ['EXPECTED_APP_SHA'],'reported':reported}
+              if path in ('/api/ipo/health','/api/ipo/prelisting-health','/api/ipo/demand-health'):
+                  assert payload.get('status')=='ready',(path,payload)
+              if path=='/api/ipo/ledger/outcomes/summary':
+                  assert 'outcome_count' in payload and payload.get('model_training_approved') is False,payload
               if path=='/api/system/readiness':
                   db=payload.get('checks',{}).get('persistent_database',{})
                   details=db.get('details',{})
@@ -70,7 +82,8 @@ jobs:
               results[method+' '+path]={'http':status}
           status,spec=get('/openapi.json')
           assert status==200
-          for path in ['/api/ipo/prelisting-recommendation','/api/ipo/demand-assessment']:
+          for path in ['/api/ipo/prelisting-recommendation','/api/ipo/demand-assessment',
+                       '/api/ipo/ledger/events','/api/ipo/ledger/outcomes','/api/ipo/ledger/outcomes/summary']:
               assert path in spec.get('paths',{}),f'missing route {path}'
           print(json.dumps({'expected_deployment_sha':os.environ['EXPECTED_APP_SHA'],'routes':results,
                             'readiness_overall':'NOT_PRODUCTION_READY_ALLOWED','broker_execution':False,
