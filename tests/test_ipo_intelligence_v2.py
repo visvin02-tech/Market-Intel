@@ -66,13 +66,13 @@ def test_walk_forward_needs_minimum_sample():
 def test_decision_engine_fails_closed_without_approved_calibration():
     from ipo_intelligence_v2 import DecisionRequest, SourceObservation, ipo_decision
     now=datetime.now(timezone.utc)
-    evidence=[
-      SourceObservation(claim="Filed offer document contains audited statements",url="https://www.nseindia.com/ipo/rhp",
-        source_type="ISSUER_RHP",published_at=now-timedelta(days=1),observed_at=now,factor="financial_quality",
-        document_hash="a"*64,capture_status="CLAIM_REVIEWED",rights_status="PUBLIC_PERMITTED"),
-      SourceObservation(claim="Independent credit assessment supports business quality",url="https://www.crisil.com/ratings/demo",
+    factors=["business_quality","financial_quality","valuation","governance","issue_structure","demand_and_positioning","listing_gain_setup"]
+    evidence=[SourceObservation(claim="Filed offer document supports underwriting factor",url="https://www.nseindia.com/ipo/rhp",
+        source_type="ISSUER_RHP",published_at=now-timedelta(days=1),observed_at=now,factor=f,
+        document_hash="a"*64,capture_status="CLAIM_REVIEWED",rights_status="PUBLIC_PERMITTED") for f in factors]
+    evidence.append(SourceObservation(claim="Independent credit assessment supports business quality",url="https://www.crisil.com/ratings/demo",
         source_type="CREDIT_RATING",published_at=now-timedelta(days=1),observed_at=now,factor="business_quality",
-        document_hash="b"*64,capture_status="CLAIM_REVIEWED",rights_status="LICENSED")]
+        document_hash="b"*64,capture_status="CLAIM_REVIEWED",rights_status="LICENSED"))
     req=DecisionRequest(company="Demo IPO",stage="UPCOMING",issue_price_high=100,lot_size=100,capital_inr=15000,
       scores={k:4 for k in ["business_quality","financial_quality","valuation","governance","issue_structure","demand_and_positioning","listing_gain_setup"]},
       evidence=evidence)
