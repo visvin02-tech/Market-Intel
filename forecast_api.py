@@ -1,15 +1,35 @@
 """Isolated MarketIntel probabilistic forecasting API; research prototype."""
 from typing import Literal
+import os
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from forecast_access import parse_trusted_cidrs, is_trusted_caller
 from pydantic import BaseModel, Field
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LogisticRegression
 
-app=FastAPI(title="MarketIntel Forecast Engine",version="0.4.0",description="Research forecasting and chronological validation; no live feed or order execution.")
+app=FastAPI(title="MarketIntel Forecast Engine",version="0.4.0",description="Research forecasting and chronological validation; no live feed or order execution.",docs_url=None,redoc_url=None,openapi_url=None)
+
+@app.middleware("http")
+async def enforce_internal_forecast_access(request: Request, call_next):
+    # Keep only the non-sensitive health probe public; all model/validation routes are internal.
+    if request.url.path == "/health" and request.method == "GET":
+        return await call_next(request)
+    raw_cidrs = os.getenv("FORECAST_TRUSTED_CALLER_CIDRS", "").strip()
+    if not raw_cidrs:
+        return JSONResponse(status_code=503, content={"code": "FORECAST_CALLER_ALLOWLIST_NOT_CONFIGURED"})
+    try:
+        networks = parse_trusted_cidrs(raw_cidrs)
+    except ValueError:
+        return JSONResponse(status_code=503, content={"code": "FORECAST_CALLER_ALLOWLIST_INVALID"})
+    client_host = request.client.host if request.client else ""
+    if not is_trusted_caller(client_host, networks):
+        return JSONResponse(status_code=403, content={"code": "FORECAST_INTERNAL_CALLER_REQUIRED"})
+    return await call_next(request)
 from forecast_validation import router as validation_router, ValidationRequest, evaluate_walk_forward
 app.include_router(validation_router)
 FEATURES=["ret_1","ret_5","ret_20","ma_20_gap","ma_50_gap","rsi_14","volatility_20","volume_z_20","atr_proxy"]
@@ -21,7 +41,7 @@ class Bar(BaseModel):
     low:float=Field(gt=0)
     volume:float=Field(ge=0)
 class TechnicalRequest(BaseModel):
-    bars:list[Bar]=Field(min_length=625)
+    bars:list[Bar]=Field(min_length=625,max_length=2500)
     horizon_bars:int=Field(default=5,ge=1,le=60)
 class Scenario(BaseModel):
     name:str
@@ -29,7 +49,7 @@ class Scenario(BaseModel):
     expected_return:float
     rationale:str=""
 class ScenarioRequest(BaseModel):
-    scenarios:list[Scenario]=Field(min_length=1)
+    scenarios:list[Scenario]=Field(min_length=1,max_length=10)
 class DecisionRequest(BaseModel):
     probability_up:float=Field(ge=0,le=1)
     expected_return:float
