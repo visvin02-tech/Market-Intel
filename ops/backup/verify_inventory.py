@@ -14,8 +14,8 @@ from psycopg import sql
 def inventory(dsn: str) -> dict:
     with psycopg.connect(dsn, connect_timeout=20) as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT current_database(), current_setting('server_version')")
-            database, server_version = cur.fetchone()
+            cur.execute("SELECT current_database(), current_setting('server_version'), current_user")
+            database, server_version, current_user = cur.fetchone()
             cur.execute("""
                 SELECT n.nspname, c.relname
                 FROM pg_class c
@@ -28,11 +28,14 @@ def inventory(dsn: str) -> dict:
             """)
             tables = cur.fetchall()
             counts = {}
+            owners = {}
             for schema, table in tables:
-                cur.execute(sql.SQL("SELECT count(*) FROM {}.{}").format(
+                cur.execute(sql.SQL("SELECT count(*), pg_get_userbyid(c.relowner) FROM {}.{} t JOIN pg_class c ON c.oid = to_regclass(%s)").format(
                     sql.Identifier(schema), sql.Identifier(table)
-                ))
-                counts[f"{schema}.{table}"] = int(cur.fetchone()[0])
+                ), (f"{schema}.{table}",))
+                count, owner = cur.fetchone()
+                counts[f"{schema}.{table}"] = int(count)
+                owners[f"{schema}.{table}"] = owner
             cur.execute("""
                 SELECT count(*)
                 FROM pg_trigger t
@@ -58,6 +61,34 @@ def inventory(dsn: str) -> dict:
             constraints = int(cur.fetchone()[0])
             cur.execute("SELECT extname FROM pg_extension ORDER BY extname")
             extensions = [row[0] for row in cur.fetchall()]
+            cur.execute("""
+                SELECT rolname FROM pg_roles
+                WHERE rolname NOT LIKE 'pg_%%' AND rolname <> 'postgres'
+                ORDER BY rolname
+            """)
+            role_names = [row[0] for row in cur.fetchall()]
+            cur.execute("""
+                SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+                WHERE c.relkind='S' AND n.nspname NOT IN ('pg_catalog','information_schema')
+            """)
+            sequence_count = int(cur.fetchone()[0])
+            cur.execute("""
+                SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+                WHERE c.relkind IN ('v','m') AND n.nspname NOT IN ('pg_catalog','information_schema')
+            """)
+            view_count = int(cur.fetchone()[0])
+            cur.execute("""
+                SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                WHERE n.nspname NOT IN ('pg_catalog','information_schema')
+            """)
+            function_count = int(cur.fetchone()[0])
+            cur.execute("SELECT count(*) FROM pg_default_acl")
+            default_acl_count = int(cur.fetchone()[0])
+            cur.execute("""
+                SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+                WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND c.relacl IS NOT NULL
+            """)
+            object_acl_count = int(cur.fetchone()[0])
             migration_version = None
             if "public.schema_migrations" in counts:
                 cur.execute("SELECT COALESCE(MAX(version),0) FROM public.schema_migrations")
@@ -65,8 +96,16 @@ def inventory(dsn: str) -> dict:
     return {
         "database": database,
         "server_version": server_version,
+        "current_user": current_user,
         "table_count": len(counts),
         "table_rows": counts,
+        "table_owners": owners,
+        "role_names": role_names,
+        "sequence_count": sequence_count,
+        "view_count": view_count,
+        "function_count": function_count,
+        "default_acl_count": default_acl_count,
+        "object_acl_count": object_acl_count,
         "total_rows": sum(counts.values()),
         "trigger_count": triggers,
         "index_count": indexes,
@@ -89,6 +128,7 @@ def main() -> None:
     print(json.dumps({
         "database": result["database"],
         "server_version": result["server_version"],
+        "current_user": result["current_user"],
         "table_count": result["table_count"],
         "total_rows": result["total_rows"],
         "trigger_count": result["trigger_count"],
