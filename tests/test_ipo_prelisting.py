@@ -1,6 +1,4 @@
 from datetime import datetime, timezone
-from fastapi.testclient import TestClient
-
 from ipo_prelisting import PreListingRequest, assess_prelisting
 from main import app
 
