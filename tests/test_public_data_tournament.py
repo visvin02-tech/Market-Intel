@@ -90,3 +90,12 @@ def test_fred_malformed_series_is_reported_as_failure(monkeypatch,tmp_path):
     result=tournament.download_fred(None,"DEXINUS","2025-01-01","2025-02-01",tmp_path,diagnostics)
     assert result.empty
     assert diagnostics[0]["status"]=="FAILED"
+
+
+def test_advanced_models_fail_closed_without_official_nse_calendar():
+    from scripts import marketintel_advanced_research as advanced
+    result=advanced.advanced_forecasts()
+    assert result["status"]=="BLOCKED_NO_VALIDATED_NSE_SESSION_CALENDAR"
+    assert result["forecast_rows"]==0
+    assert result["model_status"]["CHRONOS3_TINY"]=="NOT_RUN_NO_EXCHANGE_SESSION_FREQUENCY_CONTRACT"
+    assert result["model_status"]["NBEATS"]=="NOT_RUN_NO_EXCHANGE_SESSION_CALENDAR"
