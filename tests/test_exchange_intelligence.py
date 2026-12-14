@@ -1,5 +1,5 @@
 from datetime import date, timedelta
-from exchange_intelligence import BacktestRequest, _run_symbol, _parse_date, _host_ok
+from exchange_intelligence import BacktestRequest, _run_symbol, _parse_date, _host_ok, _clean_symbol
 
 def test_exchange_hosts_are_strict():
     assert _host_ok("https://nsearchives.nseindia.com/products/a.csv", "NSE")
@@ -31,3 +31,10 @@ def test_backtest_rejects_insufficient_history():
     req = BacktestRequest(symbols=["TEST"], start_date="2025-01-01", end_date="2025-03-01")
     out=_run_symbol([{"trade_date":"2025-01-01","open":1,"high":1,"low":1,"close":1,"volume":1}]*10,req,.3)
     assert out["status"] == "INSUFFICIENT_HISTORY"
+
+
+def test_clean_symbol_preserves_exchange_ampersand_identifiers():
+    assert _clean_symbol("M&M") == "M&M"
+    assert _clean_symbol("abc&xyz") == "ABC&XYZ"
+    assert _clean_symbol("ABC-1.2_3") == "ABC-1.2_3"
+    assert _clean_symbol("M&M/TEST") == "M&MTEST"

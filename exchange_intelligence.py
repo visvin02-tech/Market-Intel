@@ -82,7 +82,7 @@ def _fetch(url, exchange, max_bytes=MAX_BYTES):
     return body
 
 def _clean_symbol(value):
-    return re.sub(r"[^A-Z0-9._-]", "", str(value or "").strip().upper())[:32]
+    return re.sub(r"[^A-Z0-9&._-]", "", str(value or "").strip().upper())[:32]
 
 def _parse_date(value):
     s = str(value or "").strip()
