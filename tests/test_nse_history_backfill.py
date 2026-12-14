@@ -88,3 +88,10 @@ def test_ingestion_fails_if_database_is_not_durable_postgres():
         raise AssertionError("SQLite must be rejected before ingestion")
     assert not any(url.endswith("/api/exchange-intelligence/ingest/nse-history")
                    for _, url, _ in calls)
+
+def test_nse_ingestion_workflow_requires_documented_source_authorization():
+    workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "nse-history-backfill.yml").read_text()
+    assert "NSE_DATA_AUTOMATION_AUTHORIZED == 'true'" in workflow
+    assert "NSE_DATA_AUTHORIZATION_REFERENCE != ''" in workflow
+    assert "source_rights_approved:" in workflow
+    assert "default: false" in workflow
