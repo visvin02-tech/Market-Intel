@@ -404,3 +404,8 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 ### Exact-head rights-gate test defect — 2026-12-14 11:25 IST
 - PR #83 three-barrier CI run `49219586075` barrier 1 found `test_tournament_data_rights_gate_defaults_closed` failing with `NameError: os is not defined` in `scripts/public_data_tournament.py:363`; 125 tests passed and one failed. This is a real missing-import defect in the newly merged source-rights guard, not a data-source or runtime failure.
 - Added the missing standard-library `import os` in commit `412fab00b111781fe7c23a40e252234bff11ed40`. Exact-head CI must pass before PR #83 can merge. No external data collection, production DB write or migration occurred.
+
+
+### Backup contract connection-string correction — 2026-12-14 11:30 IST
+- Synthetic restore run `49219585979` failed because libpq treats the `PGDATABASE` environment variable as a database name, not a URI in this invocation; `pg_dump` therefore defaulted to OS role `root` and reported that role did not exist. No production connection was involved.
+- Corrected both workflows to pass the URI using `pg_dump --dbname="$...URL"` inside the PostgreSQL 16 service container. The secret remains a GitHub Actions secret, command text logs only the variable name, and shell tracing is disabled. New exact-head restore contract pending.
