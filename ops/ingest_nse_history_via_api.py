@@ -26,7 +26,8 @@ def _active_bearer_token(token: str) -> str:
     """Refresh GitHub OIDC bearer tokens before expiry during long backfills."""
     request_url = os.getenv("ACTIONS_ID_TOKEN_REQUEST_URL", "")
     request_secret = os.getenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "")
-    if not (request_url and request_secret and token.count(".") == 2):
+    oidc_env_token = os.getenv("MARKETINTEL_GITHUB_OIDC_TOKEN", "")
+    if not (request_url and request_secret and oidc_env_token and token == oidc_env_token and token.count(".") == 2):
         return token
     now = time.time()
     cached = _OIDC_TOKEN_CACHE
