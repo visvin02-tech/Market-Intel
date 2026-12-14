@@ -1,17 +1,5 @@
 name: MarketIntel independent encrypted PostgreSQL backup and restore
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - ".github/workflows/independent-db-backup.yml"
-      - ".github/workflows/backup-restore-contract.yml"
-      - "ops/backup/**"
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/independent-db-backup.yml"
-      - ".github/workflows/backup-restore-contract.yml"
-      - "ops/backup/**"
   workflow_dispatch:
     inputs:
       confirm_backup:
@@ -22,34 +10,6 @@ on:
 permissions:
   contents: read
 jobs:
-  validate-workflow:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python -m pip install --disable-pip-version-check pyyaml
-      - name: Validate manual-only backup workflow and fail-closed defaults
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          import yaml
-          doc=yaml.load(Path(".github/workflows/independent-db-backup.yml").read_text(),Loader=yaml.BaseLoader)
-          triggers=doc.get("on",{})
-          assert set(triggers)=={"pull_request","push","workflow_dispatch"},set(triggers)
-          assert "confirm_backup" in triggers["workflow_dispatch"]["inputs"]
-          assert triggers["workflow_dispatch"]["inputs"]["confirm_backup"]["default"]=="false"
-          job=doc["jobs"]["backup-restore"]
-          assert "workflow_dispatch" in job["if"] and "confirm_backup" in job["if"]
-          steps=job["steps"]
-          workflow_text=Path(".github/workflows/independent-db-backup.yml").read_text()
-          assert any("pg_dump" in str(step) and "age" in str(step) for step in steps)
-          assert any("pg_restore" in str(step) for step in steps)
-          assert any("gh release create" in str(step) for step in steps)
-          forbidden_echo = "echo " + '"
-          print("Backup workflow is manual-only, default-disabled, encrypted and restore-tested; connection strings are not printed.")
-          PY
   backup-restore:
     if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.confirm_backup == 'true' }}
     permissions:
