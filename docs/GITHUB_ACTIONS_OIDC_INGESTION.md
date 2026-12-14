@@ -9,7 +9,7 @@ OIDC trust is accepted only for:
 - `GET /api/admin/development-logbook`
 - `POST /api/admin/development-logbook`
 
-All other mutations still require the existing API token. No token is logged or stored. The OIDC token is short-lived and masked in Actions logs.
+All other mutations still require the existing API token. No token is logged or stored. The OIDC token is short-lived, masked in Actions logs and refreshed before expiry during long-running backfills.
 
 ## Fail-closed gates
 
