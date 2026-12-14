@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Cross-check pinned TejHQ NSE Parquet against an immutable official-NSE research artifact.
+
+Raw files remain in the ephemeral runner. The output contains only aggregate counts,
+field mismatch rates and checksums; no source rows or prices are published.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import tempfile
+import time
+from pathlib import Path
+from urllib.parse import quote
+
+REVISION = "da5774afd590492578716554982c499fccd10a58"
+CUTOFF = "2026-11-11"
+DATASET = "tejhq/indian-markets"
+OFFICIAL_ARTIFACT_ID = 16679207520
+OFFICIAL_ARTIFACT_SHA256 = "849c675790fb356cd529af7afe5296e8a9d2f84bd6296f09ef615a9ba43cc649"
+
+
+def hf_url(path: str) -> str:
+    return f"https://huggingface.co/datasets/{DATASET}/resolve/{REVISION}/{quote(path, safe='/=')}?download=true"
+
+
+def match_rate(mismatches: int, matched_rows: int) -> float:
+    return 1.0 if matched_rows == 0 and mismatches == 0 else (matched_rows - mismatches) / matched_rows if matched_rows else 0.0
+
+
+def download_parquet(path: str, destination: Path) -> dict:
+    import requests
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    last_error = None
+    for attempt in range(1, 4):
+        try:
+            with requests.get(hf_url(path), stream=True, timeout=(30, 180), headers={"User-Agent": "MarketIntel-Research-Crosscheck/1.0", "Accept-Encoding": "identity"}) as response:
+                response.raise_for_status()
+                digest = hashlib.sha256()
+                size = 0
+                with destination.open("wb") as output:
+                    for chunk in response.iter_content(1024 * 1024):
+                        if chunk:
+                            output.write(chunk)
+                            digest.update(chunk)
+                            size += len(chunk)
+                if not size:
+                    raise RuntimeError("Empty Parquet download")
+                return {"path": path, "bytes": size, "sha256": digest.hexdigest()}
+        except Exception as exc:
+            last_error = exc
+            if attempt < 3:
+                time.sleep(attempt * 3)
+    raise RuntimeError(f"Failed to download pinned TejHQ file {path}: {type(last_error).__name__}") from last_error
+
+
+def run_crosscheck(official_csv: Path, output_dir: Path) -> dict:
+    import duckdb
+
+    if not official_csv.is_file():
+        raise FileNotFoundError("Official NSE artifact is missing nse_equity_bhavcopy.csv")
+    downloaded = []
+    with tempfile.TemporaryDirectory(prefix="marketintel-tejhq-crosscheck-") as temp:
+        root = Path(temp)
+        parquet_files = []
+        for year in range(2020, 2027):
+            relative = f"nse/year={year}/nse_{year}.parquet"
+            destination = root / relative
+            downloaded.append(download_parquet(relative, destination))
+            parquet_files.append(destination)
+
+        con = duckdb.connect(database=":memory:")
+        try:
+            paths_sql = "[" + ",".join("'" + str(path).replace("'", "''") + "'" for path in parquet_files) + "]"
+            con.execute(f"""
+              CREATE VIEW tejhq AS
+              SELECT CAST(date AS DATE) AS date, upper(symbol) AS symbol, upper(series) AS series,
+                     CAST(open AS DOUBLE) AS open, CAST(high AS DOUBLE) AS high,
+                     CAST(low AS DOUBLE) AS low, CAST(close AS DOUBLE) AS close,
+                     CAST(volume AS BIGINT) AS volume
+              FROM read_parquet({paths_sql}, union_by_name=true)
+              WHERE date <= DATE '{CUTOFF}'
+            """)
+            con.execute(f"""
+              CREATE VIEW official AS
+              SELECT CAST(date AS DATE) AS date, upper(symbol) AS symbol, upper(series) AS series,
+                     CAST(open AS DOUBLE) AS open, CAST(high AS DOUBLE) AS high,
+                     CAST(low AS DOUBLE) AS low, CAST(close AS DOUBLE) AS close,
+                     CAST(volume AS BIGINT) AS volume
+              FROM read_csv_auto('{str(official_csv).replace("'", "''")}', header=true)
+              WHERE date <= DATE '{CUTOFF}'
+            """)
+            counts = con.execute("""
+              SELECT
+                (SELECT COUNT(*) FROM official) AS official_rows,
+                (SELECT COUNT(*) FROM tejhq) AS tejhq_rows,
+                COUNT(*) FILTER (WHERE o.symbol IS NOT NULL AND t.symbol IS NOT NULL) AS matched_rows,
+                COUNT(*) FILTER (WHERE o.symbol IS NOT NULL AND t.symbol IS NULL) AS official_only_rows,
+                COUNT(*) FILTER (WHERE o.symbol IS NULL AND t.symbol IS NOT NULL) AS tejhq_only_rows,
+                COUNT(*) FILTER (WHERE o.symbol IS NOT NULL AND t.symbol IS NOT NULL AND abs(o.open-t.open)>0.01) AS open_mismatches,
+                COUNT(*) FILTER (WHERE o.symbol IS NOT NULL AND t.symbol IS NOT NULL AND abs(o.high-t.high)>0.01) AS high_mismatches,
+                COUNT(*) FILTER (WHERE o.symbol IS NOT NULL AND t.symbol IS NOT NULL AND abs(o.low-t.low)>0.01) AS low_mismatches,
+                COUNT(*) FILTER (WHERE o.symbol IS NOT NULL AND t.symbol IS NOT NULL AND abs(o.close-t.close)>0.01) AS close_mismatches,
+                COUNT(*) FILTER (WHERE o.symbol IS NOT NULL AND t.symbol IS NOT NULL AND o.volume<>t.volume) AS volume_mismatches
+              FROM official o FULL OUTER JOIN tejhq t USING(date,symbol,series)
+            """).fetchone()
+            names = ["official_rows","tejhq_rows","matched_rows","official_only_rows","tejhq_only_rows","open_mismatches","high_mismatches","low_mismatches","close_mismatches","volume_mismatches"]
+            result = dict(zip(names, counts))
+            result["field_match_rates"] = {
+                field: match_rate(result[field + "_mismatches"], result["matched_rows"])
+                for field in ("open","high","low","close","volume")
+            }
+            result["official_date_range"] = con.execute("SELECT CAST(MIN(date) AS VARCHAR), CAST(MAX(date) AS VARCHAR) FROM official").fetchone()
+            result["tejhq_date_range"] = con.execute("SELECT CAST(MIN(date) AS VARCHAR), CAST(MAX(date) AS VARCHAR) FROM tejhq").fetchone()
+        finally:
+            con.close()
+
+    row_coverage = result["matched_rows"] / result["official_rows"] if result["official_rows"] else 0.0
+    max_field_mismatch = max(
+        (result[field + "_mismatches"] / result["matched_rows"] if result["matched_rows"] else 1.0)
+        for field in ("open","high","low","close","volume")
+    )
+    result["official_row_coverage"] = row_coverage
+    result["max_field_mismatch_rate"] = max_field_mismatch
+    result["official_artifact_id"] = OFFICIAL_ARTIFACT_ID
+    result["official_artifact_sha256"] = OFFICIAL_ARTIFACT_SHA256
+    result["tejhq_revision"] = REVISION
+    result["cutoff"] = CUTOFF
+    result["downloaded_files"] = downloaded
+    result["status"] = "PASS" if row_coverage >= 0.995 and max_field_mismatch <= 0.001 else "PARTIAL"
+    result["production_acceptance"] = "BLOCKED_RESEARCH_DATA_ONLY"
+    result["raw_data_policy"] = "Official CSV and TejHQ Parquet remained in the ephemeral runner; only aggregate results are uploaded."
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    (output_dir / "crosscheck.json").write_text(json.dumps(result, indent=2, sort_keys=True), encoding="utf-8")
+    (output_dir / "summary.csv").write_text(
+        "official_rows,tejhq_rows,matched_rows,official_only_rows,tejhq_only_rows,official_row_coverage,max_field_mismatch_rate,status\n"
+        + ",".join(str(result[key]) for key in ("official_rows","tejhq_rows","matched_rows","official_only_rows","tejhq_only_rows","official_row_coverage","max_field_mismatch_rate","status")) + "\n",
+        encoding="utf-8",
+    )
+    if result["status"] != "PASS":
+        raise RuntimeError("Official-NSE/TejHQ reconciliation is PARTIAL; inspect aggregate crosscheck before use")
+    return result
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--official-csv", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, default=Path("reports/tejhq-crosscheck"))
+    args = parser.parse_args()
+    result = run_crosscheck(args.official_csv, args.output_dir)
+    print(json.dumps({key: result[key] for key in ("status","official_rows","tejhq_rows","matched_rows","official_row_coverage","max_field_mismatch_rate")}, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

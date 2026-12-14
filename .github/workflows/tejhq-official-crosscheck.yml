@@ -1,0 +1,60 @@
+name: MarketIntel official NSE vs TejHQ cross-check
+
+on:
+  pull_request:
+    branches: [marketintel-gates-repair-rebased-2026-12-14]
+    paths:
+      - ".github/workflows/tejhq-official-crosscheck.yml"
+      - "ops/tejhq_official_crosscheck.py"
+      - "tests/test_tejhq_official_crosscheck.py"
+  workflow_dispatch:
+    inputs:
+      confirm_internal_research:
+        description: "Confirm internal research only; no raw-data redistribution"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: marketintel-tejhq-official-crosscheck
+  cancel-in-progress: false
+
+jobs:
+  crosscheck:
+    if: github.event_name == 'pull_request' || inputs.confirm_internal_research == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned free research dependencies
+        run: python -m pip install --disable-pip-version-check duckdb==1.4.1 requests==2.32.5 pytest==8.4.2
+      - name: Run unit tests
+        run: python -m pytest -q tests/test_tejhq_official_crosscheck.py
+      - name: Download immutable official NSE research artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/official-nse"
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/visvin02-tech/Market-Intel/actions/artifacts/16679207520/zip" \
+            -o "$RUNNER_TEMP/official-nse.zip"
+          echo "849c675790fb356cd529af7afe5296e8a9d2f84bd6296f09ef615a9ba43cc649  $RUNNER_TEMP/official-nse.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/official-nse.zip" -d "$RUNNER_TEMP/official-nse"
+      - name: Reconcile official NSE rows against pinned TejHQ Parquet
+        run: python ops/tejhq_official_crosscheck.py --official-csv "$RUNNER_TEMP/official-nse/nse_equity_bhavcopy.csv" --output-dir reports/tejhq-crosscheck
+      - name: Upload aggregate cross-check only (never raw data)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tejhq-official-crosscheck-${{ github.run_id }}
+          path: reports/tejhq-crosscheck/
+          if-no-files-found: warn
+          retention-days: 7
