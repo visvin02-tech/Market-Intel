@@ -6,6 +6,7 @@ on:
       - 'ipo_*.py'
       - 'main.py'
       - 'tests/test_ipo_*.py'
+      - 'ipo_lifecycle_ledger.py'
       - 'requirements.txt'
       - '.github/workflows/ipo-v2-tests.yml'
   pull_request:
