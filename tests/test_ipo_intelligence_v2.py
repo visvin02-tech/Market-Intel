@@ -33,3 +33,32 @@ def test_issue_fresh_issue_and_ofs_cannot_exceed_size():
 def test_calibration_metrics_known_case():
     out=calibration_metrics([{"probability":.9,"outcome":1},{"probability":.1,"outcome":0}])
     assert out["brier_score"]==pytest.approx(.01)
+
+def test_financial_metrics_calculate_cash_conversion_and_peer_multiples():
+    from ipo_intelligence_v2 import financial_and_valuation_metrics
+    out=financial_and_valuation_metrics({
+      "company":"Demo","post_issue_market_cap_cr":1000,"enterprise_value_cr":1100,
+      "issue_terms":{"price_low":90,"price_high":100,"lot_size":10,"fresh_issue_cr":60,"ofs_cr":40,"issue_size_cr":100},
+      "financials":[
+       {"period":"FY25","revenue_inr_cr":100,"ebitda_inr_cr":10,"pat_inr_cr":4,"cfo_inr_cr":5,"capex_inr_cr":2,"net_debt_inr_cr":20,"audited":True},
+       {"period":"FY26","revenue_inr_cr":150,"ebitda_inr_cr":18,"pat_inr_cr":6,"cfo_inr_cr":9,"capex_inr_cr":3,"net_debt_inr_cr":15,"audited":True}],
+      "peers":[{"name":"Peer 1","ev_sales":6,"ev_ebitda":40,"as_of":datetime.now(timezone.utc),"source_url":"https://peer.example/filing"}]})
+    assert out["revenue_growth_pct"]==50
+    assert out["cfo_to_pat"]==1.5
+    assert out["free_cash_flow_inr_cr"]==6
+    assert out["enterprise_value_to_sales"]==pytest.approx(7.33)
+    assert out["ofs_pct"]==40
+
+def test_walk_forward_rejects_time_leakage():
+    from ipo_intelligence_v2 import walk_forward_validation
+    now=datetime.now(timezone.utc)
+    rows=[{"probability":.7,"outcome":1,"decision_at":(now-timedelta(days=2)).isoformat(),
+           "outcome_at":(now-timedelta(days=1)).isoformat(),"model_version":"v1"} for _ in range(30)]
+    with pytest.raises(Exception):
+      walk_forward_validation({"observations":rows,"train_end":(now-timedelta(days=4)).isoformat(),
+       "test_start":(now-timedelta(days=3)).isoformat(),"model_version":"v1"})
+
+def test_walk_forward_needs_minimum_sample():
+    from ipo_intelligence_v2 import walk_forward_validation
+    out=walk_forward_validation({"observations":[]})
+    assert out["status"]=="INSUFFICIENT_SAMPLE"
