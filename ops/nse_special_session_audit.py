@@ -176,7 +176,7 @@ def main() -> None:
     parser.add_argument("--output-dir", type=Path, default=Path("reports/nse-special-session-audit"))
     args = parser.parse_args()
     result = run_audit(args.output_dir)
-    print(json.dumps({"status": result["status"], "weekend_sessions_verified": result["weekend_sessions_verified_from_official_archive"], "gtlinfra_volume_match": result["gtlinfra_2020_07_13_volume_match"}, "dates": len(result["records"])}, sort_keys=True))
+    print(json.dumps({"status": result["status"], "weekend_sessions_verified": result["weekend_sessions_verified_from_official_archive"], "gtlinfra_volume_match": result["gtlinfra_2020_07_13_volume_match"], "dates": len(result["records"])}, sort_keys=True))
 
 
 if __name__ == "__main__":
