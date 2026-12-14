@@ -65,21 +65,22 @@ jobs:
           umask 077
           age-keygen -o "$RUNNER_TEMP/age-identity.txt"
           RECIPIENT=$(awk '/^# public key: /{print $4}' "$RUNNER_TEMP/age-identity.txt")
-          pg_dump --format=custom --no-owner --no-privileges --dbname="$SOURCE_URL" --file="$RUNNER_TEMP/source.dump"
+          pg_dump --format=custom --dbname="$SOURCE_URL" --file="$RUNNER_TEMP/source.dump"
           sha256sum "$RUNNER_TEMP/source.dump" | awk '{print $1}' > "$RUNNER_TEMP/source.sha256"
           age -r "$RECIPIENT" -o "$RUNNER_TEMP/source.dump.age" "$RUNNER_TEMP/source.dump"
           age -d -i "$RUNNER_TEMP/age-identity.txt" -o "$RUNNER_TEMP/restore.dump" "$RUNNER_TEMP/source.dump.age"
           sha256sum "$RUNNER_TEMP/restore.dump" | awk '{print $1}' > "$RUNNER_TEMP/restore.sha256"
           cmp "$RUNNER_TEMP/source.sha256" "$RUNNER_TEMP/restore.sha256"
           createdb restore_db
-          pg_restore --no-owner --no-privileges --exit-on-error --dbname="$TARGET_URL" "$RUNNER_TEMP/restore.dump"
+          MARKETINTEL_RESTORE_URL="$TARGET_URL" python ops/backup/prepare_restore_roles.py --inventory "$RUNNER_TEMP/source-inventory.json"
+          pg_restore --exit-on-error --dbname="$TARGET_URL" "$RUNNER_TEMP/restore.dump"
           MARKETINTEL_DATABASE_URL="$TARGET_URL" python ops/backup/verify_inventory.py --output "$RUNNER_TEMP/restore-inventory.json"
           python - <<'PY'
           import json, os
           from pathlib import Path
           a=json.loads(Path(os.environ["RUNNER_TEMP"]+"/source-inventory.json").read_text())
           b=json.loads(Path(os.environ["RUNNER_TEMP"]+"/restore-inventory.json").read_text())
-          for key in ["table_rows","table_count","total_rows","trigger_count","index_count","constraint_count","extensions"]:
+          for key in ["table_rows","table_owners","role_names","table_count","total_rows","trigger_count","index_count","constraint_count","extensions","sequence_count","view_count","function_count","default_acl_count","object_acl_count"]:
               assert a[key]==b[key],(key,a[key],b[key])
           print(json.dumps({"restore":"PASS","tables":a["table_count"],"rows":a["total_rows"],"triggers":a["trigger_count"]},sort_keys=True))
           PY
