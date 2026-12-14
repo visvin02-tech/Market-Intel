@@ -213,7 +213,6 @@ def advanced_forecasts():
             "TIMESFM3":"EXCLUDED_LICENSE_NONCOMMERCIAL_ONLY","TIMEGPT_2_1":"EXCLUDED_PAID_HOSTED_API"},
         "reason": "Generic business-day calendars fabricate NSE sessions around exchange holidays. No deep model is run until a versioned official session calendar and missing-session policy are validated."
     }
-}
 
 def main():
     pages=collect_archive_pages()
