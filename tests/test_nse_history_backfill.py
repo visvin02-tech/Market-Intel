@@ -116,6 +116,7 @@ def test_oidc_bearer_is_refreshed_without_logging_token(monkeypatch):
     import io, json
     monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_URL","https://token.actions.githubusercontent.com/token")
     monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN","request-secret")
+    monkeypatch.setenv("MARKETINTEL_GITHUB_OIDC_TOKEN","old.header.signature")
     ingest._OIDC_TOKEN_CACHE.update({"token":"","exp":0})
     seen=[]
     def fake_urlopen(req,timeout=0):
