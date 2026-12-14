@@ -88,6 +88,8 @@ def choose_window(mode: str, start_text: str, end_text: str) -> tuple[date, date
 
 
 def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, requester=request_json, max_sessions: int = 30) -> dict:
+    if os.getenv("MARKETINTEL_NSE_DATA_RIGHTS_APPROVED", "false").lower() != "true":
+        raise RuntimeError("NSE data-rights review is not approved; no data ingestion will be attempted.")
     if not token:
         raise RuntimeError("MARKETINTEL_API_TOKEN or MARKETINTEL_GITHUB_OIDC_TOKEN is required; no unauthenticated ingest will be attempted.")
     base = api_base.rstrip("/")
