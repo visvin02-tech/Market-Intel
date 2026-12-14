@@ -321,3 +321,11 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 
 
 - IPO engine refinement: expanded the pre-listing scorecard to seven dimensions by adding an explicit listing-gain setup factor (peer pricing, issue float/supply and listing setup) and a hard-weakness floor. Added unresolved contrary-evidence downgrade. The existing business-demand engine is now optionally consumed by the pre-listing engine; a complete demand dossier supplies the demand/positioning score, while an incomplete linked dossier fails closed. Dashboard accepts optional detailed demand-assessment JSON and captures gaps/contrary evidence. Exact-head CI is being rerun; no production deployment yet.
+
+
+## 2026-12-14 10:40 IST / 05:10 UTC — remove owner Actions-secret dependency via scoped OIDC
+- Created fresh branch `fix/github-oidc-nse-ingestion-20261214` from current main `113276c27ce73c3c45fbf02882810235f654ef90`; separate PR pending.
+- Added `github_oidc.py` using open-source PyJWT to validate GitHub's short-lived OIDC JWT (RS256/JWKS, issuer, audience, expiry, repository name/ID, main ref, exact workflow_ref and allowed event). Trust is limited to NSE EOD POST and canonical development_logbook GET/POST only. Other write/admin routes still require the existing API token.
+- Updated the Actions workflow to request a short-lived OIDC token with audience `marketintel-nse-ingestion`; no long-lived secret is needed or exposed. Added bounded retries for Render deploy warm-up.
+- Updated ingestion script to accept the OIDC bearer and independently require Oregon PostgreSQL, schema_ready and migration v4 before any NSE POST. Workflow preflight also requires schema v4 and explicit `confirm_ingestion=true`; scheduled ingestion additionally requires an explicit repository variable. Push-triggered runs only preflight. Current production schema v3 therefore safely skips ingestion.
+- Added OIDC claim/route restriction tests and schema-v3 no-write test. Exact-head CI and post-deploy OIDC smoke remain pending; no production deployment, schema migration, data write, secret access or trade performed.
