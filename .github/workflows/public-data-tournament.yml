@@ -2,51 +2,45 @@ name: Public-source India market model tournament
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-      - research/public-market-data-tournament-2026
-    paths:
-      - "scripts/**"
+    branches: [main]
+    paths: ["scripts/**", "tests/test_public_data_tournament.py", ".github/workflows/public-data-tournament.yml"]
   pull_request:
-    branches:
-      - main
-    paths:
-      - "scripts/**"
+    branches: [main]
+    paths: ["scripts/**", "tests/test_public_data_tournament.py", ".github/workflows/public-data-tournament.yml"]
 permissions:
   contents: read
 concurrency:
   group: marketintel-public-data-tournament
   cancel-in-progress: false
 jobs:
-  collect-and-benchmark:
+  core-eod-holdout:
     runs-on: ubuntu-latest
-    timeout-minutes: 299
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install research dependencies
+      - name: Install bounded CPU research dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install requests numpy pandas scikit-learn statsmodels arch statsforecast xgboost lightgbm catboost xlrd neuralforecast 'chronos-forecasting[extras]>=3.0'
-      - name: Capture reproducible research environment
+          pip install requests numpy pandas scikit-learn statsmodels arch statsforecast pytest
+      - name: Capture reproducible environment
         run: |
           mkdir -p artifacts
           python --version > artifacts/research_environment.txt
           pip freeze >> artifacts/research_environment.txt
-      - name: Compile research runner
-        run: python -m py_compile scripts/public_data_tournament.py scripts/marketintel_advanced_research.py
-      - name: Collect published data and run chronological benchmark
+      - name: Compile and run targeted research tests
         run: |
-          python scripts/public_data_tournament.py --start 2020-01-01 --end 2026-11-11 --out artifacts
-      - name: Collect auxiliary datasets and execute advanced models
-        run: python scripts/marketintel_advanced_research.py
-      - name: Upload raw observations, coverage audit and model scorecard
+          python -m py_compile scripts/public_data_tournament.py scripts/marketintel_advanced_research.py
+          PYTHONPATH=. pytest -q tests/test_public_data_tournament.py tests/test_advanced_research_sources.py
+      - name: Collect official EOD and evaluate strict 2025-2026 holdout
+        run: python scripts/public_data_tournament.py --start 2020-01-01 --end 2026-11-11 --out artifacts
+      - name: Upload core evidence regardless of outcome
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: marketintel-public-data-tournament-2026-11-11
+          name: marketintel-core-eod-holdout-20261214
           path: artifacts/
           if-no-files-found: warn
           retention-days: 14
