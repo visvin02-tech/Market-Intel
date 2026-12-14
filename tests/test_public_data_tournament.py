@@ -78,5 +78,5 @@ def test_public_market_collection_requires_explicit_source_rights_approval():
     workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "public-data-tournament.yml").read_text()
     assert "source_rights_approved:" in workflow
     assert "default: false" in workflow
-    assert "vars.NSE_DATA_TERMS_APPROVED == 'true'" in workflow
+    assert "vars.NSE_DATA_AUTOMATION_AUTHORIZED == 'true'" in workflow
     assert "if: github.event_name == 'workflow_dispatch'" in workflow
