@@ -8,6 +8,7 @@ and FRED CSV observations. No credentials, scraping of private endpoints, or ord
 Raw-price winner screening is explicitly NOT corporate-action adjusted.
 """
 from __future__ import annotations
+import os
 import argparse, csv, io, json, time, zipfile
 from datetime import date, datetime, timedelta
 from pathlib import Path

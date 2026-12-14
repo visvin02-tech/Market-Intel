@@ -374,3 +374,44 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Root cause class: external/provider deployment integration or webhook delivery; OIDC middleware is in GitHub main but not in Render runtime. No manual deploy was triggered because service is configured for automatic commit deployment. Owner must reconnect/check Render GitHub integration or trigger the pending deployment in the Render dashboard.
 - Once deployed, rerun OIDC workflow. Expected safe result: protected OIDC admin GET accepted, readiness reports Oregon PostgreSQL schema v3, data-rights variable false, ingestion skipped before any POST.
 - Other gates: schema v4 absent; independent encrypted export/restore absent; data-rights approval false; no exchange bars/evidence; no PIT-adjusted total-return data or validated predictive edge. Maintain RESEARCH ONLY / NO TRADE.
+
+
+## 2026-12-14 11:05 IST / 05:35 UTC — independent encrypted backup workflow prepared
+- Added manual-only `.github/workflows/independent-db-backup.yml`: read-only direct Neon Oregon pg_dump, SHA-256, age encryption, decrypt round-trip, isolated PostgreSQL 16 restore, exact table row/owner/role/trigger/index/constraint/sequence/view/function/extension/ACL/schema-version comparison, and encrypted release assets. The workflow requires `confirm_backup=true` and does not run automatically.
+- Added `.github/workflows/backup-restore-contract.yml` to test synthetic Postgres 16 export/encrypt/decrypt/restore and append-only trigger preservation without production secrets.
+- Release assets in this public repo are ciphertext only; no plaintext dump or manifest is committed or uploaded. Each asset is checked below 2 GiB. GitHub documents up to 1000 assets/release, each under 2 GiB, with no total release size limit (https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases). This avoids the 500 MB GitHub Free Actions artifact storage ceiling and 90-day retention (https://docs.github.com/en/actions/reference/limits; https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository).
+- Owner setup is still required: GitHub Actions secret `MARKETINTEL_DATABASE_URL` (direct, non-pooler Neon Oregon endpoint for `marketintel` / `marketintel_app`), secret `MARKETINTEL_BACKUP_AGE_IDENTITY`, and variable `MARKETINTEL_BACKUP_AGE_RECIPIENT`. No values should be sent in chat. No production export/restore has run yet; backup remains BLOCKED until configured and explicitly dispatched.
+- No production DB writes, migrations, cutovers, paid services, trades or IPO applications.
+
+
+### Backup restore-contract failure diagnosis — 2026-12-14 11:12 IST
+- Synthetic restore contract run `49218982213` failed at pg_restore with `unrecognized configuration parameter "transaction_timeout"`. Root cause: ubuntu-26.04's unpinned `postgresql-client` installed a newer client that emitted a setting unsupported by the PostgreSQL 16 restore target. This was a client/server major-version mismatch, not a Neon/database defect.
+- Pinned both backup workflows to the official PostgreSQL Global Development Group `postgresql-client-16` package and added a major-version assertion. Updated the synthetic contract to preserve object owners/ACLs using role stubs; no production database was accessed.
+- The backup workflow's static test initially flagged a harmless status echo because it searched too broadly for the DB variable; narrowed it to actual connection-string printing. Current exact-head CI and synthetic restore contract are pending.
+- No production export, restore, DB write, migration, secret access or paid service has occurred.
+
+
+### Backup workflow static-test correction — 2026-12-14 11:16 IST
+- PR #83 backup workflow static validation run `49219251751` failed because the test's own literal forbidden-string assertion contained the exact pattern it was searching for (self-match). No secret was printed and production backup job was skipped.
+- Rewrote the test to construct forbidden patterns from concatenated fragments, preventing self-matching. New exact-head CI/contract runs pending.
+
+
+### Backup toolchain adjustment — 2026-12-14 11:20 IST
+- The pinned PGDG client installation step in synthetic restore run `49219251763` failed before database setup. To remove dependency on runner package availability and guarantee version parity, both workflows now execute `pg_dump`/`pg_restore` inside the existing `postgres:16` service container (observed server 16.16), while age and psycopg remain on the runner. The contract asserts client major version 16.
+- This is a bounded implementation change; no production connection or export occurred. Latest-head CI/contract run remains pending.
+
+
+### Exact-head rights-gate test defect — 2026-12-14 11:25 IST
+- PR #83 three-barrier CI run `49219586075` barrier 1 found `test_tournament_data_rights_gate_defaults_closed` failing with `NameError: os is not defined` in `scripts/public_data_tournament.py:363`; 125 tests passed and one failed. This is a real missing-import defect in the newly merged source-rights guard, not a data-source or runtime failure.
+- Added the missing standard-library `import os` in commit `412fab00b111781fe7c23a40e252234bff11ed40`. Exact-head CI must pass before PR #83 can merge. No external data collection, production DB write or migration occurred.
+
+
+### Backup contract connection-string correction — 2026-12-14 11:30 IST
+- Synthetic restore run `49219585979` failed because libpq treats the `PGDATABASE` environment variable as a database name, not a URI in this invocation; `pg_dump` therefore defaulted to OS role `root` and reported that role did not exist. No production connection was involved.
+- Corrected both workflows to pass the URI using `pg_dump --dbname="$...URL"` inside the PostgreSQL 16 service container. The secret remains a GitHub Actions secret, command text logs only the variable name, and shell tracing is disabled. New exact-head restore contract pending.
+
+
+### Synthetic encrypted restore contract PASS — 2026-12-14 11:32 IST
+- PR #84 contract run `49219873841` passed using PostgreSQL 16.16 service container: pg_dump, age encryption/decryption round-trip, pg_restore into separate database, exact table row/owner/role/index/constraint/trigger/function/extension/ACL comparison, and restored append-only UPDATE/DELETE rejection. Synthetic fixture: 1 table, 2 rows, 1 trigger. No production secrets or database were used.
+- Added static validation of the manual production backup workflow to the same contract workflow, so the fail-closed/manual-only settings are checked even if its separate path-filtered workflow does not trigger.
+- Production backup remains BLOCKED pending owner-provided GitHub Actions secrets/variable and explicit manual dispatch.
