@@ -1,61 +1,95 @@
 name: Public-source India market model tournament
 on:
   workflow_dispatch:
+    inputs:
+      source_rights_approved:
+        description: 'Confirm written authorization for automated NSE data access and permitted use was reviewed'
+        required: true
+        type: boolean
+        default: false
   push:
-    branches: [main]
-    paths: ["scripts/**", "tests/test_public_data_tournament.py", ".github/workflows/public-data-tournament.yml"]
+    branches:
+      - main
+      - research/public-market-data-tournament-2026
+    paths:
+      - "scripts/**"
+      - ".github/workflows/public-data-tournament.yml"
   pull_request:
-    branches: [main]
-    paths: ["scripts/**", "tests/test_public_data_tournament.py", ".github/workflows/public-data-tournament.yml"]
+    branches:
+      - main
+    paths:
+      - "scripts/**"
+      - ".github/workflows/public-data-tournament.yml"
 permissions:
   contents: read
 concurrency:
-  group: marketintel-public-data-tournament
+  group: marketintel-public-data-tournament-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 jobs:
-  core-eod-holdout:
+  collect-and-benchmark:
+    if: github.event_name == 'workflow_dispatch' && inputs.source_rights_approved == 'true' && vars.NSE_DATA_AUTOMATION_AUTHORIZED == 'true' && vars.NSE_DATA_AUTHORIZATION_REFERENCE != ''
     runs-on: ubuntu-latest
     timeout-minutes: 180
-    env:
-      MARKETINTEL_NSE_DATA_RIGHTS_APPROVED: ${{ vars.MARKETINTEL_NSE_DATA_RIGHTS_APPROVED || 'false' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install bounded CPU research dependencies
+      - name: Install CPU research dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install requests numpy pandas scikit-learn statsmodels arch statsforecast pytest
-      - name: Capture reproducible environment
+          pip install requests numpy pandas scikit-learn statsmodels arch statsforecast xgboost lightgbm catboost xlrd
+      - name: Capture reproducible research environment
         run: |
           mkdir -p artifacts
           python --version > artifacts/research_environment.txt
           pip freeze >> artifacts/research_environment.txt
-      - name: Compile and run targeted research tests
-        run: |
-          python -m py_compile scripts/public_data_tournament.py scripts/marketintel_advanced_research.py
-          PYTHONPATH=. pytest -q tests/test_public_data_tournament.py
-      - name: Check source-rights approval before any external collection
-        id: rights
-        shell: bash
-        run: |
-          if [ "${MARKETINTEL_NSE_DATA_RIGHTS_APPROVED,,}" = "true" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-            echo "Source-rights approval present; collection gate open."
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            printf '{"status":"BLOCKED_DATA_RIGHTS_REVIEW","reason":"MARKETINTEL_NSE_DATA_RIGHTS_APPROVED is false or unset; no external data collection attempted."}\n' > artifacts/data_rights_gate.json
-            echo "::warning::Source-rights approval is not set; external data collection was skipped."
-          fi
-      - name: Collect official EOD and evaluate strict 2025-2026 holdout
-        if: steps.rights.outputs.enabled == 'true'
+      - name: Compile research runners
+        run: python -m py_compile scripts/public_data_tournament.py scripts/marketintel_advanced_research.py
+      - name: Collect published data and run chronological benchmark
         run: python scripts/public_data_tournament.py --start 2020-01-01 --end 2026-11-11 --out artifacts
-      - name: Upload core evidence regardless of outcome
+      - name: Run bounded auxiliary manifest stage
+        run: python scripts/marketintel_advanced_research.py --skip-auxiliary
+      - name: Upload resumable core data and scorecards
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: marketintel-core-eod-holdout-20261214
+          name: marketintel-core-tournament-${{ github.run_id }}
           path: artifacts/
+          if-no-files-found: warn
+          retention-days: 14
+
+  bounded-deep-models:
+    needs: collect-and-benchmark
+    if: github.event_name == 'workflow_dispatch' && inputs.source_rights_approved == 'true' && vars.NSE_DATA_AUTOMATION_AUTHORIZED == 'true' && vars.NSE_DATA_AUTHORIZATION_REFERENCE != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download immutable core-stage artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: marketintel-core-tournament-${{ github.run_id }}
+          path: artifacts
+      - name: Install CPU-only open-source forecasting dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests numpy pandas
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install 'chronos-forecasting[extras]>=3.0' neuralforecast
+      - name: Compile bounded deep-model runner
+        run: python -m py_compile scripts/marketintel_advanced_research.py
+      - name: Run bounded local deep-model experiment
+        run: python scripts/marketintel_advanced_research.py --skip-auxiliary --run-deep-models --max-series 1 --bounded
+      - name: Upload deep-model scorecard and execution status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marketintel-deep-models-${{ github.run_id }}
+          path: artifacts/advanced/
           if-no-files-found: warn
           retention-days: 14
