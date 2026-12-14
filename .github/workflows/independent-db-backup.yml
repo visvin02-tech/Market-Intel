@@ -1,0 +1,129 @@
+name: MarketIntel independent encrypted PostgreSQL backup and restore
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_backup:
+        description: "Confirm read-only production export and isolated restore test"
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: write
+jobs:
+  backup-restore:
+    if: ${{ github.event.inputs.confirm_backup == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: localrestore
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -h localhost"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      MARKETINTEL_DATABASE_URL: ${{ secrets.MARKETINTEL_DATABASE_URL }}
+      MARKETINTEL_BACKUP_AGE_IDENTITY: ${{ secrets.MARKETINTEL_BACKUP_AGE_IDENTITY }}
+      MARKETINTEL_BACKUP_AGE_RECIPIENT: ${{ vars.MARKETINTEL_BACKUP_AGE_RECIPIENT }}
+      MARKETINTEL_RESTORE_URL: postgresql://postgres:localrestore@localhost:5432/postgres
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install free PostgreSQL and age tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client age
+          python -m pip install --disable-pip-version-check "psycopg[binary]>=3.2,<4"
+      - name: Validate required secret presence and same-region direct endpoint
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          from urllib.parse import urlsplit
+          dsn=os.environ.get("MARKETINTEL_DATABASE_URL","")
+          identity=os.environ.get("MARKETINTEL_BACKUP_AGE_IDENTITY","")
+          recipient=os.environ.get("MARKETINTEL_BACKUP_AGE_RECIPIENT","")
+          if not dsn or not identity or not recipient:
+              raise SystemExit("Missing required Actions secret/variable: MARKETINTEL_DATABASE_URL, MARKETINTEL_BACKUP_AGE_IDENTITY, MARKETINTEL_BACKUP_AGE_RECIPIENT. Values are never printed.")
+          host=urlsplit(dsn).hostname or ""
+          if "-pooler" in host or "us-west-2" not in host:
+              raise SystemExit("Use the direct Oregon Neon PostgreSQL endpoint (not the pooler); host is not printed.")
+          if not identity.startswith("AGE-SECRET-KEY-1") or not recipient.startswith("age1"):
+              raise SystemExit("Age identity/recipient format invalid; values are not printed.")
+          print("Required credentials are present; direct Oregon endpoint and age key formats verified.")
+          PY
+      - name: Read-only source inventory
+        run: python ops/backup/verify_inventory.py --dsn-env MARKETINTEL_DATABASE_URL --output "$RUNNER_TEMP/source-inventory.json"
+      - name: Export, checksum and encrypt production database
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          export PGDATABASE="$MARKETINTEL_DATABASE_URL"
+          pg_dump --format=custom --no-owner --no-privileges --file="$RUNNER_TEMP/marketintel.dump"
+          SIZE=$(stat -c%s "$RUNNER_TEMP/marketintel.dump")
+          if [ "$SIZE" -ge 2147483648 ]; then
+            echo "Backup exceeds GitHub release asset 2 GiB per-file limit; stopping."
+            exit 1
+          fi
+          sha256sum "$RUNNER_TEMP/marketintel.dump" | awk '{print $1}' > "$RUNNER_TEMP/dump.sha256"
+          age -r "$MARKETINTEL_BACKUP_AGE_RECIPIENT" -o "$RUNNER_TEMP/marketintel.dump.age" "$RUNNER_TEMP/marketintel.dump"
+          printf '%s\n' "$MARKETINTEL_BACKUP_AGE_IDENTITY" > "$RUNNER_TEMP/age-identity.txt"
+          chmod 600 "$RUNNER_TEMP/age-identity.txt"
+          age -d -i "$RUNNER_TEMP/age-identity.txt" -o "$RUNNER_TEMP/restore.dump" "$RUNNER_TEMP/marketintel.dump.age"
+          sha256sum "$RUNNER_TEMP/restore.dump" | awk '{print $1}' > "$RUNNER_TEMP/restore.sha256"
+          cmp "$RUNNER_TEMP/dump.sha256" "$RUNNER_TEMP/restore.sha256"
+          pg_restore --list "$RUNNER_TEMP/restore.dump" > "$RUNNER_TEMP/archive.list"
+          echo "Encrypted export checksum and decrypt round-trip verified."
+      - name: Restore into isolated PostgreSQL 16 and compare every table
+        env:
+          PGPASSWORD: localrestore
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: |
+          set -euo pipefail
+          pg_restore --no-owner --no-privileges --exit-on-error --clean --if-exists --dbname="$MARKETINTEL_RESTORE_URL" "$RUNNER_TEMP/restore.dump"
+          python ops/backup/verify_inventory.py --dsn-env MARKETINTEL_RESTORE_URL --output "$RUNNER_TEMP/restore-inventory.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          src=json.loads(Path(os.environ["RUNNER_TEMP"]+"/source-inventory.json").read_text())
+          dst=json.loads(Path(os.environ["RUNNER_TEMP"]+"/restore-inventory.json").read_text())
+          keys=["table_rows","table_count","total_rows","trigger_count","index_count","constraint_count","extensions","migration_version"]
+          diffs={k:{"source":src.get(k),"restored":dst.get(k)} for k in keys if src.get(k)!=dst.get(k)}
+          if diffs:
+              raise SystemExit("Restore comparison failed: "+json.dumps(diffs,sort_keys=True))
+          dump_sha=Path(os.environ["RUNNER_TEMP"]+"/dump.sha256").read_text().strip()
+          manifest={"status":"PASS","backup_sha256":dump_sha,"source_inventory":src,"restored_inventory":dst,
+                    "restore_test":"isolated PostgreSQL 16 restore and exact table row/schema-object comparison"}
+          Path(os.environ["RUNNER_TEMP"]+"/backup-manifest.json").write_text(json.dumps(manifest,indent=2,sort_keys=True))
+          print(json.dumps({"status":"PASS","table_count":src["table_count"],"total_rows":src["total_rows"],
+                            "trigger_count":src["trigger_count"],"index_count":src["index_count"],
+                            "migration_version":src["migration_version"],"backup_sha256":dump_sha},sort_keys=True))
+          PY
+      - name: Encrypt verification manifest and publish encrypted release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          age -r "$MARKETINTEL_BACKUP_AGE_RECIPIENT" -o "$RUNNER_TEMP/backup-manifest.json.age" "$RUNNER_TEMP/backup-manifest.json"
+          TAG="marketintel-db-backup-$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_RUN_ID}"
+          gh release create "$TAG" "$RUNNER_TEMP/marketintel.dump.age" "$RUNNER_TEMP/backup-manifest.json.age" \
+            --title "MarketIntel encrypted database backup $TAG" --prerelease \
+            --notes "Encrypted PostgreSQL backup and encrypted verification manifest. Isolated PostgreSQL 16 restore test passed. Decryption requires the owner's age identity."
+          echo "Encrypted backup release created: $TAG"
+      - name: Remove plaintext dump and key material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/marketintel.dump" "$RUNNER_TEMP/restore.dump" "$RUNNER_TEMP/age-identity.txt" "$RUNNER_TEMP/backup-manifest.json" "$RUNNER_TEMP/source-inventory.json" "$RUNNER_TEMP/restore-inventory.json" "$RUNNER_TEMP/dump.sha256" "$RUNNER_TEMP/restore.sha256" "$RUNNER_TEMP/archive.list"
