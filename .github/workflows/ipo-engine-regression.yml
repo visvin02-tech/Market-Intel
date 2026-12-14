@@ -1,5 +1,7 @@
 name: MarketIntel focused IPO regression suite
 on:
+  push:
+    branches: [test/ipo-engine-regression-20261214]
   pull_request:
     branches: [main]
     paths:
