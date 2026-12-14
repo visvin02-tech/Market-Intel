@@ -43,6 +43,7 @@ jobs:
           set -euo pipefail
           CONTAINER=$(docker ps --filter "ancestor=postgres:16" --format '{{.ID}}' | head -n1)
           if [ -z "$CONTAINER" ]; then echo "PostgreSQL 16 service container not found"; exit 1; fi
+          docker exec "$CONTAINER" pg_dump --version | grep -E ' 16\.'
           docker exec -e PGPASSWORD=localtest "$CONTAINER" createdb -U postgres -h localhost source_db
           docker exec -i -e PGPASSWORD=localtest "$CONTAINER" psql -U postgres -h localhost -d source_db -v ON_ERROR_STOP=1 <<'SQL'
           CREATE TABLE audit_events(id BIGINT PRIMARY KEY, details JSONB NOT NULL);
