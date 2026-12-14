@@ -60,3 +60,15 @@ def test_prelisting_route_is_mounted():
     paths = set(app.openapi()["paths"])
     assert "/api/ipo/prelisting-health" in paths
     assert "/api/ipo/prelisting-recommendation" in paths
+
+def test_qib_source_must_be_official_exchange():
+    subscription = {"stage": "FINAL", "qib_x": 0.3, "nii_x": 1.4, "retail_x": 2.0, "observed_at": NOW, "source_url": "https://example.com/ipo"}
+    import pytest
+    with pytest.raises(ValueError):
+        PreListingRequest(**payload(stage="OPEN_FINAL", subscription=subscription))
+
+def test_subscription_stage_must_match_ipo_stage():
+    subscription = {"stage": "DAY1", "qib_x": 1.2, "observed_at": NOW, "source_url": "https://www.nseindia.com/ipo"}
+    import pytest
+    with pytest.raises(ValueError):
+        PreListingRequest(**payload(stage="OPEN_FINAL", subscription=subscription))
