@@ -397,7 +397,8 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 
 
 ### Backup toolchain adjustment — 2026-12-14 11:20 IST
-- The pinned PGDG client installation step in synthetic restore run `49219251763` failed before database setup. To remove dependency on runner package availability and guarantee version parity, both workflows now execute `pg_dump`/`pg_restore` inside the existing `postgres:16` service container (observed server 16.16), while age and psycopg remain on the runner. The contract asserts client major version 16.- This is a bounded implementation change; no production connection or export occurred. Latest-head CI/contract run remains pending.
+- The pinned PGDG client installation step in synthetic restore run `49219251763` failed before database setup. To remove dependency on runner package availability and guarantee version parity, both workflows now execute `pg_dump`/`pg_restore` inside the existing `postgres:16` service container (observed server 16.16), while age and psycopg remain on the runner. The contract asserts client major version 16.
+- This is a bounded implementation change; no production connection or export occurred. Latest-head CI/contract run remains pending.
 
 
 ### Exact-head rights-gate test defect — 2026-12-14 11:25 IST
