@@ -1,0 +1,64 @@
+from datetime import datetime, timezone
+from fastapi.testclient import TestClient
+
+from ipo_prelisting import PreListingRequest, assess_prelisting
+from main import app
+
+NOW = datetime.now(timezone.utc).isoformat()
+FACTORS = [
+    "business_quality", "financial_quality", "valuation",
+    "governance", "issue_structure", "demand_and_positioning"
+]
+
+def evidence():
+    return [
+        {"claim": "Issuer RHP and audited financial statements", "source_url": "https://www.nseindia.com/ipo", "source_class": "ISSUER_RHP", "published_at": NOW, "observed_at": NOW, "supports": FACTORS},
+        {"claim": "Independent credit and peer valuation assessment", "source_url": "https://www.crisil.com/ratings", "source_class": "CREDIT_RATING", "published_at": NOW, "observed_at": NOW, "supports": FACTORS},
+    ]
+
+def payload(**updates):
+    data = {
+        "company": "Example IPO Ltd", "stage": "OPEN_PRE_SUBSCRIPTION",
+        "issue_price_low": 100, "issue_price_high": 110, "lot_size": 100,
+        "capital_inr": 15000, "scores": {k: 4.0 for k in FACTORS},
+        "evidence": evidence(), "as_of": NOW
+    }
+    data.update(updates)
+    return data
+
+def test_prelisting_apply_does_not_require_live_market_data_or_qib():
+    result = assess_prelisting(PreListingRequest(**payload()))
+    assert result["recommendation"] == "APPLY"
+    assert result["policy"]["live_market_price_required"] is False
+    assert result["subscription"]["provided"] is False
+
+def test_weak_valuation_is_avoid_even_with_high_total_score():
+    scores = {k: 5.0 for k in FACTORS}
+    scores["valuation"] = 1.0
+    result = assess_prelisting(PreListingRequest(**payload(scores=scores)))
+    assert result["recommendation"] == "AVOID"
+
+def test_missing_factor_evidence_fails_closed():
+    ev = evidence()
+    ev[1]["supports"] = ["business_quality"]
+    result = assess_prelisting(PreListingRequest(**payload(evidence=ev)))
+    assert result["recommendation"] == "INSUFFICIENT EVIDENCE"
+
+def test_lot_above_capital_is_not_recommended():
+    result = assess_prelisting(PreListingRequest(**payload(capital_inr=5000)))
+    assert result["recommendation"] == "AVOID — LOT EXCEEDS CAPITAL"
+
+def test_open_issue_with_missing_qib_is_downgraded_not_blocked_by_live_price():
+    result = assess_prelisting(PreListingRequest(**payload(stage="OPEN_DAY2")))
+    assert result["recommendation"] == "APPLY SPECULATIVELY"
+    assert result["policy"]["live_market_price_required"] is False
+
+def test_low_qib_demand_blocks_apply():
+    subscription = {"stage": "FINAL", "qib_x": 0.3, "nii_x": 1.4, "retail_x": 2.0, "observed_at": NOW, "source_url": "https://www.nseindia.com/ipo"}
+    result = assess_prelisting(PreListingRequest(**payload(stage="OPEN_FINAL", subscription=subscription)))
+    assert result["recommendation"] == "AVOID"
+
+def test_prelisting_route_is_mounted():
+    paths = set(app.openapi()["paths"])
+    assert "/api/ipo/prelisting-health" in paths
+    assert "/api/ipo/prelisting-recommendation" in paths
