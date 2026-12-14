@@ -172,20 +172,25 @@ def assess_prelisting(req: PreListingRequest) -> dict:
 
     # Subscription is an IPO-application demand signal, not live share-price data.
     # Missing QIB data before subscription begins never blocks a fundamentals-based decision.
-    if recommendation == "APPLY" and req.stage in {"OPEN_DAY1", "OPEN_DAY2", "OPEN_FINAL"}:
+    # Apply demand and unresolved-risk overlays to BOTH positive recommendation tiers.
+    # A weak QIB snapshot must never leave an already-speculative case unchanged.
+    positive_tiers = {"APPLY", "APPLY SPECULATIVELY"}
+    if recommendation in positive_tiers and req.stage in {"OPEN_DAY1", "OPEN_DAY2", "OPEN_FINAL"}:
         if not qib_fresh or qib is None:
-            recommendation = "APPLY SPECULATIVELY"
-            reason += " Subscription/QIB snapshot is unavailable or stale; downgrade confidence, not the entire analysis."
+            if recommendation == "APPLY":
+                recommendation = "APPLY SPECULATIVELY"
+            reason += " Subscription/QIB snapshot is unavailable or stale; confidence is capped at speculative."
         elif qib < 0.5:
             recommendation = "AVOID"
             reason += " Verified QIB demand is below 0.5x at the supplied stage."
         elif qib < 1.0:
             recommendation = "APPLY SPECULATIVELY"
             reason += " QIB demand is below 1.0x; institutional confirmation is weak."
-    elif recommendation == "APPLY" and req.stage in {"UPCOMING", "OPEN_PRE_SUBSCRIPTION", "CLOSED_PRELISTING"}:
+    elif recommendation in positive_tiers and req.stage in {"UPCOMING", "OPEN_PRE_SUBSCRIPTION", "CLOSED_PRELISTING"}:
         reason += " QIB subscription is not required at this stage; reassess when the official subscription window data becomes available."
-    if recommendation == "APPLY" and req.unresolved_contrary_evidence:
-        recommendation = "APPLY SPECULATIVELY"
+    if recommendation in positive_tiers and req.unresolved_contrary_evidence:
+        if recommendation == "APPLY":
+            recommendation = "APPLY SPECULATIVELY"
         reason += " Unresolved contrary evidence remains; the stronger APPLY verdict is withheld until these points are reconciled."
 
     scenario_returns = {}
