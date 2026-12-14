@@ -325,7 +325,7 @@ def score_series(df, label, group, out_rows):
                             fc=fit.forecast(horizon=horizon,reindex=False)
                             mu=float(fc.mean.iloc[-1].sum())/100.0
                             pred=np.repeat(float(np.expm1(mu)),len(test_idx))
-                            p_up=np.repeat(float(np.mean(ytr>0)),len(test_idx))
+                            p_up=None
                         else:
                             from statsmodels.tsa.ar_model import AutoReg
                             r = np.log(train.close).diff().dropna()
@@ -353,7 +353,9 @@ def score_series(df, label, group, out_rows):
                     "mean_actual_return_pct":float(a.mean()*100),
                     "mean_predicted_return_pct":float(p.mean()*100),
                     "probability_method": probability_method if has_probabilities else "NOT_APPLICABLE",
-                    "test_start":"2025-01-01_OR_LATER",
+                    "test_period_start":folds[0]["test_start"] if folds else None,
+                    "test_period_end":folds[-1]["test_end"] if folds else None,
+                    "holdout_fold_count":len(folds),
                     "note":"Expanding 2025+ holdout; horizon purge; costs not yet applied"
                 })
 
@@ -464,6 +466,7 @@ def main():
             "source_access_does_not_grant_data_redistribution_rights":True
         },
         "period":{"start":args.start,"end":args.end},
+        "holdout_period":{"start":"2025-01-01","expected_end":"2026-11-11","observed_start":str(bars.loc[bars.date >= "2025-01-01","date"].min()) if (bars.date >= "2025-01-01").any() else None,"observed_end":str(bars.loc[bars.date >= "2025-01-01","date"].max()) if (bars.date >= "2025-01-01").any() else None,"complete_to_expected_end":bool((bars.date >= "2025-01-01").any() and bars.loc[bars.date >= "2025-01-01","date"].max() >= "2026-11-11")},
         "nse_rows":len(bars),"nse_symbols":int(bars.symbol.nunique()),
         "index_rows":len(indices),"indices":sorted(indices["index"].dropna().unique().tolist()) if not indices.empty else [],
         "macro_series":[c for c in macro.columns[1:] if macro[c].notna().any()],
