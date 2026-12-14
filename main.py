@@ -95,11 +95,17 @@ async def secure_mutations(request: Request, call_next):
     is_admin_logbook = request.url.path.startswith("/api/admin/")
     if is_admin_logbook or request.method in {"POST","PUT","PATCH","DELETE"}:
         token = os.getenv("MARKETINTEL_API_TOKEN", "")
-        if not token:
-            return JSONResponse(status_code=503, content={"detail":"Write API disabled until MARKETINTEL_API_TOKEN is configured."})
         header = request.headers.get("authorization","")
-        if not header.startswith("Bearer ") or not secrets.compare_digest(header[7:],token):
-            return JSONResponse(status_code=401, content={"detail":"Bearer token required."})
+        bearer = header[7:] if header.startswith("Bearer ") else ""
+        valid_api_token = bool(token and bearer and secrets.compare_digest(bearer, token))
+        valid_actions_oidc = False
+        if not valid_api_token and bearer:
+            from github_oidc import verify_github_actions_oidc
+            valid_actions_oidc = verify_github_actions_oidc(bearer, request.method, request.url.path)
+        if not valid_api_token and not valid_actions_oidc:
+            if not token:
+                return JSONResponse(status_code=503, content={"detail":"Write API disabled until an authorised API token or narrowly-scoped GitHub Actions OIDC identity is configured."})
+            return JSONResponse(status_code=401, content={"detail":"Bearer token or authorised GitHub Actions identity required."})
     return await call_next(request)
 
 class PgCompat:

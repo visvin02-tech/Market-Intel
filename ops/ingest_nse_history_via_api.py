@@ -19,12 +19,44 @@ from urllib.request import Request, urlopen
 
 DEFAULT_BASE_URL = "https://marketintel-v12-o4qc.onrender.com"
 MODEL_CUTOFF = date(2026, 11, 11)
+_OIDC_TOKEN_CACHE = {"token": "", "exp": 0}
+
+
+def _active_bearer_token(token: str) -> str:
+    """Refresh GitHub OIDC bearer tokens before expiry during long backfills."""
+    request_url = os.getenv("ACTIONS_ID_TOKEN_REQUEST_URL", "")
+    request_secret = os.getenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "")
+    oidc_env_token = os.getenv("MARKETINTEL_GITHUB_OIDC_TOKEN", "")
+    if not (request_url and request_secret and oidc_env_token and token == oidc_env_token and token.count(".") == 2):
+        return token
+    now = time.time()
+    cached = _OIDC_TOKEN_CACHE
+    if cached["token"] and cached["exp"] > now + 60:
+        return cached["token"]
+    from urllib.parse import urlencode
+    url = request_url + ("&" if "?" in request_url else "?") + urlencode({"audience": "marketintel-nse-ingestion"})
+    req = Request(url, headers={"Authorization": "Bearer " + request_secret})
+    with urlopen(req, timeout=20) as response:
+        refreshed = json.loads(response.read().decode("utf-8"))["value"]
+    if not refreshed or refreshed.count(".") != 2:
+        raise RuntimeError("GitHub OIDC token refresh failed; no unauthenticated request will be attempted.")
+    try:
+        import base64
+        payload = refreshed.split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(payload.encode("ascii")))
+        expiry = int(claims.get("exp", 0))
+    except Exception:
+        expiry = 0
+    _OIDC_TOKEN_CACHE.update({"token": refreshed, "exp": expiry})
+    print("::add-mask::" + refreshed)
+    return refreshed
 
 
 def request_json(method: str, url: str, token: str, payload: dict | None = None, timeout: int = 600) -> dict:
     headers = {"Accept": "application/json"}
     if token:
-        headers["Authorization"] = "Bearer " + token
+        headers["Authorization"] = "Bearer " + _active_bearer_token(token)
     data = None
     if payload is not None:
         headers["Content-Type"] = "application/json"
@@ -56,12 +88,22 @@ def choose_window(mode: str, start_text: str, end_text: str) -> tuple[date, date
 
 
 def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, requester=request_json, max_sessions: int = 30) -> dict:
+    if os.getenv("MARKETINTEL_NSE_DATA_RIGHTS_APPROVED", "false").lower() != "true":
+        raise RuntimeError("NSE data-rights review is not approved; no data ingestion will be attempted.")
     if not token:
-        raise RuntimeError("MARKETINTEL_API_TOKEN is required; no unauthenticated ingest will be attempted.")
+        raise RuntimeError("MARKETINTEL_API_TOKEN or MARKETINTEL_GITHUB_OIDC_TOKEN is required; no unauthenticated ingest will be attempted.")
     base = api_base.rstrip("/")
     admin = requester("GET", base + "/api/admin/development-logbook?limit=1", token)
     if not isinstance(admin, dict) or "items" not in admin:
         raise RuntimeError("Authenticated development logbook preflight did not return the expected response.")
+    readiness = requester("GET", base + "/api/system/readiness", "")
+    db_check = readiness.get("checks", {}).get("persistent_database", {})
+    db_details = db_check.get("details", {})
+    migration_version = int(db_details.get("migration_version", 0))
+    if db_check.get("status") != "CONNECTED" or db_details.get("provider_region", {}).get("region") != "oregon":
+        raise RuntimeError("Same-region Oregon PostgreSQL readiness is not confirmed; ingestion aborted.")
+    if migration_version < 4 or db_details.get("schema_ready") is not True:
+        raise RuntimeError(f"Schema migration v4 is required before NSE ingestion; found version {migration_version}.")
     before = requester("GET", base + "/api/exchange-intelligence/health", "")
     before_database = str(before.get("database", "")).lower()
     if "postgres" not in before_database:
@@ -146,7 +188,7 @@ def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, r
 
 
 def main() -> int:
-    token = os.getenv("MARKETINTEL_API_TOKEN", "")
+    token = os.getenv("MARKETINTEL_API_TOKEN", "") or os.getenv("MARKETINTEL_GITHUB_OIDC_TOKEN", "")
     api_base = os.getenv("MARKETINTEL_API_BASE_URL", DEFAULT_BASE_URL)
     event_name = os.getenv("GITHUB_EVENT_NAME", "")
     mode = os.getenv("MODE", "daily" if event_name == "schedule" else "backfill").strip().lower()

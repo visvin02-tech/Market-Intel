@@ -20,6 +20,11 @@ on:
         description: "Backfill end date; historical cutoff is 2026-11-11"
         required: false
         default: "2026-11-11"
+      confirm_ingestion:
+        description: "Confirm production ingestion after backup and schema-v4 acceptance"
+        type: boolean
+        required: true
+        default: false
   schedule:
     - cron: "30 16 * * 1-5"
 concurrency:
@@ -27,33 +32,116 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: read
+  id-token: write
 jobs:
   ingest:
     runs-on: ubuntu-latest
-    timeout-minutes: 299
+    timeout-minutes: 180
     env:
       MARKETINTEL_API_BASE_URL: https://marketintel-v12-o4qc.onrender.com
-      MARKETINTEL_API_TOKEN: ${{ secrets.MARKETINTEL_API_TOKEN }}
       MODE: ${{ github.event_name == 'schedule' && 'daily' || github.event.inputs.mode || 'backfill' }}
       START_DATE: ${{ github.event.inputs.start_date || '2020-01-01' }}
       END_DATE: ${{ github.event.inputs.end_date || '2026-11-11' }}
+      CONFIRM_INGESTION: ${{ github.event.inputs.confirm_ingestion || 'false' }}
+      MARKETINTEL_NSE_DAILY_INGEST_ENABLED: ${{ vars.MARKETINTEL_NSE_DAILY_INGEST_ENABLED || 'false' }}
+      MARKETINTEL_NSE_DATA_RIGHTS_APPROVED: ${{ vars.MARKETINTEL_NSE_DATA_RIGHTS_APPROVED || 'false' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Check ingestion credential without exposing it
+      - name: Acquire short-lived GitHub Actions OIDC identity
+        id: oidc
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, os
+          from urllib.parse import urlencode
+          from urllib.request import Request, urlopen
+          def issue_token():
+              base=os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+              url=base+("&" if "?" in base else "?")+urlencode({"audience":"marketintel-nse-ingestion"})
+              req=Request(url,headers={"Authorization":"Bearer "+os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
+              with urlopen(req,timeout=20) as response:
+                  return json.loads(response.read().decode())["value"]
+          token=issue_token()
+          if not token or len(token)>8192:
+              raise SystemExit("GitHub OIDC token missing or invalid length")
+          print("::add-mask::"+token)
+          with open(os.environ["GITHUB_ENV"],"a",encoding="utf-8") as env:
+              env.write("MARKETINTEL_GITHUB_OIDC_TOKEN="+token+"\n")
+          print("OIDC identity acquired; token value masked and not logged.")
+          PY
+      - name: Verify OIDC trust, Oregon database and schema before enabling ingestion
         id: gate
         shell: bash
         run: |
-          if [ -z "$MARKETINTEL_API_TOKEN" ]; then
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            mkdir -p artifacts
-            printf '{"status":"BLOCKED_MISSING_GITHUB_ACTIONS_SECRET","reason":"Repository secret MARKETINTEL_API_TOKEN is not configured; no ingest attempted."}\n' > artifacts/nse_history_backfill.json
-            echo "::warning::Repository secret MARKETINTEL_API_TOKEN is not configured; no ingest was attempted."
-          else
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          fi
+          python - <<'PY'
+          import json, os, urllib.error, urllib.request
+          base=os.environ["MARKETINTEL_API_BASE_URL"].rstrip("/")
+          def issue_token():
+              base=os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+              url=base+("&" if "?" in base else "?")+urlencode({"audience":"marketintel-nse-ingestion"})
+              req=urllib.request.Request(url,headers={"Authorization":"Bearer "+os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
+              with urllib.request.urlopen(req,timeout=20) as response:
+                  value=json.loads(response.read().decode())["value"]
+              print("::add-mask::"+value)
+              return value
+          def get(path, auth=False, attempts=12):
+              headers={"Accept":"application/json"}
+              if auth: headers["Authorization"]="Bearer "+issue_token()
+              last=None
+              for attempt in range(attempts):
+                  try:
+                      req=urllib.request.Request(base+path,headers=headers)
+                      with urllib.request.urlopen(req,timeout=35) as r:
+                          return json.loads(r.read().decode())
+                  except urllib.error.HTTPError as exc:
+                      if exc.code not in (401,503) or attempt+1==attempts: raise
+                      last=exc
+                  except Exception as exc:
+                      last=exc
+                      if attempt+1==attempts: raise
+                  import time; time.sleep(10)
+              raise RuntimeError(f"preflight failed after bounded retries: {type(last).__name__}")
+          out={"status":"BLOCKED","reason":None}
+          try:
+              admin=get("/api/admin/development-logbook?limit=1",auth=True)
+              if not isinstance(admin,dict) or "items" not in admin:
+                  raise RuntimeError("OIDC admin preflight returned an unexpected payload")
+              ready=get("/api/system/readiness")
+              db=ready.get("checks",{}).get("persistent_database",{})
+              details=db.get("details",{})
+              version=int(details.get("migration_version",0))
+              region=details.get("provider_region",{}).get("region")
+              rights_approved=os.environ.get("MARKETINTEL_NSE_DATA_RIGHTS_APPROVED","false").lower()=="true"
+              out.update({"database_status":db.get("status"),"database_region":region,"migration_version":version,"data_rights_approved":rights_approved})
+              if not rights_approved:
+                  out["reason"]="BLOCKED_DATA_RIGHTS_REVIEW"
+              elif db.get("status")!="CONNECTED" or region!="oregon" or details.get("schema_ready") is not True:
+                  out["reason"]="BLOCKED_DATABASE_READINESS_OR_REGION"
+              elif version<4:
+                  out["reason"]="BLOCKED_SCHEMA_V4_REQUIRED"
+              else:
+                  confirmed=os.environ.get("CONFIRM_INGESTION","false").lower()=="true"
+                  scheduled=os.environ.get("GITHUB_EVENT_NAME")=="schedule" and os.environ.get("MARKETINTEL_NSE_DAILY_INGEST_ENABLED","false").lower()=="true"
+                  if confirmed or scheduled:
+                      out.update({"status":"ENABLED","reason":"SCHEMA_AND_OPERATOR_GATE_PASS"})
+                  else:
+                      out["reason"]="BLOCKED_AWAITING_EXPLICIT_INGESTION_CONFIRMATION"
+          except Exception as exc:
+              out["reason"]="BLOCKED_PREFLIGHT_"+type(exc).__name__
+              out["diagnostic"]=str(exc)[:200]
+          import pathlib
+          pathlib.Path("artifacts").mkdir(exist_ok=True)
+          pathlib.Path("artifacts/nse_history_backfill.json").write_text(json.dumps(out,indent=2),encoding="utf-8")
+          if out["status"]=="ENABLED":
+              print("Production ingestion gate passed.")
+              with open(os.environ["GITHUB_OUTPUT"],"a") as f: f.write("enabled=true\n")
+          else:
+              print(json.dumps(out,sort_keys=True))
+              with open(os.environ["GITHUB_OUTPUT"],"a") as f: f.write("enabled=false\n")
+          PY
       - name: Run bounded official NSE backfill
         if: steps.gate.outputs.enabled == 'true'
         run: python ops/ingest_nse_history_via_api.py
