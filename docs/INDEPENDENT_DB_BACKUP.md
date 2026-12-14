@@ -6,6 +6,7 @@ This is a manual-only, read-only production export followed by an isolated Postg
 
 It uses:
 - Direct Neon Oregon PostgreSQL connection (not the pooled endpoint).
+- PostgreSQL 16 client binaries pinned to match the PostgreSQL 16.16 source and restore target.
 - `pg_dump` custom-format export.
 - SHA-256 of the plaintext dump and verification after decryption.
 - `age` public-key encryption.
