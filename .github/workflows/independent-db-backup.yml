@@ -38,11 +38,13 @@ jobs:
           job=doc["jobs"]["backup-restore"]
           assert "workflow_dispatch" in job["if"] and "confirm_backup" in job["if"]
           steps=job["steps"]
+          workflow_text=Path(".github/workflows/independent-db-backup.yml").read_text()
           assert any("pg_dump" in str(step) and "age" in str(step) for step in steps)
           assert any("pg_restore" in str(step) for step in steps)
           assert any("gh release create" in str(step) for step in steps)
-          assert not any("MARKETINTEL_DATABASE_URL" in str(step) and "echo" in str(step) for step in steps)
-          print("Backup workflow is manual-only, default-disabled, encrypted and restore-tested.")
+          assert 'echo "$MARKETINTEL_DATABASE_URL"' not in workflow_text
+          assert "print(dsn)" not in workflow_text
+          print("Backup workflow is manual-only, default-disabled, encrypted and restore-tested; connection strings are not printed.")
           PY
   backup-restore:
     if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.confirm_backup == 'true' }}
