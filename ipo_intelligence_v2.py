@@ -5,7 +5,7 @@ It accepts source-attributed observations, computes transparent diagnostics and
 fails closed when rights, provenance or calibration are missing.
 """
 from __future__ import annotations
-import json, math, os, sqlite3
+import json, math, os, sqlite3, re
 from datetime import datetime, timezone
 from statistics import median
 from urllib.parse import urlparse
@@ -29,10 +29,17 @@ class SourceObservation(BaseModel):
     excerpt:str=""
     @model_validator(mode="after")
     def timestamps(self):
+        factors={"business_quality","financial_quality","valuation","governance","issue_structure","demand_and_positioning","listing_gain_setup"}
+        source_types=PRIMARY|INDEPENDENT|{"MEDIA","OTHER"}
         if self.published_at.tzinfo is None or self.observed_at.tzinfo is None: raise ValueError("Evidence timestamps require timezone.")
         if self.published_at>self.observed_at or self.observed_at>NOW(): raise ValueError("Invalid evidence chronology.")
         if urlparse(self.url).scheme!="https": raise ValueError("Evidence must use HTTPS.")
         if self.rights_status not in {"PUBLIC_PERMITTED","LICENSED","PERSONAL_ONLY","PROHIBITED","UNKNOWN"}: raise ValueError("Invalid rights status.")
+        if self.source_type not in source_types: raise ValueError("Unsupported evidence source type.")
+        if self.factor not in factors: raise ValueError("Unsupported underwriting factor.")
+        if self.capture_status not in {"UNVERIFIED","CAPTURED","CLAIM_REVIEWED","REJECTED"}: raise ValueError("Unsupported evidence review status.")
+        if self.document_hash is not None and not re.fullmatch(r"[0-9a-fA-F]{64}",self.document_hash): raise ValueError("Document hash must be a SHA-256 hex digest.")
+        if self.capture_status=="CLAIM_REVIEWED" and not self.document_hash: raise ValueError("Claim-reviewed evidence requires a document hash.")
         return self
 
 class GMPObservation(BaseModel):
@@ -325,6 +332,9 @@ class DecisionRequest(BaseModel):
         factors={"business_quality","financial_quality","valuation","governance","issue_structure","demand_and_positioning","listing_gain_setup"}
         if set(self.scores)!=factors: raise ValueError("All seven underwriting factors must be supplied.")
         if any(not 0<=v<=5 for v in self.scores.values()): raise ValueError("Factor scores must be between 0 and 5.")
+        qib_fields=(self.qib_x is not None,self.qib_observed_at is not None,bool(self.qib_source_url))
+        if any(qib_fields) and not all(qib_fields):
+            raise ValueError("QIB multiple, timestamp and official source URL must be supplied together.")
         if self.qib_observed_at and (self.qib_observed_at.tzinfo is None or self.qib_observed_at>NOW()):
             raise ValueError("QIB timestamp must be timezone-aware and not future-dated.")
         if self.qib_source_url and (urlparse(self.qib_source_url).scheme!="https" or _host(self.qib_source_url) not in {"nseindia.com","bseindia.com"}):
@@ -339,10 +349,15 @@ def ipo_decision(req:DecisionRequest):
     lot_cost=req.issue_price_high*req.lot_size
     captured=[e for e in req.evidence if e.capture_status=="CLAIM_REVIEWED" and e.document_hash and e.rights_status in {"PUBLIC_PERMITTED","LICENSED"}]
     primary=[e for e in captured if e.source_type in PRIMARY]
+    primary_hosts={_host(e.url) for e in primary}
     independent_hosts={_host(e.url) for e in captured if e.source_type in INDEPENDENT}
+    covered_factors={e.factor for e in captured}
+    required_factors=set(req.scores)
     evidence_gaps=[]
     if not primary: evidence_gaps.append("No captured and claim-reviewed primary source.")
     if not independent_hosts: evidence_gaps.append("No captured and claim-reviewed independent source.")
+    if not (independent_hosts-primary_hosts): evidence_gaps.append("Independent evidence must come from a domain distinct from primary evidence.")
+    if required_factors-covered_factors: evidence_gaps.append("Missing claim-reviewed evidence for factors: "+", ".join(sorted(required_factors-covered_factors)))
     if any(e.capture_status!="CLAIM_REVIEWED" or e.rights_status not in {"PUBLIC_PERMITTED","LICENSED"} for e in req.evidence):
         evidence_gaps.append("One or more evidence items are unreviewed or lack permitted rights.")
     if req.critical_gaps: evidence_gaps.extend(req.critical_gaps)
