@@ -1,0 +1,95 @@
+name: PostgreSQL encrypted backup restore contract
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  restore-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: localtest
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -h localhost"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PostgreSQL client, age and psycopg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client age
+          python -m pip install --disable-pip-version-check "psycopg[binary]>=3.2,<4"
+      - name: Create synthetic append-only database and inventory
+        env:
+          PGPASSWORD: localtest
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          SOURCE_URL: postgresql://postgres:localtest@localhost:5432/source_db
+        run: |
+          set -euo pipefail
+          createdb source_db
+          psql "$SOURCE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE TABLE audit_events(id BIGINT PRIMARY KEY, details JSONB NOT NULL);
+          CREATE FUNCTION block_audit_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
+          BEGIN RAISE EXCEPTION 'append-only audit table'; END;
+          $$;
+          CREATE TRIGGER audit_events_append_only BEFORE UPDATE OR DELETE ON audit_events
+          FOR EACH ROW EXECUTE FUNCTION block_audit_mutation();
+          INSERT INTO audit_events VALUES (1,'{"event":"created"}'),(2,'{"event":"verified"}');
+          SQL
+          MARKETINTEL_DATABASE_URL="$SOURCE_URL" python ops/backup/verify_inventory.py --output "$RUNNER_TEMP/source-inventory.json"
+      - name: Encrypt, decrypt and restore into a second PostgreSQL database
+        env:
+          PGPASSWORD: localtest
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: postgres
+          SOURCE_URL: postgresql://postgres:localtest@localhost:5432/source_db
+          TARGET_URL: postgresql://postgres:localtest@localhost:5432/restore_db
+        run: |
+          set -euo pipefail
+          umask 077
+          age-keygen -o "$RUNNER_TEMP/age-identity.txt"
+          RECIPIENT=$(awk '/^# public key: /{print $4}' "$RUNNER_TEMP/age-identity.txt")
+          pg_dump --format=custom --no-owner --no-privileges --dbname="$SOURCE_URL" --file="$RUNNER_TEMP/source.dump"
+          sha256sum "$RUNNER_TEMP/source.dump" | awk '{print $1}' > "$RUNNER_TEMP/source.sha256"
+          age -r "$RECIPIENT" -o "$RUNNER_TEMP/source.dump.age" "$RUNNER_TEMP/source.dump"
+          age -d -i "$RUNNER_TEMP/age-identity.txt" -o "$RUNNER_TEMP/restore.dump" "$RUNNER_TEMP/source.dump.age"
+          sha256sum "$RUNNER_TEMP/restore.dump" | awk '{print $1}' > "$RUNNER_TEMP/restore.sha256"
+          cmp "$RUNNER_TEMP/source.sha256" "$RUNNER_TEMP/restore.sha256"
+          createdb restore_db
+          pg_restore --no-owner --no-privileges --exit-on-error --dbname="$TARGET_URL" "$RUNNER_TEMP/restore.dump"
+          MARKETINTEL_DATABASE_URL="$TARGET_URL" python ops/backup/verify_inventory.py --output "$RUNNER_TEMP/restore-inventory.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          a=json.loads(Path(os.environ["RUNNER_TEMP"]+"/source-inventory.json").read_text())
+          b=json.loads(Path(os.environ["RUNNER_TEMP"]+"/restore-inventory.json").read_text())
+          for key in ["table_rows","table_count","total_rows","trigger_count","index_count","constraint_count","extensions"]:
+              assert a[key]==b[key],(key,a[key],b[key])
+          print(json.dumps({"restore":"PASS","tables":a["table_count"],"rows":a["total_rows"],"triggers":a["trigger_count"]},sort_keys=True))
+          PY
+          if psql "$TARGET_URL" -v ON_ERROR_STOP=1 -c "UPDATE audit_events SET details='{}' WHERE id=1" >/dev/null 2>&1; then
+            echo "Restored append-only UPDATE guard did not fire"; exit 1
+          fi
+          if psql "$TARGET_URL" -v ON_ERROR_STOP=1 -c "DELETE FROM audit_events WHERE id=1" >/dev/null 2>&1; then
+            echo "Restored append-only DELETE guard did not fire"; exit 1
+          fi
+          echo "Encrypted round-trip, row/schema comparison and restored append-only guards PASS."
+      - name: Remove synthetic plaintext and key material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/age-identity.txt" "$RUNNER_TEMP/source.dump" "$RUNNER_TEMP/restore.dump" "$RUNNER_TEMP/source.dump.age" "$RUNNER_TEMP/source.sha256" "$RUNNER_TEMP/restore.sha256" "$RUNNER_TEMP/source-inventory.json" "$RUNNER_TEMP/restore-inventory.json"
