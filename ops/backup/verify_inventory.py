@@ -30,11 +30,16 @@ def inventory(dsn: str) -> dict:
             counts = {}
             owners = {}
             for schema, table in tables:
-                cur.execute(sql.SQL("SELECT count(*), pg_get_userbyid(c.relowner) FROM {}.{} t JOIN pg_class c ON c.oid = to_regclass(%s)").format(
+                cur.execute("""
+                    SELECT pg_get_userbyid(c.relowner)
+                    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+                    WHERE n.nspname=%s AND c.relname=%s
+                """, (schema, table))
+                owner = cur.fetchone()[0]
+                cur.execute(sql.SQL("SELECT count(*) FROM {}.{}").format(
                     sql.Identifier(schema), sql.Identifier(table)
-                ), (f"{schema}.{table}",))
-                count, owner = cur.fetchone()
-                counts[f"{schema}.{table}"] = int(count)
+                ))
+                counts[f"{schema}.{table}"] = int(cur.fetchone()[0])
                 owners[f"{schema}.{table}"] = owner
             cur.execute("""
                 SELECT count(*)
@@ -63,7 +68,7 @@ def inventory(dsn: str) -> dict:
             extensions = [row[0] for row in cur.fetchall()]
             cur.execute("""
                 SELECT rolname FROM pg_roles
-                WHERE rolname NOT LIKE 'pg_%%' AND rolname <> 'postgres'
+                WHERE rolname NOT LIKE 'pg_%' AND rolname <> 'postgres'
                 ORDER BY rolname
             """)
             role_names = [row[0] for row in cur.fetchall()]
