@@ -1,0 +1,47 @@
+name: MarketIntel TejHQ research data audit
+
+on:
+  push:
+    branches: [tejhq-data-audit-2026-12-14]
+    paths:
+      - ".github/workflows/tejhq-data-audit.yml"
+      - "ops/tejhq_data_audit.py"
+      - "docs/TEJHQ_DATA_SOURCE_REVIEW.md"
+      - "tests/test_tejhq_data_audit.py"
+  workflow_dispatch:
+    inputs:
+      confirm_research_use:
+        description: "Confirm this run is internal personal/research use only; no raw data redistribution"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: marketintel-tejhq-research-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    if: github.event_name == 'push' || inputs.confirm_research_use == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned free research dependencies
+        run: python -m pip install --disable-pip-version-check duckdb==1.4.1 requests==2.32.5
+      - name: Run pinned TejHQ data-quality audit
+        run: python ops/tejhq_data_audit.py --output-dir reports/tejhq-audit --cutoff 2026-11-11 --revision da5774afd590492578716554982c499fccd10a58
+      - name: Upload aggregate audit only (never raw Parquet)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tejhq-research-audit-${{ github.run_id }}
+          path: reports/tejhq-audit/
+          if-no-files-found: warn
+          retention-days: 7
