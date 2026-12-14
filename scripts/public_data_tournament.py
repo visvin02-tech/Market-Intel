@@ -359,7 +359,13 @@ def score_series(df, label, group, out_rows):
                     "note":"Expanding 2025+ holdout; horizon purge; costs not yet applied"
                 })
 
+def data_rights_approved():
+    return os.getenv("MARKETINTEL_NSE_DATA_RIGHTS_APPROVED", "false").lower() == "true"
+
+
 def main():
+    if not data_rights_approved():
+        raise SystemExit("BLOCKED_DATA_RIGHTS_REVIEW: source terms are not approved; no external data collection attempted.")
     ap=argparse.ArgumentParser()
     ap.add_argument("--start",default="2020-01-01")
     ap.add_argument("--end",default="2026-11-11")
