@@ -330,3 +330,10 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Neon read-only inventory: Oregon PostgreSQL 16.16, schema v3, development_logbook 22 rows; exchange bars/evidence tables exist but contain 0 rows; schema-v4 manifest table absent. No DB writes.
 - Owner dependency: GitHub Actions secret `MARKETINTEL_API_TOKEN` was previously confirmed missing. Owner must configure the existing authorised Render token under that exact repository secret name; never send it in chat. No ingestion attempted.
 - Independent encrypted backup/restore, schema v4, PIT-adjusted data, source rights, predictive edge and intelligence E2E remain BLOCKED. No secret, production deploy, DB mutation, paid service, broker order or trade. Outcome PARTIAL / RESEARCH ONLY / NO TRADE. See [remediation addendum](docs/addenda/2026-12-14-remediation-1024-ist.md).
+
+
+### Follow-up — bounded tournament run #71 forensic fix
+- Exact branch tournament run `49215858518` failed at compile stage because the first replacement of the advanced-model function left one unmatched closing brace in `scripts/marketintel_advanced_research.py`. This was a local implementation defect, not a dependency, data-source or provider failure.
+- Corrected the unmatched brace in commit `519c19ff3c174ff9ff47a1e94c3f1ecd3267b8fd`; also removed the remaining GARCH training-prevalence pseudo-probability and added valid/malformed FRED response tests plus exact holdout-period metadata in subsequent commits. Do not rerun run #71 unchanged; await exact latest-head CI.
+- CI run `49215858644` checked out the earlier pre-fix head and reported the same syntax defect in barriers 1–3; it is not evidence against the corrected head. Latest branch head after follow-up commits is recorded by PR #78. Exact latest-head test evidence remains pending.
+- Added an independent forecast-service smoke workflow to verify GET /health, GET /openapi.json route presence, and POST /decision returning the intentional 409 MODEL_DECISION_GATE_DISABLED. It has not yet produced a run result. The forecast service remains public and unauthenticated; no auth/network changes made.
