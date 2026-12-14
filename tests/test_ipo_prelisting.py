@@ -5,7 +5,7 @@ from main import app
 NOW = datetime.now(timezone.utc).isoformat()
 FACTORS = [
     "business_quality", "financial_quality", "valuation",
-    "governance", "issue_structure", "demand_and_positioning"
+    "governance", "issue_structure", "demand_and_positioning", "listing_gain_setup"
 ]
 
 def evidence():
@@ -72,3 +72,13 @@ def test_subscription_stage_must_match_ipo_stage():
     import pytest
     with pytest.raises(ValueError):
         PreListingRequest(**payload(stage="OPEN_FINAL", subscription=subscription))
+
+def test_unresolved_contrary_evidence_downgrades_apply():
+    result = assess_prelisting(PreListingRequest(**payload(unresolved_contrary_evidence=["Promoter pledge exposure remains unresolved"])))
+    assert result["recommendation"] == "APPLY SPECULATIVELY"
+
+def test_listing_gain_setup_is_a_required_scored_factor():
+    scores = {k: 4.0 for k in FACTORS}
+    scores.pop("listing_gain_setup")
+    result = assess_prelisting(PreListingRequest(**payload(scores=scores)))
+    assert result["recommendation"] == "INSUFFICIENT EVIDENCE"
