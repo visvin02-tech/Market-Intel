@@ -329,3 +329,8 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Updated the Actions workflow to request a short-lived OIDC token with audience `marketintel-nse-ingestion`; no long-lived secret is needed or exposed. Added bounded retries for Render deploy warm-up.
 - Updated ingestion script to accept the OIDC bearer and independently require Oregon PostgreSQL, schema_ready and migration v4 before any NSE POST. Workflow preflight also requires schema v4 and explicit `confirm_ingestion=true`; scheduled ingestion additionally requires an explicit repository variable. Push-triggered runs only preflight. Current production schema v3 therefore safely skips ingestion.
 - Added OIDC claim/route restriction tests and schema-v3 no-write test. Exact-head CI and post-deploy OIDC smoke remain pending; no production deployment, schema migration, data write, secret access or trade performed.
+
+
+### OIDC PR #79 test correction
+- Three-barrier CI run `49217009194` found the OIDC refresh test had not set `MARKETINTEL_GITHUB_OIDC_TOKEN` to match the initial bearer, so the production helper correctly treated the fixture as a non-OIDC API token and did not refresh it. This was a test setup defect, not an auth implementation failure.
+- Added the explicit fixture environment variable in commit `c1c5ea08e68a2ae7235e540459d1ae0ea73dadb9`; latest-head CI must now verify the refresh path.
