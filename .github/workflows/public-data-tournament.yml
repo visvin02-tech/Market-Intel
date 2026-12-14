@@ -1,6 +1,12 @@
 name: Public-source India market model tournament
 on:
   workflow_dispatch:
+    inputs:
+      source_rights_approved:
+        description: 'Confirm NSE source terms and permitted use were reviewed by the owner'
+        required: true
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -21,6 +27,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   collect-and-benchmark:
+    if: github.event_name == 'workflow_dispatch' && inputs.source_rights_approved == 'true' && vars.NSE_DATA_TERMS_APPROVED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
@@ -54,6 +61,7 @@ jobs:
 
   bounded-deep-models:
     needs: collect-and-benchmark
+    if: github.event_name == 'workflow_dispatch' && inputs.source_rights_approved == 'true' && vars.NSE_DATA_TERMS_APPROVED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     continue-on-error: true
