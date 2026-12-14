@@ -228,6 +228,7 @@ def assess_prelisting(req: PreListingRequest) -> dict:
         "primary_source_count": primary,
         "independent_source_count": independent,
         "linked_business_demand_assessment": demand_report,
+        "gmp_sentiment": gmp_report,
         "capital": {
             "capital_inr": req.capital_inr,
             "one_lot_cost_inr": round(lot_cost, 2),
