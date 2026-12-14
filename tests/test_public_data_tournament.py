@@ -71,3 +71,22 @@ def test_fred_http_failure_is_explicit(monkeypatch,tmp_path):
     diagnostics=[]
     result=tournament.download_fred(None,"DEXINUS","2025-01-01","2025-02-01",tmp_path,diagnostics)
     assert result.empty and diagnostics[0]["error_class"]=="RuntimeError"
+
+
+def test_fred_valid_series_is_reported_as_fetched(monkeypatch,tmp_path):
+    payload=b"DATE,DEXINUS\\n2025-01-02,83.1\\n2025-01-03,83.2\\n"
+    monkeypatch.setattr(tournament,"get_bytes",lambda *a,**k:payload)
+    diagnostics=[]
+    result=tournament.download_fred(None,"DEXINUS","2025-01-01","2025-02-01",tmp_path,diagnostics)
+    assert len(result)==2
+    assert diagnostics[0]["status"]=="FETCHED"
+    assert diagnostics[0]["rows"]==2
+
+
+def test_fred_malformed_series_is_reported_as_failure(monkeypatch,tmp_path):
+    payload=b"unexpected\\nnot-a-valid-series\\n"
+    monkeypatch.setattr(tournament,"get_bytes",lambda *a,**k:payload)
+    diagnostics=[]
+    result=tournament.download_fred(None,"DEXINUS","2025-01-01","2025-02-01",tmp_path,diagnostics)
+    assert result.empty
+    assert diagnostics[0]["status"]=="FAILED"
