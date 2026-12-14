@@ -67,6 +67,7 @@
 <label>Observed at<input id="ipoIndependentObserved" type="datetime-local"></label>
 <label>Supported factors (comma separated)<input id="ipoIndependentSupports" value="business_quality,financial_quality,valuation,governance,issue_structure,demand_and_positioning,listing_gain_setup"></label>
 </div>
+<label>Optional detailed business-demand assessment JSON<textarea id="ipoDemandAssessmentJson" placeholder="Paste the complete /api/ipo/demand-assessment request JSON to have the demand engine calculate the demand factor; leave blank to use the analyst score above."></textarea></label>
 <h3>Subscription snapshot (optional before subscription begins)</h3><div class="fields">
 <label>QIB subscription multiple ×<input id="ipoQib" type="number" min="0" step="0.01" placeholder="Leave blank if unavailable"></label>
 <label>Subscription observed at<input id="ipoQibObserved" type="datetime-local"></label>
@@ -100,6 +101,8 @@ async function runIpoPrelisting(){
  const subscription=val('ipoQib')!==''?{stage:({OPEN_DAY1:'DAY1',OPEN_DAY2:'DAY2',OPEN_FINAL:'FINAL'})[val('ipoStage')],qib_x:Number(val('ipoQib')),observed_at:stamp('ipoQibObserved'),source_url:val('ipoQibUrl')}:null;
  if(subscription && !subscription.stage){document.getElementById('ipoStatus').textContent='Choose Day 1, Day 2 or final day when entering a QIB snapshot.';return}
  const payload={company:val('ipoCompany'),stage:val('ipoStage'),issue_price_low:Number(val('ipoLow')),issue_price_high:Number(val('ipoHigh')),lot_size:Number(val('ipoLot')),capital_inr:Number(val('ipoCapital')),scores:{business_quality:Number(val('ipoBusiness')),financial_quality:Number(val('ipoFinancial')),valuation:Number(val('ipoValuation')),governance:Number(val('ipoGovernance')),issue_structure:Number(val('ipoStructure')),demand_and_positioning:Number(val('ipoDemand')),listing_gain_setup:Number(val('ipoListingSetup'))},evidence,subscription,critical_gaps:list('ipoGaps'),contrary_evidence:list('ipoContrary'),unresolved_contrary_evidence:list('ipoUnresolvedContrary')};
+ const demandJson=val('ipoDemandAssessmentJson').trim();
+ if(demandJson){try{payload.demand_assessment=JSON.parse(demandJson)}catch(e){document.getElementById('ipoStatus').textContent='Business-demand JSON is invalid: '+e.message;return}}
  document.getElementById('ipoStatus').textContent='Evaluating pre-listing evidence…';
  try{const r=await fetch('/api/ipo/prelisting-recommendation',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+val('token')},body:JSON.stringify(payload)});const d=await r.json();document.getElementById('ipoStatus').textContent='HTTP '+r.status+' • '+(d.recommendation||d.detail||'Response received');document.getElementById('ipoResult').textContent=JSON.stringify(d,null,2)}catch(e){document.getElementById('ipoStatus').textContent='Request failed: '+e.message}
 }
