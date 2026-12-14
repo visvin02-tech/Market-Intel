@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       source_rights_approved:
-        description: 'Confirm NSE source terms and permitted use were reviewed by the owner'
+        description: 'Confirm written authorization for automated NSE data access and permitted use was reviewed'
         required: true
         type: boolean
         default: false
@@ -27,7 +27,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   collect-and-benchmark:
-    if: github.event_name == 'workflow_dispatch' && inputs.source_rights_approved == 'true' && vars.NSE_DATA_TERMS_APPROVED == 'true'
+    if: github.event_name == 'workflow_dispatch' && inputs.source_rights_approved == 'true' && vars.NSE_DATA_AUTOMATION_AUTHORIZED == 'true' && vars.NSE_DATA_AUTHORIZATION_REFERENCE != ''
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
@@ -61,7 +61,7 @@ jobs:
 
   bounded-deep-models:
     needs: collect-and-benchmark
-    if: github.event_name == 'workflow_dispatch' && inputs.source_rights_approved == 'true' && vars.NSE_DATA_TERMS_APPROVED == 'true'
+    if: github.event_name == 'workflow_dispatch' && inputs.source_rights_approved == 'true' && vars.NSE_DATA_AUTOMATION_AUTHORIZED == 'true' && vars.NSE_DATA_AUTHORIZATION_REFERENCE != ''
     runs-on: ubuntu-latest
     timeout-minutes: 150
     continue-on-error: true
