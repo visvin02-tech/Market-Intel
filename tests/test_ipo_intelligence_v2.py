@@ -103,8 +103,11 @@ def test_decision_engine_requires_claim_reviewed_permitted_evidence():
 def test_qib_snapshot_requires_official_source_and_timestamp_together():
     from ipo_intelligence_v2 import DecisionRequest, SourceObservation
     now=datetime.now(timezone.utc)
-    evidence=[SourceObservation(claim="Issuer source evidence",url="https://nseindia.com/rhp",source_type="ISSUER_RHP",
-      published_at=now-timedelta(days=1),observed_at=now,factor="business_quality")]
+    evidence=[
+      SourceObservation(claim="Issuer source evidence",url="https://nseindia.com/rhp",source_type="ISSUER_RHP",
+        published_at=now-timedelta(days=1),observed_at=now,factor="business_quality"),
+      SourceObservation(claim="Independent source evidence",url="https://crisil.com/rating",source_type="CREDIT_RATING",
+        published_at=now-timedelta(days=1),observed_at=now,factor="financial_quality")]
     with pytest.raises(ValueError,match="must be supplied together"):
       DecisionRequest(company="Demo",stage="OPEN_DAY1",issue_price_high=100,lot_size=100,capital_inr=15000,
         scores={k:4 for k in ["business_quality","financial_quality","valuation","governance","issue_structure","demand_and_positioning","listing_gain_setup"]},
