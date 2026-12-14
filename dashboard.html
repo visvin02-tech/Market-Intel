@@ -72,6 +72,7 @@
 <label>Subscription observed at<input id="ipoQibObserved" type="datetime-local"></label>
 <label>Official NSE/BSE subscription URL<input id="ipoQibUrl" type="url" placeholder="https://www.nseindia.com/..."></label>
 </div>
+<div class="fields"><label>Critical unresolved gaps (comma separated)<input id="ipoGaps" placeholder="Leave blank only if all critical checks are resolved"></label><label>Contrary evidence (comma separated)<input id="ipoContrary" placeholder="Disconfirming evidence already considered"></label><label>Unresolved contrary evidence (comma separated)<input id="ipoUnresolvedContrary" placeholder="Unresolved items downgrade APPLY to speculative"></label></div>
 <button class="btn" onclick="runIpoPrelisting()">Generate IPO recommendation</button>
 <p id="ipoStatus" class="meta"></p><pre id="ipoResult" class="result">IPO recommendation will appear here. Scores and source classifications are analyst inputs and are not independently verified by the form.</pre>
 </section>
@@ -98,7 +99,7 @@ async function runIpoPrelisting(){
  ];
  const subscription=val('ipoQib')!==''?{stage:({OPEN_DAY1:'DAY1',OPEN_DAY2:'DAY2',OPEN_FINAL:'FINAL'})[val('ipoStage')],qib_x:Number(val('ipoQib')),observed_at:stamp('ipoQibObserved'),source_url:val('ipoQibUrl')}:null;
  if(subscription && !subscription.stage){document.getElementById('ipoStatus').textContent='Choose Day 1, Day 2 or final day when entering a QIB snapshot.';return}
- const payload={company:val('ipoCompany'),stage:val('ipoStage'),issue_price_low:Number(val('ipoLow')),issue_price_high:Number(val('ipoHigh')),lot_size:Number(val('ipoLot')),capital_inr:Number(val('ipoCapital')),scores:{business_quality:Number(val('ipoBusiness')),financial_quality:Number(val('ipoFinancial')),valuation:Number(val('ipoValuation')),governance:Number(val('ipoGovernance')),issue_structure:Number(val('ipoStructure')),demand_and_positioning:Number(val('ipoDemand')),listing_gain_setup:Number(val('ipoListingSetup'))},evidence,subscription};
+ const payload={company:val('ipoCompany'),stage:val('ipoStage'),issue_price_low:Number(val('ipoLow')),issue_price_high:Number(val('ipoHigh')),lot_size:Number(val('ipoLot')),capital_inr:Number(val('ipoCapital')),scores:{business_quality:Number(val('ipoBusiness')),financial_quality:Number(val('ipoFinancial')),valuation:Number(val('ipoValuation')),governance:Number(val('ipoGovernance')),issue_structure:Number(val('ipoStructure')),demand_and_positioning:Number(val('ipoDemand')),listing_gain_setup:Number(val('ipoListingSetup'))},evidence,subscription,critical_gaps:list('ipoGaps'),contrary_evidence:list('ipoContrary'),unresolved_contrary_evidence:list('ipoUnresolvedContrary')};
  document.getElementById('ipoStatus').textContent='Evaluating pre-listing evidence…';
  try{const r=await fetch('/api/ipo/prelisting-recommendation',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+val('token')},body:JSON.stringify(payload)});const d=await r.json();document.getElementById('ipoStatus').textContent='HTTP '+r.status+' • '+(d.recommendation||d.detail||'Response received');document.getElementById('ipoResult').textContent=JSON.stringify(d,null,2)}catch(e){document.getElementById('ipoStatus').textContent='Request failed: '+e.message}
 }
