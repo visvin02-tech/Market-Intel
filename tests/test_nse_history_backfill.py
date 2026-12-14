@@ -4,7 +4,8 @@ import ops.ingest_nse_history_via_api as ingest
 from ops.ingest_nse_history_via_api import choose_window, run_backfill
 
 
-def test_backfill_uses_bounded_windows_and_logs_to_database():
+def test_backfill_uses_bounded_windows_and_logs_to_database(monkeypatch):
+    monkeypatch.setenv('MARKETINTEL_NSE_DATA_RIGHTS_APPROVED','true')
     calls = []
 
     def fake_request(method, url, token, payload=None, timeout=600):
@@ -66,7 +67,8 @@ def test_backfill_requires_token_before_any_api_call():
     assert calls == []
 
 
-def test_ingestion_fails_if_database_is_not_durable_postgres_or_bars_missing():
+def test_ingestion_fails_if_database_is_not_durable_postgres_or_bars_missing(monkeypatch):
+    monkeypatch.setenv('MARKETINTEL_NSE_DATA_RIGHTS_APPROVED','true')
     calls = []
     def fake_request(method, url, token, payload=None, timeout=600):
         calls.append((method, url, payload))
@@ -94,7 +96,8 @@ def test_ingestion_fails_if_database_is_not_durable_postgres_or_bars_missing():
                    for _, url, _ in calls)
 
 
-def test_backfill_blocks_before_any_ingest_when_schema_is_below_v4():
+def test_backfill_blocks_before_any_ingest_when_schema_is_below_v4(monkeypatch):
+    monkeypatch.setenv('MARKETINTEL_NSE_DATA_RIGHTS_APPROVED','true')
     calls=[]
     def fake_request(method,url,token,payload=None,timeout=600):
         calls.append((method,url,payload))
@@ -131,3 +134,18 @@ def test_oidc_bearer_is_refreshed_without_logging_token(monkeypatch):
     assert result=={"status":"ok"}
     assert seen[0][0]=="refresh"
     assert seen[1]==("api","Bearer new.header.signature")
+
+
+def test_backfill_blocks_without_data_rights_approval_before_any_api_call(monkeypatch):
+    monkeypatch.delenv("MARKETINTEL_NSE_DATA_RIGHTS_APPROVED",raising=False)
+    calls=[]
+    def fake_request(*args,**kwargs):
+        calls.append(args)
+        raise AssertionError("No API call is allowed before data-rights approval")
+    try:
+        run_backfill(date(2026,1,1),date(2026,1,31),"backfill","https://example.invalid","test-token",requester=fake_request)
+    except RuntimeError as exc:
+        assert "data-rights review is not approved" in str(exc)
+    else:
+        raise AssertionError("Missing data-rights approval must fail closed")
+    assert calls==[]
