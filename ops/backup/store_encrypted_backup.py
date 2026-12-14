@@ -76,51 +76,52 @@ def store_encrypted_backup(ciphertext_path: Path, manifest_path: Path, manifest_
 
     import psycopg
 
-    ddl = """
-    CREATE SCHEMA IF NOT EXISTS backup_store;
-    CREATE TABLE IF NOT EXISTS backup_store.encrypted_backups (
-      backup_id TEXT PRIMARY KEY,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-      source_project_id TEXT NOT NULL,
-      source_branch_id TEXT NOT NULL,
-      source_database_name TEXT NOT NULL,
-      destination_project_id TEXT NOT NULL,
-      destination_branch_id TEXT NOT NULL,
-      schema_version INTEGER NOT NULL,
-      plaintext_sha256 TEXT NOT NULL,
-      ciphertext_sha256 TEXT NOT NULL,
-      manifest_ciphertext_sha256 TEXT NOT NULL,
-      ciphertext_bytes BIGINT NOT NULL,
-      manifest_ciphertext_bytes BIGINT NOT NULL,
-      ciphertext BYTEA NOT NULL,
-      manifest_ciphertext BYTEA NOT NULL,
-      CHECK (octet_length(ciphertext) = ciphertext_bytes),
-      CHECK (octet_length(manifest_ciphertext) = manifest_ciphertext_bytes)
-    );
-    CREATE OR REPLACE FUNCTION backup_store.reject_mutation()
-    RETURNS trigger LANGUAGE plpgsql AS $$
-    BEGIN
-      RAISE EXCEPTION 'encrypted backup records are append-only';
-    END;
-    $$;
-    DO $$
-    BEGIN
-      IF NOT EXISTS (
-        SELECT 1 FROM pg_trigger
-        WHERE tgname = 'encrypted_backups_no_update_delete'
-          AND NOT tgisinternal
-      ) THEN
-        CREATE TRIGGER encrypted_backups_no_update_delete
-        BEFORE UPDATE OR DELETE ON backup_store.encrypted_backups
-        FOR EACH ROW EXECUTE FUNCTION backup_store.reject_mutation();
-      END IF;
-    END;
-    $$;
-    """
+    ddl_statements = [
+        "CREATE SCHEMA IF NOT EXISTS backup_store",
+        """CREATE TABLE IF NOT EXISTS backup_store.encrypted_backups (
+          backup_id TEXT PRIMARY KEY,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          source_project_id TEXT NOT NULL,
+          source_branch_id TEXT NOT NULL,
+          source_database_name TEXT NOT NULL,
+          destination_project_id TEXT NOT NULL,
+          destination_branch_id TEXT NOT NULL,
+          schema_version INTEGER NOT NULL,
+          plaintext_sha256 TEXT NOT NULL,
+          ciphertext_sha256 TEXT NOT NULL,
+          manifest_ciphertext_sha256 TEXT NOT NULL,
+          ciphertext_bytes BIGINT NOT NULL,
+          manifest_ciphertext_bytes BIGINT NOT NULL,
+          ciphertext BYTEA NOT NULL,
+          manifest_ciphertext BYTEA NOT NULL,
+          CHECK (octet_length(ciphertext) = ciphertext_bytes),
+          CHECK (octet_length(manifest_ciphertext) = manifest_ciphertext_bytes)
+        )""",
+        """CREATE OR REPLACE FUNCTION backup_store.reject_mutation()
+        RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          RAISE EXCEPTION 'encrypted backup records are append-only';
+        END;
+        $$""",
+        """DO $$
+        BEGIN
+          IF NOT EXISTS (
+            SELECT 1 FROM pg_trigger
+            WHERE tgname = 'encrypted_backups_no_update_delete'
+              AND NOT tgisinternal
+          ) THEN
+            CREATE TRIGGER encrypted_backups_no_update_delete
+            BEFORE UPDATE OR DELETE ON backup_store.encrypted_backups
+            FOR EACH ROW EXECUTE FUNCTION backup_store.reject_mutation();
+          END IF;
+        END;
+        $$"""
+    ]
 
     with psycopg.connect(dsn, connect_timeout=20) as conn:
         with conn.cursor() as cur:
-            cur.execute(ddl)
+            for statement in ddl_statements:
+                cur.execute(statement)
             cur.execute("SELECT pg_database_size(current_database())")
             current_size = int(cur.fetchone()[0])
             projected = current_size + len(ciphertext) + len(manifest_ciphertext)
