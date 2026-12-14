@@ -335,14 +335,14 @@ def score_series(df, label, group, out_rows):
                             fc=fit.forecast(horizon=horizon,reindex=False)
                             mu=float(fc.mean.iloc[-1].sum())/100.0
                             pred=np.repeat(float(np.expm1(mu)),len(test_idx))
-                            p_up=np.repeat(float(np.mean(ytr>0)),len(test_idx))
+                            p_up=None
                         else:
                             from statsmodels.tsa.ar_model import AutoReg
                             r = np.log(train.close).diff().dropna()
                             ar = AutoReg(r, lags=1, old_names=False).fit()
                             step = ar.predict(start=len(r), end=len(r)+horizon-1, dynamic=True)
                             pred = np.repeat(float(np.expm1(np.sum(step))), len(test_idx))
-                            p_up = np.repeat(float(np.mean(ytr>0)), len(test_idx))
+                            p_up = None
                         preds.extend(np.asarray(pred).tolist())
                         actuals.extend(yte.tolist())
                         if p_up is not None:
