@@ -61,8 +61,17 @@ jobs:
               raise SystemExit("Age identity/recipient format invalid; values are not printed.")
           print("Required credentials are present; direct Oregon endpoint and age key formats verified.")
           PY
-      - name: Read-only source inventory
-        run: python ops/backup/verify_inventory.py --dsn-env MARKETINTEL_DATABASE_URL --output "$RUNNER_TEMP/source-inventory.json"
+      - name: Read-only source inventory and identity verification
+        run: |
+          python ops/backup/verify_inventory.py --dsn-env MARKETINTEL_DATABASE_URL --output "$RUNNER_TEMP/source-inventory.json"
+          python - <<'PY'
+          import json, os
+          with open(os.environ["RUNNER_TEMP"]+"/source-inventory.json") as f:
+              source=json.load(f)
+          if source.get("database")!="marketintel" or not source.get("server_version","").startswith("16.") or source.get("current_user")!="marketintel_app":
+              raise SystemExit("Connected database name/version/role did not match the production MarketIntel PostgreSQL identity; values are not printed.")
+          print("Database name, PostgreSQL major version and application role verified.")
+          PY
       - name: Export, checksum and encrypt production database
         shell: bash
         run: |
@@ -70,7 +79,7 @@ jobs:
           set +x
           umask 077
           export PGDATABASE="$MARKETINTEL_DATABASE_URL"
-          pg_dump --format=custom --no-owner --no-privileges --file="$RUNNER_TEMP/marketintel.dump"
+          pg_dump --format=custom --file="$RUNNER_TEMP/marketintel.dump"
           SIZE=$(stat -c%s "$RUNNER_TEMP/marketintel.dump")
           if [ "$SIZE" -ge 2147483648 ]; then
             echo "Backup exceeds GitHub release asset 2 GiB per-file limit; stopping."
@@ -94,14 +103,15 @@ jobs:
           PGDATABASE: postgres
         run: |
           set -euo pipefail
-          pg_restore --no-owner --no-privileges --exit-on-error --clean --if-exists --dbname="$MARKETINTEL_RESTORE_URL" "$RUNNER_TEMP/restore.dump"
+          python ops/backup/prepare_restore_roles.py --inventory "$RUNNER_TEMP/source-inventory.json" --dsn-env MARKETINTEL_RESTORE_URL
+          pg_restore --exit-on-error --clean --if-exists --dbname="$MARKETINTEL_RESTORE_URL" "$RUNNER_TEMP/restore.dump"
           python ops/backup/verify_inventory.py --dsn-env MARKETINTEL_RESTORE_URL --output "$RUNNER_TEMP/restore-inventory.json"
           python - <<'PY'
           import json, os
           from pathlib import Path
           src=json.loads(Path(os.environ["RUNNER_TEMP"]+"/source-inventory.json").read_text())
           dst=json.loads(Path(os.environ["RUNNER_TEMP"]+"/restore-inventory.json").read_text())
-          keys=["table_rows","table_count","total_rows","trigger_count","index_count","constraint_count","extensions","migration_version"]
+          keys=["table_rows","table_owners","role_names","table_count","total_rows","trigger_count","index_count","constraint_count","extensions","sequence_count","view_count","function_count","default_acl_count","object_acl_count","migration_version"]
           diffs={k:{"source":src.get(k),"restored":dst.get(k)} for k in keys if src.get(k)!=dst.get(k)}
           if diffs:
               raise SystemExit("Restore comparison failed: "+json.dumps(diffs,sort_keys=True))
