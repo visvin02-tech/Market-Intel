@@ -1,4 +1,4 @@
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone, timedelta, timedelta
 import pytest
 from ipo_intelligence_v2 import GmpObservation, GmpRequest, Scenario, ScenarioRequest, gmp_sentiment, scenario_economics, calibration_metrics, IssueTerms
 
@@ -52,7 +52,7 @@ def test_financial_metrics_calculate_cash_conversion_and_peer_multiples():
 def test_walk_forward_rejects_time_leakage():
     from ipo_intelligence_v2 import walk_forward_validation
     now=datetime.now(timezone.utc)
-    rows=[{"probability":.7,"outcome":1,"decision_at":(now-timedelta(days=2)).isoformat(),
+    rows=[{"probability":.7,"outcome":1,"decision_at":(now-timedelta(days=4)).isoformat(),
            "outcome_at":(now-timedelta(days=1)).isoformat(),"model_version":"v1"} for _ in range(30)]
     with pytest.raises(Exception):
       walk_forward_validation({"observations":rows,"train_end":(now-timedelta(days=4)).isoformat(),
