@@ -16,12 +16,13 @@ from pydantic import BaseModel, Field, model_validator
 router = APIRouter(prefix="/api/ipo", tags=["IPO Pre-Listing Recommendation"])
 
 WEIGHTS = {
-    "business_quality": 20,
-    "financial_quality": 20,
+    "business_quality": 15,
+    "financial_quality": 15,
     "valuation": 20,
     "governance": 15,
-    "issue_structure": 15,
+    "issue_structure": 10,
     "demand_and_positioning": 10,
+    "listing_gain_setup": 15,
 }
 TOTAL_WEIGHT = sum(WEIGHTS.values())
 PRIMARY_CLASSES = {"ISSUER_RHP", "EXCHANGE", "REGULATOR", "AUDITED_FINANCIALS"}
@@ -83,6 +84,7 @@ class PreListingRequest(BaseModel):
     subscription: SubscriptionSnapshot | None = None
     critical_gaps: list[str] = Field(default_factory=list)
     contrary_evidence: list[str] = Field(default_factory=list)
+    unresolved_contrary_evidence: list[str] = Field(default_factory=list)
     listing_scenarios_pct: dict[str, float] = Field(default_factory=dict)
     as_of: str = ""
 
@@ -126,6 +128,8 @@ def assess_prelisting(req: PreListingRequest) -> dict:
         factor for factor in ("financial_quality", "valuation", "governance")
         if present.get(factor, 5) < 2.0
     ]
+    if present.get("listing_gain_setup", 5) < 2.0:
+        hard_weaknesses.append("listing_gain_setup")
 
     qib = req.subscription.qib_x if req.subscription else None
     qib_fresh = False
@@ -171,6 +175,9 @@ def assess_prelisting(req: PreListingRequest) -> dict:
             reason += " QIB demand is below 1.0x; institutional confirmation is weak."
     elif recommendation == "APPLY" and req.stage in {"UPCOMING", "OPEN_PRE_SUBSCRIPTION", "CLOSED_PRELISTING"}:
         reason += " QIB subscription is not required at this stage; reassess when the official subscription window data becomes available."
+    if recommendation == "APPLY" and req.unresolved_contrary_evidence:
+        recommendation = "APPLY SPECULATIVELY"
+        reason += " Unresolved contrary evidence remains; the stronger APPLY verdict is withheld until these points are reconciled."
 
     scenario_returns = {}
     for label, pct in req.listing_scenarios_pct.items():
@@ -209,6 +216,7 @@ def assess_prelisting(req: PreListingRequest) -> dict:
         "reason": reason,
         "critical_gaps": req.critical_gaps,
         "contrary_evidence": req.contrary_evidence,
+        "unresolved_contrary_evidence": req.unresolved_contrary_evidence,
         "factor_scores": present,
         "policy": {
             "live_market_price_required": False,
