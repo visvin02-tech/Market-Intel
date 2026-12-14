@@ -1,5 +1,6 @@
 from datetime import date
 
+import ops.ingest_nse_history_via_api as ingest
 from ops.ingest_nse_history_via_api import choose_window, run_backfill
 
 
@@ -109,3 +110,23 @@ def test_backfill_blocks_before_any_ingest_when_schema_is_below_v4():
     else:
         raise AssertionError("Schema v3 must block ingestion")
     assert not any(url.endswith("/api/exchange-intelligence/ingest/nse-history") for _,url,_ in calls)
+
+
+def test_oidc_bearer_is_refreshed_without_logging_token(monkeypatch):
+    import io, json
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_URL","https://token.actions.githubusercontent.com/token")
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN","request-secret")
+    ingest._OIDC_TOKEN_CACHE.update({"token":"","exp":0})
+    seen=[]
+    def fake_urlopen(req,timeout=0):
+        url=req.full_url
+        if "token.actions.githubusercontent.com" in url:
+            seen.append(("refresh",req.get_header("Authorization")))
+            return io.BytesIO(json.dumps({"value":"new.header.signature"}).encode())
+        seen.append(("api",req.get_header("Authorization")))
+        return io.BytesIO(b'{"status":"ok"}')
+    monkeypatch.setattr(ingest,"urlopen",fake_urlopen)
+    result=ingest.request_json("GET","https://marketintel.example/api/health","old.header.signature")
+    assert result=={"status":"ok"}
+    assert seen[0][0]=="refresh"
+    assert seen[1]==("api","Bearer new.header.signature")
