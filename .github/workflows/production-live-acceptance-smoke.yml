@@ -26,7 +26,7 @@ jobs:
       - name: Verify current Render deployment and fail-closed production routes
         env:
           MARKETINTEL_BASE_URL: https://marketintel-v12-o4qc.onrender.com
-          EXPECTED_APP_SHA: f350e25abaffcb0dd7bf6b845a8e4cf438c0e5d0
+          EXPECTED_APP_SHA: 8cb3cd113dd94df99a8ac8cf12649f8c6135974d
         run: |
           python - <<'PY'
           import json, os, time, urllib.error, urllib.request
