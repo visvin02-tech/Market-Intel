@@ -30,7 +30,9 @@ def run_diagnostics() -> dict:
     add("subscription_snapshot_coherence", "GAP",
         "The current request accepts a single caller-supplied exchange URL and timestamp; it does not independently fetch NSE and BSE, compare exchange snapshots, or prove all category values share one capture time.",
         "Add exchange adapters, same-stage/time cohort validation, source disagreement detection and stale-data fail-closed behaviour.")
-    add("gmp_separate_sentiment_model", "PASS",\n        "Separate module computes latest-per-host median GMP, source count, freshness, price-cohort comparability and dispersion; it never upgrades APPLY. Source fetching/authenticity and outcome calibration remain external gaps.")\n    add("historical_listing_calibration", "GAP",
+    add("gmp_separate_sentiment_model", "PASS",
+        "Separate module computes latest-per-host median GMP, source count, freshness, price-cohort comparability and dispersion; it never upgrades APPLY. Source fetching/authenticity and outcome calibration remain external gaps.")
+    add("historical_listing_calibration", "GAP",
         "No validated leakage-free IPO cohort calibration is attached to this endpoint; listing scenarios are analyst inputs, not probabilities.",
         "Build a survivorship-aware historical IPO dataset and out-of-sample calibration with fees, listing price and benchmark-relative outcomes.")
     add("duplicate_decision_contracts", "GAP",
