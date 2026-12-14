@@ -389,3 +389,8 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Pinned both backup workflows to the official PostgreSQL Global Development Group `postgresql-client-16` package and added a major-version assertion. Updated the synthetic contract to preserve object owners/ACLs using role stubs; no production database was accessed.
 - The backup workflow's static test initially flagged a harmless status echo because it searched too broadly for the DB variable; narrowed it to actual connection-string printing. Current exact-head CI and synthetic restore contract are pending.
 - No production export, restore, DB write, migration, secret access or paid service has occurred.
+
+
+### Backup workflow static-test correction — 2026-12-14 11:16 IST
+- PR #83 backup workflow static validation run `49219251751` failed because the test's own literal forbidden-string assertion contained the exact pattern it was searching for (self-match). No secret was printed and production backup job was skipped.
+- Rewrote the test to construct forbidden patterns from concatenated fragments, preventing self-matching. New exact-head CI/contract runs pending.
