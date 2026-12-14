@@ -1,4 +1,5 @@
 import io
+from pathlib import Path
 import zipfile
 from datetime import date
 
@@ -56,7 +57,7 @@ def test_holdout_origins_never_precede_2025_and_cover_forward_blocks():
 
 
 def test_fred_download_exposes_success_and_failure(monkeypatch, tmp_path):
-    monkeypatch.setattr(tournament, "get_bytes", lambda *_: b"observation_date,DEXINUS\\n2025-01-01,83.1\\n2025-01-02,83.2\\n")
+    monkeypatch.setattr(tournament, "get_bytes", lambda *_: b"observation_date,DEXINUS\n2025-01-01,83.1\n2025-01-02,83.2\n")
     frame, status = tournament.download_fred(None, "DEXINUS", "2025-01-01", "2025-01-03", tmp_path)
     assert status["status"] == "FETCHED"
     assert len(frame) == 2
