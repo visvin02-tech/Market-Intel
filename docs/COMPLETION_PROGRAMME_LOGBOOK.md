@@ -323,10 +323,54 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - IPO engine refinement: expanded the pre-listing scorecard to seven dimensions by adding an explicit listing-gain setup factor (peer pricing, issue float/supply and listing setup) and a hard-weakness floor. Added unresolved contrary-evidence downgrade. The existing business-demand engine is now optionally consumed by the pre-listing engine; a complete demand dossier supplies the demand/positioning score, while an incomplete linked dossier fails closed. Dashboard accepts optional detailed demand-assessment JSON and captures gaps/contrary evidence. Exact-head CI is being rerun; no production deployment yet.
 
 
+## 2026-12-14 10:24 IST / 04:54 UTC — remediation control-loop
+
+- Current main and deployed app SHA: `113276c27ce73c3c45fbf02882810235f654ef90`; main Render deploy `dep-dcfmnhmtlv9c73e3u5jg` LIVE. Main production route smoke `49209861911` PASS; nine application routes plus DB readiness, historical fail-closed and unauthenticated mutation rejection were checked. Separate forecast service route remains NOT TESTED.
+- Reproduced missing-script workflow defect and opened fresh current-main branch `fix/current-main-marketdata-validation-20261214`, not merging divergent PR #68. Added date-gated 2025+ holdout with horizon purge, explicit FRED diagnostics, separated forecast-sign and classifier-probability metrics, blocked deep models pending official NSE session calendar, and bounded the core job to 180 minutes. Added holdout/purge and FRED error tests. Exact-head CI pending.
+- Neon read-only inventory: Oregon PostgreSQL 16.16, schema v3, development_logbook 22 rows; exchange bars/evidence tables exist but contain 0 rows; schema-v4 manifest table absent. No DB writes.
+- Owner dependency: GitHub Actions secret `MARKETINTEL_API_TOKEN` was previously confirmed missing. Owner must configure the existing authorised Render token under that exact repository secret name; never send it in chat. No ingestion attempted.
+- Independent encrypted backup/restore, schema v4, PIT-adjusted data, source rights, predictive edge and intelligence E2E remain BLOCKED. No secret, production deploy, DB mutation, paid service, broker order or trade. Outcome PARTIAL / RESEARCH ONLY / NO TRADE. See [remediation addendum](docs/addenda/2026-12-14-remediation-1024-ist.md).
+
+
+### Follow-up — bounded tournament run #71 forensic fix
+- Exact branch tournament run `49215858518` failed at compile stage because the first replacement of the advanced-model function left one unmatched closing brace in `scripts/marketintel_advanced_research.py`. This was a local implementation defect, not a dependency, data-source or provider failure.
+- Corrected the unmatched brace in commit `519c19ff3c174ff9ff47a1e94c3f1ecd3267b8fd`; also removed the remaining GARCH training-prevalence pseudo-probability and added valid/malformed FRED response tests plus exact holdout-period metadata in subsequent commits. Do not rerun run #71 unchanged; await exact latest-head CI.
+- CI run `49215858644` checked out the earlier pre-fix head and reported the same syntax defect in barriers 1–3; it is not evidence against the corrected head. Latest branch head after follow-up commits is recorded by PR #78. Exact latest-head test evidence remains pending.
+- Added an independent forecast-service smoke workflow to verify GET /health, GET /openapi.json route presence, and POST /decision returning the intentional 409 MODEL_DECISION_GATE_DISABLED. It has not yet produced a run result. The forecast service remains public and unauthenticated; no auth/network changes made.
+
+
+### Follow-up — forecast smoke PASS and CI dependency root cause
+- Forecast service smoke run `49216068206` PASS (job `151406700453`): separate Singapore service GET /health HTTP 200, OpenAPI includes /forecast/technical and /decision, POST /decision returns HTTP 409 `MODEL_DECISION_GATE_DISABLED`; response explicitly reports `live_market_data=false` and `broker_execution=false`. This is a route-contract check, not a security certification or predictive validation.
+- Main production route smoke run `49209861911` PASS. It verified all nine configured main-app routes, Oregon PostgreSQL readiness/schema v3/logbook 22 rows, expected historical decision 422 INSUFFICIENT_HISTORICAL_BARS and unauthenticated write/admin routes 401. The integrated forecast-engine health route returned a transient 503 on first attempt and 200 on retry; classify as PASS_WITH_TRANSIENT_RETRY, not stable first-attempt availability.
+- Current three-barrier CI run `49216068193` exposed a dependency-wiring defect: full-suite test collection imports the new research script, but CI barriers install the application requirements without pandas. Added pandas and requests as CI-only test dependencies in all three barriers; production requirements/runtime are unchanged. Fresh exact-head CI is required.
+- Bounded tournament run `49215970728` on the pre-final probability-metric head passed compile and targeted tests and is still collecting; its scorecard is not final acceptance. Corrected latest run `49216068160` is queued behind it; no cancellation or duplicate collection.
+
+
+### Follow-up — FRED fixture regression correction
+- Current-head three-barrier run `49216161741` found one test-fixture defect: the valid FRED CSV bytes literal contained escaped backslash-n characters instead of actual newline delimiters, so pandas correctly parsed a single malformed column. Application code was not implicated.
+- Corrected the valid/empty/malformed FRED test fixture newline encoding in commit `474d5abfbe29297e029a3fba956e5ea5e0377c5c`. The run is not accepted; the corrected exact-head CI must pass all three barriers.
+
+
+### 2026-12-14 10:32 IST / 05:02 UTC — live production and module route tests
+- Latest main Render deployment independently re-confirmed: `dep-dcfmnhmtlv9c73e3u5jg`, LIVE, app SHA `113276c27ce73c3c45fbf02882810235f654ef90`, Oregon Free. Render logs show repeated /api/health HTTP 200 and current route requests.
+- New live production acceptance smoke `49216457316` / job `151407910022` PASS against that exact SHA. It checked /api/health (including reported release SHA), system readiness, storage, market-data status, exchange-intelligence health, backtest health, integrated forecast-engine health, historical health, IPO prelisting health, IPO demand health, OpenAPI route presence, Oregon PostgreSQL, schema >=3, canonical logbook row count, historical decision expected 422 INSUFFICIENT_HISTORICAL_BARS, and unauthenticated historical/admin GET/POST rejection 401/503. Readiness overall NOT_PRODUCTION_READY was explicitly allowed; no trade permission granted.
+- Separate forecast service smoke `49216457247` PASS: health 200, OpenAPI paths present, disabled decision route 409 `MODEL_DECISION_GATE_DISABLED`; logs confirm no live market feed and broker execution false.
+- IPO pre-listing/demand route smoke `49216457292` PASS: both health routes 200 and both recommendation/assessment routes present in OpenAPI. This tests route availability only, not evidence quality or a real IPO decision.
+- Current-head three-barrier CI `49216376374`: barriers 1 and 2 PASS; barrier 3 recovery verification still running at record time. A second latest-head run `49216457225` is also active. Exact final CI conclusion pending.
+- Corrected tournament run `49216376206` is queued behind the earlier active collection `49215970728`; no cancellation or duplicate data collection. Current research metrics remain non-promotable until latest exact-head tournament artifact is reviewed.
+- No production writes, schema migration, token use, paid services, trade or IPO application.
+
+
+### Source-rights collection gate — 2026-12-14 10:52 IST
+- Following the official NSE/TejHQ terms review, added `MARKETINTEL_NSE_DATA_RIGHTS_APPROVED` (default false) to the public-data tournament workflow and an in-script guard before session creation/network access. Future tournament runs may execute compile/unit tests but will not fetch external NSE/FRED data unless the repository variable is explicitly true.
+- An earlier tournament run `49215970728` was already active before this rights review and cannot be safely stopped through the available controls; its output is not accepted for operational use. Do not reuse or promote its data/metrics. The latest queued run will use the rights gate.
+- Rights approval remains BLOCKED pending confirmation of permitted automated retrieval and private-app exposure; no paid data plan.
+
+
 ## 2026-12-14 10:58 IST / 05:28 UTC — OIDC live deployment blocker
-- Main GitHub SHA after PR #79 and PR #80: `d6f30a4d4072836e592f24a0619a160a1def347a`. PR #79 OIDC verifier and PR #80 preflight correction are merged; PR #79 three-barrier CI #378 and forecast integration #103 passed; PR #80 three-barrier CI #382 passed.
-- OIDC workflow run `49217960974` acquired a masked short-lived GitHub OIDC token successfully. Its protected `GET /api/admin/development-logbook?limit=1` preflight is receiving HTTP 401 from the currently deployed app; the ingestion step remains pending/skipped and no NSE ingestion POST was sent.
-- Render main service `srv-dc7rcbvlk1mc73fk1j1g` reports `autoDeploy=yes`, branch `main`, repo `visvin02-tech/Market-Intel`, but its latest LIVE deployment remains `dep-dcfmnhmtlv9c73e3u5jg` at old SHA `113276c27ce73c3c45fbf02882810235f654ef90`. No new deployment/event appeared after merges of PR #79 and #80. Current app health remains HTTP 200; no outage.
-- Root cause class: external/provider deployment integration or webhook delivery; new OIDC middleware is in GitHub main but not yet in Render runtime. No manual deploy was triggered because service is configured for automatic commit deployment and deployment control must not be bypassed. Owner must reconnect/check Render GitHub integration or trigger the pending deployment in the Render dashboard.
-- Once deployed, rerun OIDC workflow. Expected safe result with current state: OIDC admin GET accepted, readiness reports Oregon PostgreSQL schema v3, data-rights variable remains false, and ingestion is skipped before any POST.
-- Other gates remain: schema v4 absent; independent encrypted export/restore absent; data-rights approval false; no exchange bars/evidence; no PIT-adjusted total-return data or validated predictive edge. Maintain RESEARCH ONLY / NO TRADE.
+- Main GitHub SHA after PR #79, #80 and #78: `177d55ce3854745151a5d2a1260a9999b66347dd`. PR #79 OIDC verifier and PR #80 preflight correction are merged; PR #79 three-barrier CI #378 and forecast integration #103 passed; PR #80 three-barrier CI #382 passed.
+- OIDC workflow run `49217960974` acquired a masked short-lived GitHub OIDC token. Its protected `GET /api/admin/development-logbook?limit=1` preflight is receiving HTTP 401 from the currently deployed app; ingestion remains skipped and no NSE ingestion POST was sent.
+- Render main service `srv-dc7rcbvlk1mc73fk1j1g` reports `autoDeploy=yes`, branch `main`, repo `visvin02-tech/Market-Intel`, but latest LIVE deployment remains `dep-dcfmnhmtlv9c73e3u5jg` at old SHA `113276c27ce73c3c45fbf02882810235f654ef90`. No new deployment/event appeared after merges. Current app health remains HTTP 200; no outage.
+- Root cause class: external/provider deployment integration or webhook delivery; OIDC middleware is in GitHub main but not in Render runtime. No manual deploy was triggered because service is configured for automatic commit deployment. Owner must reconnect/check Render GitHub integration or trigger the pending deployment in the Render dashboard.
+- Once deployed, rerun OIDC workflow. Expected safe result: protected OIDC admin GET accepted, readiness reports Oregon PostgreSQL schema v3, data-rights variable false, ingestion skipped before any POST.
+- Other gates: schema v4 absent; independent encrypted export/restore absent; data-rights approval false; no exchange bars/evidence; no PIT-adjusted total-return data or validated predictive edge. Maintain RESEARCH ONLY / NO TRADE.
