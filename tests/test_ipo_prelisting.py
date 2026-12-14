@@ -82,3 +82,27 @@ def test_listing_gain_setup_is_a_required_scored_factor():
     scores.pop("listing_gain_setup")
     result = assess_prelisting(PreListingRequest(**payload(scores=scores)))
     assert result["recommendation"] == "INSUFFICIENT EVIDENCE"
+
+def test_business_demand_engine_is_linked_into_prelisting_recommendation():
+    from ipo_demand_intelligence import WEIGHTS as DEMAND_WEIGHTS
+    demand_factors = list(DEMAND_WEIGHTS)
+    demand = {
+        "company": "Example IPO Ltd",
+        "ipo_stage": "UPCOMING",
+        "scores": {k: 4.0 for k in demand_factors},
+        "evidence": [
+            {"claim": "Issuer RHP business and financial evidence", "source_url": "https://www.nseindia.com/ipo", "source_class": "ISSUER_RHP", "published_at": NOW, "observed_at": NOW, "primary_source": True, "supports": demand_factors},
+            {"claim": "Independent credit and market assessment", "source_url": "https://www.crisil.com/ratings", "source_class": "INDEPENDENT_RESEARCH", "published_at": NOW, "observed_at": NOW, "primary_source": False, "supports": demand_factors}
+        ],
+        "competitor_benchmarks": [
+            {"competitor": "Peer A", "competitor_type": "PARTNER_NETWORK", "metric": "HOTEL_STOREFRONTS", "value": 100, "as_of": NOW, "source_url": "https://issuer.example/peer-a", "source_class": "ISSUER_RHP", "metric_definition": "Active partner hotels", "ownership_or_control": "PARTNER_LISTING", "country_or_region": "India"},
+            {"competitor": "Peer B", "competitor_type": "PARTNER_NETWORK", "metric": "HOTEL_STOREFRONTS", "value": 120, "as_of": NOW, "source_url": "https://issuer.example/peer-b", "source_class": "ISSUER_RHP", "metric_definition": "Active partner hotels", "ownership_or_control": "PARTNER_LISTING", "country_or_region": "India"}
+        ],
+        "customer_experience": {"resolution_rate_pct": 95}
+    }
+    scores = {k: 4.0 for k in FACTORS if k != "demand_and_positioning"}
+    result = assess_prelisting(PreListingRequest(**payload(scores=scores, demand_assessment=demand)))
+    assert result["evidence_complete"] is True
+    assert result["factor_scores"]["demand_and_positioning"] == 4.0
+    assert result["linked_business_demand_assessment"]["evidence_complete"] is True
+    assert result["recommendation"] == "APPLY"
