@@ -221,6 +221,29 @@ def audit_exchange(con, exchange: str, root: Path, cutoff: date) -> dict:
     }
 
 
+def research_data_quality_passes(reports: dict, cutoff: date = CUTOFF) -> bool:
+    for exchange in ("nse", "bse"):
+        report = reports.get(exchange) or {}
+        raw = report.get("raw") or {}
+        adjusted = report.get("adjusted") or {}
+        actions = report.get("actions") or {}
+        symbols = report.get("symbol_history") or {}
+        universe = report.get("point_in_time_liquidity_universe") or {}
+        if raw.get("max_date_at_cutoff") != str(cutoff):
+            return False
+        if raw.get("ohlc_violations") != 0 or report.get("duplicate_key_groups") != 0:
+            return False
+        if adjusted.get("status") != "AVAILABLE" or adjusted.get("invalid_factors") != 0 or adjusted.get("adjusted_close_mismatches") != 0:
+            return False
+        if actions.get("status") != "AVAILABLE":
+            return False
+        if symbols.get("status") != "AVAILABLE" or symbols.get("overlapping_intervals") != 0:
+            return False
+        if universe.get("status") != "AVAILABLE" or universe.get("over_500_rebalance_groups") != 0 or universe.get("duplicate_memberships") != 0:
+            return False
+    return True
+
+
 def run_audit(output_dir: Path, cutoff: date = CUTOFF, revision: str = REVISION) -> dict:
     import duckdb
 
@@ -234,7 +257,7 @@ def run_audit(output_dir: Path, cutoff: date = CUTOFF, revision: str = REVISION)
                 for relative, required in (
                     (f"{exchange}/year={year}/{exchange}_{year}.parquet", True),
                     (f"prices_adjusted/{exchange}_{year}.parquet", True),
-                    (f"actions/{exchange}_{year}.parquet", False),
+                    (f"actions/{exchange}_{year}.parquet", True),
                     (f"delivery/{exchange}/year={year}/{exchange}_{year}.parquet", False),
                     (f"metrics/{exchange}_{year}.parquet", False),
                 ):
@@ -268,11 +291,14 @@ def run_audit(output_dir: Path, cutoff: date = CUTOFF, revision: str = REVISION)
     required_missing = [item["dataset_path"] for item in downloaded if item["status"] == "MISSING_OPTIONAL" and item["dataset_path"].startswith(("nse/year=", "bse/year=", "prices_adjusted/"))]
     cutoff_covered = all(
         reports.get(exchange, {}).get("raw", {}).get("max_date_at_cutoff") == str(cutoff)
-        for exchange in ("nse",)
+        for exchange in ("nse", "bse")
     )
     nse = reports["nse"]
+    quality_pass = cutoff_covered and research_data_quality_passes(reports, cutoff)
     quality = {
-        "status": "PASS" if cutoff_covered and nse.get("raw", {}).get("ohlc_violations", 1) == 0 and nse.get("duplicate_key_groups", 1) == 0 else "PARTIAL",
+        "status": "PASS" if quality_pass else "FAIL",
+        "production_acceptance": "BLOCKED_RESEARCH_SOURCE_ONLY",
+        "model_promotion": "BLOCKED_PENDING_PIT_ACTIONS_FUNDAMENTALS_MACRO_AND_NET_OF_COST_HOLDOUT",
         "cutoff": str(cutoff),
         "cutoff_covered": cutoff_covered,
         "exchange_reports": reports,
@@ -315,7 +341,7 @@ def run_audit(output_dir: Path, cutoff: date = CUTOFF, revision: str = REVISION)
                 raw.get("rows_on_cutoff", 0), raw.get("ohlc_violations", 0), report.get("duplicate_key_groups", 0)
             )) + "\n")
     if quality["status"] != "PASS":
-        raise RuntimeError("TejHQ dataset audit is PARTIAL; inspect quality_report.json before model use")
+        raise RuntimeError("TejHQ data-quality acceptance failed; inspect quality_report.json before any model use")
     return quality
 
 
