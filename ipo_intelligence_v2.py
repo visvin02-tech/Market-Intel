@@ -319,7 +319,6 @@ class DecisionRequest(BaseModel):
     capital_inr:float=Field(gt=0)
     scores:dict[str,float]
     evidence:list[SourceObservation]=Field(min_length=2,max_length=100)
-    model_validation_status:str="NOT_VALIDATED"
     critical_gaps:list[str]=Field(default_factory=list)
     unresolved_contrary_evidence:list[str]=Field(default_factory=list)
     qib_x:float|None=Field(default=None,ge=0)
@@ -374,9 +373,9 @@ def ipo_decision(req:DecisionRequest):
     elif hard_weak:
         verdict="AVOID"
         reason="Critical underwriting weaknesses: "+", ".join(hard_weak)
-    elif req.model_validation_status!="APPROVED":
+    elif not (os.getenv("MARKETINTEL_IPO_MODEL_STATUS","NOT_VALIDATED").upper()=="APPROVED" and os.getenv("MARKETINTEL_IPO_MODEL_VERSION","").strip() and os.getenv("MARKETINTEL_IPO_MODEL_VALIDATION_REF","").strip()):
         verdict="PROVISIONAL — NO APPLY SIGNAL"
-        reason="The model has no approved out-of-sample historical calibration. A score alone cannot authorize APPLY."
+        reason="No server-approved, versioned out-of-sample model validation is configured. Client-supplied approval claims are not accepted."
     elif req.unresolved_contrary_evidence:
         verdict="WAIT / REASSESS"
         reason="Material contrary evidence remains unresolved."
@@ -404,6 +403,8 @@ def ipo_decision(req:DecisionRequest):
             "qib_fresh_within_24h":qib_fresh,"qib_age_hours":round(qib_age,2) if qib_age is not None else None,
             "evidence_gaps":evidence_gaps,"hard_weaknesses":hard_weak,
             "unresolved_contrary_evidence":req.unresolved_contrary_evidence,
-            "model_validation_status":req.model_validation_status,
+            "model_validation_status":os.getenv("MARKETINTEL_IPO_MODEL_STATUS","NOT_VALIDATED").upper(),
+            "model_version":os.getenv("MARKETINTEL_IPO_MODEL_VERSION") or None,
+            "model_validation_reference":os.getenv("MARKETINTEL_IPO_MODEL_VALIDATION_REF") or None,
             "gmp_policy":"GMP is not used as a standalone recommendation trigger or intrinsic valuation input.",
             "live_market_price_required":False,"application_submitted":False}
