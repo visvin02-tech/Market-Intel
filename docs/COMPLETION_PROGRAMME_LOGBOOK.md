@@ -349,3 +349,13 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 ### Follow-up — FRED fixture regression correction
 - Current-head three-barrier run `49216161741` found one test-fixture defect: the valid FRED CSV bytes literal contained escaped backslash-n characters instead of actual newline delimiters, so pandas correctly parsed a single malformed column. Application code was not implicated.
 - Corrected the valid/empty/malformed FRED test fixture newline encoding in commit `474d5abfbe29297e029a3fba956e5ea5e0377c5c`. The run is not accepted; the corrected exact-head CI must pass all three barriers.
+
+
+### 2026-12-14 10:32 IST / 05:02 UTC — live production and module route tests
+- Latest main Render deployment independently re-confirmed: `dep-dcfmnhmtlv9c73e3u5jg`, LIVE, app SHA `113276c27ce73c3c45fbf02882810235f654ef90`, Oregon Free. Render logs show repeated /api/health HTTP 200 and current route requests.
+- New live production acceptance smoke `49216457316` / job `151407910022` PASS against that exact SHA. It checked /api/health (including reported release SHA), system readiness, storage, market-data status, exchange-intelligence health, backtest health, integrated forecast-engine health, historical health, IPO prelisting health, IPO demand health, OpenAPI route presence, Oregon PostgreSQL, schema >=3, canonical logbook row count, historical decision expected 422 INSUFFICIENT_HISTORICAL_BARS, and unauthenticated historical/admin GET/POST rejection 401/503. Readiness overall NOT_PRODUCTION_READY was explicitly allowed; no trade permission granted.
+- Separate forecast service smoke `49216457247` PASS: health 200, OpenAPI paths present, disabled decision route 409 `MODEL_DECISION_GATE_DISABLED`; logs confirm no live market feed and broker execution false.
+- IPO pre-listing/demand route smoke `49216457292` PASS: both health routes 200 and both recommendation/assessment routes present in OpenAPI. This tests route availability only, not evidence quality or a real IPO decision.
+- Current-head three-barrier CI `49216376374`: barriers 1 and 2 PASS; barrier 3 recovery verification still running at record time. A second latest-head run `49216457225` is also active. Exact final CI conclusion pending.
+- Corrected tournament run `49216376206` is queued behind the earlier active collection `49215970728`; no cancellation or duplicate data collection. Current research metrics remain non-promotable until latest exact-head tournament artifact is reviewed.
+- No production writes, schema migration, token use, paid services, trade or IPO application.
