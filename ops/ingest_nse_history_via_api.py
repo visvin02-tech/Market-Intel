@@ -19,12 +19,43 @@ from urllib.request import Request, urlopen
 
 DEFAULT_BASE_URL = "https://marketintel-v12-o4qc.onrender.com"
 MODEL_CUTOFF = date(2026, 11, 11)
+_OIDC_TOKEN_CACHE = {"token": "", "exp": 0}
+
+
+def _active_bearer_token(token: str) -> str:
+    """Refresh GitHub OIDC bearer tokens before expiry during long backfills."""
+    request_url = os.getenv("ACTIONS_ID_TOKEN_REQUEST_URL", "")
+    request_secret = os.getenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN", "")
+    if not (request_url and request_secret and token.count(".") == 2):
+        return token
+    now = time.time()
+    cached = _OIDC_TOKEN_CACHE
+    if cached["token"] and cached["exp"] > now + 60:
+        return cached["token"]
+    from urllib.parse import urlencode
+    url = request_url + ("&" if "?" in request_url else "?") + urlencode({"audience": "marketintel-nse-ingestion"})
+    req = Request(url, headers={"Authorization": "Bearer " + request_secret})
+    with urlopen(req, timeout=20) as response:
+        refreshed = json.loads(response.read().decode("utf-8"))["value"]
+    if not refreshed or refreshed.count(".") != 2:
+        raise RuntimeError("GitHub OIDC token refresh failed; no unauthenticated request will be attempted.")
+    try:
+        import base64
+        payload = refreshed.split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(payload.encode("ascii")))
+        expiry = int(claims.get("exp", 0))
+    except Exception:
+        expiry = 0
+    _OIDC_TOKEN_CACHE.update({"token": refreshed, "exp": expiry})
+    print("::add-mask::" + refreshed)
+    return refreshed
 
 
 def request_json(method: str, url: str, token: str, payload: dict | None = None, timeout: int = 600) -> dict:
     headers = {"Accept": "application/json"}
     if token:
-        headers["Authorization"] = "Bearer " + token
+        headers["Authorization"] = "Bearer " + _active_bearer_token(token)
     data = None
     if payload is not None:
         headers["Content-Type"] = "application/json"
