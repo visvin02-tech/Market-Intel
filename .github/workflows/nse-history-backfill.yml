@@ -44,6 +44,7 @@ jobs:
       END_DATE: ${{ github.event.inputs.end_date || '2026-11-11' }}
       CONFIRM_INGESTION: ${{ github.event.inputs.confirm_ingestion || 'false' }}
       MARKETINTEL_NSE_DAILY_INGEST_ENABLED: ${{ vars.MARKETINTEL_NSE_DAILY_INGEST_ENABLED || 'false' }}
+      MARKETINTEL_NSE_DATA_RIGHTS_APPROVED: ${{ vars.MARKETINTEL_NSE_DATA_RIGHTS_APPROVED || 'false' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -113,8 +114,11 @@ jobs:
               details=db.get("details",{})
               version=int(details.get("migration_version",0))
               region=details.get("provider_region",{}).get("region")
-              out.update({"database_status":db.get("status"),"database_region":region,"migration_version":version})
-              if db.get("status")!="CONNECTED" or region!="oregon" or details.get("schema_ready") is not True:
+              rights_approved=os.environ.get("MARKETINTEL_NSE_DATA_RIGHTS_APPROVED","false").lower()=="true"
+              out.update({"database_status":db.get("status"),"database_region":region,"migration_version":version,"data_rights_approved":rights_approved})
+              if not rights_approved:
+                  out["reason"]="BLOCKED_DATA_RIGHTS_REVIEW"
+              elif db.get("status")!="CONNECTED" or region!="oregon" or details.get("schema_ready") is not True:
                   out["reason"]="BLOCKED_DATABASE_READINESS_OR_REGION"
               elif version<4:
                   out["reason"]="BLOCKED_SCHEMA_V4_REQUIRED"
