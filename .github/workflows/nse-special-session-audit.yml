@@ -42,7 +42,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nse-special-session-audit-\${{ github.run_id }}
+          name: nse-special-session-audit-${{ github.run_id }}
           path: reports/nse-special-session-audit/
           if-no-files-found: warn
           retention-days: 7
