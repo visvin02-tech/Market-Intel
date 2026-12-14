@@ -22,8 +22,8 @@ def inventory(dsn: str) -> dict:
                 JOIN pg_namespace n ON n.oid=c.relnamespace
                 WHERE c.relkind IN ('r','p')
                   AND n.nspname NOT IN ('pg_catalog','information_schema')
-                  AND n.nspname NOT LIKE 'pg_toast%%'
-                  AND n.nspname NOT LIKE 'pg_temp_%%'
+                  AND n.nspname NOT LIKE 'pg_toast%'
+                  AND n.nspname NOT LIKE 'pg_temp_%'
                 ORDER BY n.nspname, c.relname
             """)
             tables = cur.fetchall()
