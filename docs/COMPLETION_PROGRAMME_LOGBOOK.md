@@ -359,3 +359,9 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Current-head three-barrier CI `49216376374`: barriers 1 and 2 PASS; barrier 3 recovery verification still running at record time. A second latest-head run `49216457225` is also active. Exact final CI conclusion pending.
 - Corrected tournament run `49216376206` is queued behind the earlier active collection `49215970728`; no cancellation or duplicate data collection. Current research metrics remain non-promotable until latest exact-head tournament artifact is reviewed.
 - No production writes, schema migration, token use, paid services, trade or IPO application.
+
+
+### Source-rights collection gate — 2026-12-14 10:52 IST
+- Following the official NSE/TejHQ terms review, added `MARKETINTEL_NSE_DATA_RIGHTS_APPROVED` (default false) to the public-data tournament workflow and an in-script guard before session creation/network access. Future tournament runs may execute compile/unit tests but will not fetch external NSE/FRED data unless the repository variable is explicitly true.
+- An earlier tournament run `49215970728` was already active before this rights review and cannot be safely stopped through the available controls; its output is not accepted for operational use. Do not reuse or promote its data/metrics. The latest queued run will use the rights gate.
+- Rights approval remains BLOCKED pending confirmation of permitted automated retrieval and private-app exposure; no paid data plan.
