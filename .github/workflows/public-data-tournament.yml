@@ -16,6 +16,8 @@ jobs:
   core-eod-holdout:
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    env:
+      MARKETINTEL_NSE_DATA_RIGHTS_APPROVED: ${{ vars.MARKETINTEL_NSE_DATA_RIGHTS_APPROVED || 'false' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -34,7 +36,20 @@ jobs:
         run: |
           python -m py_compile scripts/public_data_tournament.py scripts/marketintel_advanced_research.py
           PYTHONPATH=. pytest -q tests/test_public_data_tournament.py
+      - name: Check source-rights approval before any external collection
+        id: rights
+        shell: bash
+        run: |
+          if [ "${MARKETINTEL_NSE_DATA_RIGHTS_APPROVED,,}" = "true" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Source-rights approval present; collection gate open."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            printf '{"status":"BLOCKED_DATA_RIGHTS_REVIEW","reason":"MARKETINTEL_NSE_DATA_RIGHTS_APPROVED is false or unset; no external data collection attempted."}\n' > artifacts/data_rights_gate.json
+            echo "::warning::Source-rights approval is not set; external data collection was skipped."
+          fi
       - name: Collect official EOD and evaluate strict 2025-2026 holdout
+        if: steps.rights.outputs.enabled == 'true'
         run: python scripts/public_data_tournament.py --start 2020-01-01 --end 2026-11-11 --out artifacts
       - name: Upload core evidence regardless of outcome
         if: always()
