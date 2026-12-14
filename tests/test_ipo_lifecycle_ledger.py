@@ -12,7 +12,8 @@ def event(**kw):
 
 def test_event_ledger_is_idempotent(monkeypatch,tmp_path):
     monkeypatch.delenv("DATABASE_URL",raising=False); monkeypatch.setenv("MARKETINTEL_DB",str(tmp_path/"ledger.db"))
-    first=record_event(event()); second=record_event(event())
+    same_event=event()
+    first=record_event(same_event); second=record_event(same_event)
     assert first["status"]=="RECORDED"
     assert second["status"]=="DUPLICATE_IGNORED"
     assert list_events("DEMO-2026")["event_count"]==1
