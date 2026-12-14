@@ -77,12 +77,23 @@ jobs:
           import json, os, urllib.error, urllib.request
           base=os.environ["MARKETINTEL_API_BASE_URL"].rstrip("/")
           token=os.environ.get("MARKETINTEL_GITHUB_OIDC_TOKEN","")
-          def get(path, auth=False):
+          def get(path, auth=False, attempts=12):
               headers={"Accept":"application/json"}
               if auth: headers["Authorization"]="Bearer "+token
-              req=urllib.request.Request(base+path,headers=headers)
-              with urllib.request.urlopen(req,timeout=35) as r:
-                  return json.loads(r.read().decode())
+              last=None
+              for attempt in range(attempts):
+                  try:
+                      req=urllib.request.Request(base+path,headers=headers)
+                      with urllib.request.urlopen(req,timeout=35) as r:
+                          return json.loads(r.read().decode())
+                  except urllib.error.HTTPError as exc:
+                      if exc.code not in (401,503) or attempt+1==attempts: raise
+                      last=exc
+                  except Exception as exc:
+                      last=exc
+                      if attempt+1==attempts: raise
+                  import time; time.sleep(10)
+              raise RuntimeError(f"preflight failed after bounded retries: {type(last).__name__}")
           out={"status":"BLOCKED","reason":None}
           try:
               admin=get("/api/admin/development-logbook?limit=1",auth=True)
