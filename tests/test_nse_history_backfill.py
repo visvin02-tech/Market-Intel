@@ -10,8 +10,10 @@ def test_backfill_uses_bounded_windows_and_logs_to_database():
         calls.append((method, url, payload))
         if url.endswith("/api/admin/development-logbook?limit=1"):
             return {"items": []}
+        if url.endswith("/api/system/readiness"):
+            return {"checks":{"persistent_database":{"status":"CONNECTED","details":{"migration_version":4,"schema_ready":True,"provider_region":{"region":"oregon"}}}}}
         if url.endswith("/api/exchange-intelligence/health"):
-            return {"bar_rows": 100 if len(calls) <= 2 else 110, "evidence_rows": 0, "database": "PostgreSQL"}
+            return {"bar_rows": 100 if sum(1 for c in calls if c[1].endswith("/api/exchange-intelligence/health")) == 1 else 110, "evidence_rows": 0, "database": "PostgreSQL"}
         if url.endswith("/api/exchange-intelligence/ingest/nse-history"):
             return {
                 "requested_start": payload["start_date"], "requested_end": payload["end_date"],
@@ -57,7 +59,7 @@ def test_backfill_requires_token_before_any_api_call():
         run_backfill(date(2026, 1, 1), date(2026, 1, 31), "backfill",
                      "https://example.invalid", "", requester=fake_request)
     except RuntimeError as exc:
-        assert "MARKETINTEL_API_TOKEN is required" in str(exc)
+        assert "MARKETINTEL_API_TOKEN or MARKETINTEL_GITHUB_OIDC_TOKEN is required" in str(exc)
     else:
         raise AssertionError("missing token must fail closed")
     assert calls == []
@@ -69,6 +71,8 @@ def test_ingestion_fails_if_database_is_not_durable_postgres_or_bars_missing():
         calls.append((method, url, payload))
         if url.endswith("/api/admin/development-logbook?limit=1"):
             return {"items": []}
+        if url.endswith("/api/system/readiness"):
+            return {"checks":{"persistent_database":{"status":"CONNECTED","details":{"migration_version":4,"schema_ready":True,"provider_region":{"region":"oregon"}}}}}
         if url.endswith("/api/exchange-intelligence/health"):
             return {"bar_rows": 0, "evidence_rows": 0, "database": "SQLite"}
         if url.endswith("/api/exchange-intelligence/ingest/nse-history"):
@@ -87,3 +91,21 @@ def test_ingestion_fails_if_database_is_not_durable_postgres_or_bars_missing():
         raise AssertionError("SQLite must be rejected before ingestion")
     assert not any(url.endswith("/api/exchange-intelligence/ingest/nse-history")
                    for _, url, _ in calls)
+
+
+def test_backfill_blocks_before_any_ingest_when_schema_is_below_v4():
+    calls=[]
+    def fake_request(method,url,token,payload=None,timeout=600):
+        calls.append((method,url,payload))
+        if url.endswith("/api/admin/development-logbook?limit=1"):
+            return {"items":[]}
+        if url.endswith("/api/system/readiness"):
+            return {"checks":{"persistent_database":{"status":"CONNECTED","details":{"migration_version":3,"schema_ready":True,"provider_region":{"region":"oregon"}}}}}
+        raise AssertionError("No exchange health or ingest request is allowed before schema v4")
+    try:
+        run_backfill(date(2026,1,1),date(2026,1,31),"backfill","https://example.invalid","oidc-test-token",requester=fake_request)
+    except RuntimeError as exc:
+        assert "Schema migration v4 is required" in str(exc)
+    else:
+        raise AssertionError("Schema v3 must block ingestion")
+    assert not any(url.endswith("/api/exchange-intelligence/ingest/nse-history") for _,url,_ in calls)
