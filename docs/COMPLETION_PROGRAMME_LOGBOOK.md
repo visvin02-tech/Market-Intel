@@ -621,3 +621,12 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - PR #102's production acceptance workflow failed at 2026-12-14 09:57:40Z, run 49259735824, before route checks. Root cause was not an app outage or forecast timeout: `.github/workflows/production-live-acceptance-smoke.yml` still hard-coded `EXPECTED_APP_SHA=f350e25abaffcb0dd7bf6b845a8e4cf438c0e5d0`, while live Render had been deployed to `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`. The health payload correctly reported the newer release, so the smoke failed on stale test configuration.
 - Reversible fix committed on the surveillance branch: expected SHA changed to `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`. Added regression test `tests/test_production_smoke_sha.py` (committed to main in test-only commit `d28b351da8e432be95056fa9a102fee1908f710c`) requiring the workflow SHA to equal the latest logged Render app SHA. Test-only commit does not change production app code; Render deployment remains `dep-dcfrpi6gekts73e5vq40`.
 - The new SHA-aligned production smoke has not yet completed at this point. Keep PR #102/its replacement open and do not merge documentation until current-head live smoke and three-barrier CI pass. This correction prevents false failures when the production app is intentionally deployed ahead of documentation/workflow-only main commits; update the expected SHA with each new app deployment.
+
+
+
+## Follow-up — SHA-aligned production smoke passed
+
+- After aligning the expected release SHA to `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`, PR #103 live production acceptance smoke run 49260041634 PASS. Its output confirms the deployed release SHA matched, all listed production routes including the forecast proxy returned HTTP 200, historical stored decision returned expected 422 `INSUFFICIENT_HISTORICAL_BARS`, unauthenticated historical/admin writes returned 401, and trade_permission remained `NO_TRADE`.
+- PR #103 isolated forecast service smoke run 49260041630 PASS and IPO route smoke run 49260041628 PASS. Exact-head three-barrier run 49260041652 was still running at the last check.
+- Main post-merge CI for PR #100: three-barrier run 49259652213 PASS and synthetic encrypted backup/restore contract run 49259652256 PASS. These do not constitute a production backup.
+- Current deployed app remains `dep-dcfrpi6gekts73e5vq40` / `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`; no new app deploy occurred. Production smoke SHA regression is now covered by `tests/test_production_smoke_sha.py`.
