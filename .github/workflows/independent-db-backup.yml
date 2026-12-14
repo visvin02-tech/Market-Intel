@@ -119,8 +119,7 @@ jobs:
           CONTAINER=$(docker ps --filter "ancestor=postgres:16" --format '{{.ID}}' | head -n1)
           if [ -z "$CONTAINER" ]; then echo "PostgreSQL 16 service container not found"; exit 1; fi
           docker exec "$CONTAINER" pg_dump --version | grep -E ' 16\.'
-          export PGDATABASE="$MARKETINTEL_DATABASE_URL"
-          docker exec -e PGDATABASE "$CONTAINER" pg_dump --format=custom --file=/tmp/marketintel.dump
+          docker exec "$CONTAINER" pg_dump --format=custom --dbname="$MARKETINTEL_DATABASE_URL" --file=/tmp/marketintel.dump
           docker cp "$CONTAINER:/tmp/marketintel.dump" "$RUNNER_TEMP/marketintel.dump"
           SIZE=$(stat -c%s "$RUNNER_TEMP/marketintel.dump")
           if [ "$SIZE" -ge 2147483648 ]; then
