@@ -41,6 +41,7 @@ def connect():
             day60_close DOUBLE PRECISION,allotment_date TIMESTAMPTZ,listing_date TIMESTAMPTZ NOT NULL,
             captured_at TIMESTAMPTZ NOT NULL,source_url TEXT NOT NULL,source_hash TEXT NOT NULL,
             rights_status TEXT NOT NULL,payload_json JSONB NOT NULL)""")
+        c.commit()
         return c,True
     path=os.getenv("MARKETINTEL_DB","marketintel_v12.db")
     c=sqlite3.connect(path); c.row_factory=sqlite3.Row
