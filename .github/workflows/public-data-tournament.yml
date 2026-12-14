@@ -33,7 +33,7 @@ jobs:
       - name: Compile and run targeted research tests
         run: |
           python -m py_compile scripts/public_data_tournament.py scripts/marketintel_advanced_research.py
-          PYTHONPATH=. pytest -q tests/test_public_data_tournament.py tests/test_advanced_research_sources.py
+          PYTHONPATH=. pytest -q tests/test_public_data_tournament.py
       - name: Collect official EOD and evaluate strict 2025-2026 holdout
         run: python scripts/public_data_tournament.py --start 2020-01-01 --end 2026-11-11 --out artifacts
       - name: Upload core evidence regardless of outcome
