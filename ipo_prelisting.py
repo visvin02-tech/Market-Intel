@@ -12,6 +12,7 @@ from urllib.parse import urlparse
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, model_validator
+from ipo_demand_intelligence import IpoDemandRequest, assess as assess_demand
 
 router = APIRouter(prefix="/api/ipo", tags=["IPO Pre-Listing Recommendation"])
 
@@ -82,6 +83,7 @@ class PreListingRequest(BaseModel):
     scores: dict[str, float]
     evidence: list[PreListingEvidence] = Field(min_length=2, max_length=100)
     subscription: SubscriptionSnapshot | None = None
+    demand_assessment: IpoDemandRequest | None = None
     critical_gaps: list[str] = Field(default_factory=list)
     contrary_evidence: list[str] = Field(default_factory=list)
     unresolved_contrary_evidence: list[str] = Field(default_factory=list)
@@ -107,18 +109,23 @@ class PreListingRequest(BaseModel):
 
 def assess_prelisting(req: PreListingRequest) -> dict:
     present = {k: v for k, v in req.scores.items() if k in WEIGHTS}
+    demand_report = assess_demand(req.demand_assessment) if req.demand_assessment else None
+    if demand_report and demand_report["evidence_complete"]:
+        present["demand_and_positioning"] = round(demand_report["business_pull_score"] / 20.0, 2)
     covered = sum(WEIGHTS[k] for k in present)
     weighted = sum((v / 5.0) * WEIGHTS[k] for k, v in present.items())
     score = round(weighted / (covered or 1) * 100, 1)
     coverage = round(covered / TOTAL_WEIGHT * 100, 1)
 
-    primary = sum(e.source_class in PRIMARY_CLASSES for e in req.evidence)
-    independent = sum(e.source_class in INDEPENDENT_CLASSES for e in req.evidence)
-    supported = {factor for e in req.evidence for factor in e.supports}
+    all_evidence = list(req.evidence) + (list(req.demand_assessment.evidence) if req.demand_assessment else [])
+    primary = sum(e.source_class in PRIMARY_CLASSES for e in all_evidence)
+    independent = sum(e.source_class in INDEPENDENT_CLASSES for e in all_evidence)
+    supported = {factor for e in all_evidence for factor in e.supports}
     linked_weight = sum(WEIGHTS[k] for k in present if k in supported)
     linkage = round(linked_weight / TOTAL_WEIGHT * 100, 1)
     evidence_complete = bool(
         coverage == 100 and linkage == 100 and primary >= 1 and independent >= 1
+        and (not demand_report or demand_report["evidence_complete"])
         and not req.critical_gaps
     )
 
@@ -142,6 +149,8 @@ def assess_prelisting(req: PreListingRequest) -> dict:
     if not evidence_complete:
         recommendation = "INSUFFICIENT EVIDENCE"
         reason = "Complete all weighted factors, link evidence to every factor, and include primary plus independent sources; resolve critical gaps."
+        if demand_report and not demand_report["evidence_complete"]:
+            reason += " The linked business-demand assessment is incomplete."
     elif not capital_eligible:
         recommendation = "AVOID — LOT EXCEEDS CAPITAL"
         reason = f"One lot costs ₹{lot_cost:,.0f}, above the declared capital of ₹{req.capital_inr:,.0f}."
@@ -200,6 +209,7 @@ def assess_prelisting(req: PreListingRequest) -> dict:
         "evidence_complete": evidence_complete,
         "primary_source_count": primary,
         "independent_source_count": independent,
+        "linked_business_demand_assessment": demand_report,
         "capital": {
             "capital_inr": req.capital_inr,
             "one_lot_cost_inr": round(lot_cost, 2),
