@@ -78,13 +78,7 @@ jobs:
       - name: Install free PostgreSQL and age tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ca-certificates curl gnupg age
-          sudo install -d /usr/share/postgresql-common/pgdg
-          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /usr/share/keyrings/postgresql.gpg
-          echo "deb [signed-by=/usr/share/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo "$VERSION_CODENAME")-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
-          sudo apt-get update
-          sudo apt-get install -y postgresql-client-16
-          pg_dump --version | grep -E ' 16\.'
+          sudo apt-get install -y age
           python -m pip install --disable-pip-version-check "psycopg[binary]>=3.2,<4"
       - name: Validate required secret presence and same-region direct endpoint
         shell: bash
@@ -122,8 +116,12 @@ jobs:
           set -euo pipefail
           set +x
           umask 077
+          CONTAINER=$(docker ps --filter "ancestor=postgres:16" --format '{{.ID}}' | head -n1)
+          if [ -z "$CONTAINER" ]; then echo "PostgreSQL 16 service container not found"; exit 1; fi
+          docker exec "$CONTAINER" pg_dump --version | grep -E ' 16\.'
           export PGDATABASE="$MARKETINTEL_DATABASE_URL"
-          pg_dump --format=custom --file="$RUNNER_TEMP/marketintel.dump"
+          docker exec -e PGDATABASE "$CONTAINER" pg_dump --format=custom --file=/tmp/marketintel.dump
+          docker cp "$CONTAINER:/tmp/marketintel.dump" "$RUNNER_TEMP/marketintel.dump"
           SIZE=$(stat -c%s "$RUNNER_TEMP/marketintel.dump")
           if [ "$SIZE" -ge 2147483648 ]; then
             echo "Backup exceeds GitHub release asset 2 GiB per-file limit; stopping."
@@ -147,8 +145,10 @@ jobs:
           PGDATABASE: postgres
         run: |
           set -euo pipefail
+          CONTAINER=$(docker ps --filter "ancestor=postgres:16" --format '{{.ID}}' | head -n1)
+          docker cp "$RUNNER_TEMP/restore.dump" "$CONTAINER:/tmp/restore.dump"
           python ops/backup/prepare_restore_roles.py --inventory "$RUNNER_TEMP/source-inventory.json" --dsn-env MARKETINTEL_RESTORE_URL
-          pg_restore --exit-on-error --clean --if-exists --dbname="$MARKETINTEL_RESTORE_URL" "$RUNNER_TEMP/restore.dump"
+          docker exec "$CONTAINER" pg_restore --exit-on-error --clean --if-exists --dbname="$MARKETINTEL_RESTORE_URL" /tmp/restore.dump
           python ops/backup/verify_inventory.py --dsn-env MARKETINTEL_RESTORE_URL --output "$RUNNER_TEMP/restore-inventory.json"
           python - <<'PY'
           import json, os
