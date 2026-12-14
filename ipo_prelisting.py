@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, model_validator
 from ipo_demand_intelligence import IpoDemandRequest, assess as assess_demand
+from ipo_gmp_sentiment import GMPObservation, assess_gmp
 
 router = APIRouter(prefix="/api/ipo", tags=["IPO Pre-Listing Recommendation"])
 
@@ -83,6 +84,7 @@ class PreListingRequest(BaseModel):
     scores: dict[str, float]
     evidence: list[PreListingEvidence] = Field(min_length=2, max_length=100)
     subscription: SubscriptionSnapshot | None = None
+    gmp_observations: list[GMPObservation] = Field(default_factory=list, max_length=50)
     demand_assessment: IpoDemandRequest | None = None
     critical_gaps: list[str] = Field(default_factory=list)
     contrary_evidence: list[str] = Field(default_factory=list)
@@ -138,6 +140,7 @@ def assess_prelisting(req: PreListingRequest) -> dict:
     if present.get("listing_gain_setup", 5) < 2.0:
         hard_weaknesses.append("listing_gain_setup")
 
+    gmp_report = assess_gmp(req.gmp_observations)
     qib = req.subscription.qib_x if req.subscription else None
     qib_fresh = False
     qib_age_hours = None
@@ -188,6 +191,16 @@ def assess_prelisting(req: PreListingRequest) -> dict:
             reason += " QIB demand is below 1.0x; institutional confirmation is weak."
     elif recommendation in positive_tiers and req.stage in {"UPCOMING", "OPEN_PRE_SUBSCRIPTION", "CLOSED_PRELISTING"}:
         reason += " QIB subscription is not required at this stage; reassess when the official subscription window data becomes available."
+    # GMP is deliberately a separate sentiment overlay, not an underwriting score.
+    # A positive GMP cannot create an APPLY; negative/conflicting/stale sentiment
+    # cannot be presented as reliable listing upside.
+    if recommendation in positive_tiers and gmp_report.get("status") == "NEGATIVE_CONSENSUS":
+        if recommendation == "APPLY":
+            recommendation = "APPLY SPECULATIVELY"
+        reason += " Independent fresh GMP observations show a negative median sentiment; speculative cap applied."
+    if recommendation == "APPLY" and gmp_report.get("status") == "SOURCE_DISAGREEMENT":
+        recommendation = "APPLY SPECULATIVELY"
+        reason += " GMP sources materially disagree; listing-sentiment confidence is capped."
     if recommendation in positive_tiers and req.unresolved_contrary_evidence:
         if recommendation == "APPLY":
             recommendation = "APPLY SPECULATIVELY"
@@ -238,7 +251,7 @@ def assess_prelisting(req: PreListingRequest) -> dict:
             "intraday_ohlcv_required": False,
             "broker_connection_required": False,
             "ipo_subscription_data": "Optional before subscription opens; used as a confidence/risk modifier once available.",
-            "gmp": "Not used as a valuation input, expected return or recommendation trigger.",
+            "gmp": "Separate unofficial sentiment module; cannot upgrade APPLY, and source disagreement/negative consensus can cap confidence.",
             "probability": "No listing-gain probability is claimed until a calibrated, leakage-free historical IPO outcome dataset is validated.",
             "execution": "Research recommendation only. No IPO application or broker action is submitted."
         }
