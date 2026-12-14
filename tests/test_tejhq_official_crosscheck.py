@@ -17,6 +17,7 @@ def test_match_rate_is_safe_for_empty_and_full_matches():
     assert module.match_rate(0, 0) == 1.0
     assert module.match_rate(0, 100) == 1.0
     assert module.match_rate(1, 100) == 0.99
+    assert module.OFFICIAL_ARTIFACT_ID == 16679207520
 
 
 def test_workflow_uploads_only_aggregate_reports():
