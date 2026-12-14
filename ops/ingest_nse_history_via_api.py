@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Backfill official NSE EOD bars into MarketIntel through its authenticated ingestion API.
+"""Backfill official NSE EOD bars through the protected MarketIntel API.
 
-No database credentials are read here. The Render API writes to its already configured
-PostgreSQL database. The only credential required is the existing API token supplied
-through the GitHub Actions secret MARKETINTEL_API_TOKEN.
+No database credentials are read here. Prefer a fresh audience-bound GitHub Actions
+OIDC token for each protected request; retain MARKETINTEL_API_TOKEN only as fallback.
 """
 from __future__ import annotations
 
@@ -23,10 +22,29 @@ DEFAULT_BASE_URL = "https://marketintel-v12-o4qc.onrender.com"
 MODEL_CUTOFF = date(2026, 11, 11)
 
 
+def _actions_oidc_available() -> bool:
+    return bool(os.getenv("ACTIONS_ID_TOKEN_REQUEST_URL") and os.getenv("ACTIONS_ID_TOKEN_REQUEST_TOKEN"))
+
+
+def _issue_actions_oidc_token() -> str:
+    """Fetch a fresh short-lived audience-bound token without logging its value."""
+    base = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+    request_token = os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]
+    url = base + ("&" if "?" in base else "?") + urlencode({"audience": "marketintel-nse-ingestion"})
+    req = Request(url, headers={"Authorization": "Bearer " + request_token})
+    with urlopen(req, timeout=20) as response:
+        value = json.loads(response.read().decode("utf-8")).get("value", "")
+    if not value or len(value) > 8192:
+        raise RuntimeError("GitHub Actions OIDC token missing or invalid length")
+    print("::add-mask::" + value)
+    return value
+
+
 def request_json(method: str, url: str, token: str, payload: dict | None = None, timeout: int = 600) -> dict:
     headers = {"Accept": "application/json"}
-    if token:
-        headers["Authorization"] = "Bearer " + token
+    bearer = token or (_issue_actions_oidc_token() if _actions_oidc_available() else "")
+    if bearer:
+        headers["Authorization"] = "Bearer " + bearer
     data = None
     if payload is not None:
         headers["Content-Type"] = "application/json"
@@ -58,8 +76,8 @@ def choose_window(mode: str, start_text: str, end_text: str) -> tuple[date, date
 
 
 def run_backfill(start: date, end: date, mode: str, api_base: str, token: str, requester=request_json, max_sessions: int = 30, dataset_class: str | None = None) -> dict:
-    if not token:
-        raise RuntimeError("MARKETINTEL_API_TOKEN is required; no unauthenticated ingest will be attempted.")
+    if not token and not _actions_oidc_available():
+        raise RuntimeError("MARKETINTEL_API_TOKEN or GitHub Actions OIDC identity is required; no unauthenticated ingest will be attempted.")
     base = api_base.rstrip("/")
     dataset_class = dataset_class or ("post_cutoff_monitoring" if mode == "daily" else "historical_validation_dataset")
     if dataset_class not in {"historical_validation_dataset", "post_cutoff_monitoring"}:
