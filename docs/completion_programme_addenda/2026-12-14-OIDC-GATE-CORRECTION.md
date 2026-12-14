@@ -1,0 +1,9 @@
+# NSE OIDC ingestion gate correction — 2026-12-14
+
+
+
+## Correction — NSE ingestion OIDC owner gate, not static-token dependency — 2026-12-14 20:16 IST / 14:52 UTC
+
+- Further source inspection clarifies the previous monitor warning: `MARKETINTEL_API_TOKEN` is missing in GitHub Actions (run 49301460236), but the current main `.github/workflows/nse-history-backfill.yml` already grants `id-token: write`, acquires an audience-bound `marketintel-nse-ingestion` GitHub OIDC token, and exports it only to the runner environment. Main `ops/ingest_nse_history_via_api.py` accepts `MARKETINTEL_GITHUB_OIDC_TOKEN` as a fallback and refreshes it without logging the value. Therefore the missing static API token is not, by itself, a blocker for this OIDC-enabled workflow; do not ask the owner to add or copy a token solely for this path.
+- Actual ingestion gates remain: (1) documented source-rights/authorization evidence, represented by repository variables `NSE_DATA_AUTOMATION_AUTHORIZED=true`, non-empty `NSE_DATA_AUTHORIZATION_REFERENCE`, and `MARKETINTEL_NSE_DATA_RIGHTS_APPROVED=true`; (2) manual `source_rights_approved=true` and `confirm_ingestion=true` inputs for historical backfill; (3) production Oregon PostgreSQL readiness and schema v4; and (4) completed independent backup/restore/rollback acceptance. Scheduled daily ingestion additionally requires `MARKETINTEL_NSE_DAILY_INGEST_ENABLED=true`. Do not set rights variables without actual documented authorization. Current schema v3 and absent `mi_data_manifests` safely block ingestion.
+- PR #108's refreshed per-request OIDC helper is not merged and its tournament jobs were skipped; no OIDC ingestion has yet been proven end-to-end. The existing main workflow's OIDC setup is source-confirmed but still requires a controlled, authorized run after all gates pass. No credentials were accessed or production requests/mutations made in this review.
