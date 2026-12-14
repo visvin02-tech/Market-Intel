@@ -10,8 +10,8 @@ FACTORS = [
 
 def evidence():
     return [
-        {"claim": "Issuer RHP and audited financial statements", "source_url": "https://www.nseindia.com/ipo", "source_class": "ISSUER_RHP", "published_at": NOW, "observed_at": NOW, "supports": FACTORS},
-        {"claim": "Independent credit and peer valuation assessment", "source_url": "https://www.crisil.com/ratings", "source_class": "CREDIT_RATING", "published_at": NOW, "observed_at": NOW, "supports": FACTORS},
+        {"claim": "Issuer RHP and audited financial statements", "source_url": "https://www.nseindia.com/ipo", "source_class": "ISSUER_RHP", "published_at": NOW, "observed_at": NOW, "supports": ["business_quality", "financial_quality", "valuation", "issue_structure"]},
+        {"claim": "Independent credit and peer valuation assessment", "source_url": "https://www.crisil.com/ratings", "source_class": "CREDIT_RATING", "published_at": NOW, "observed_at": NOW, "supports": ["valuation", "governance", "demand_and_positioning", "listing_gain_setup"]},
     ]
 
 def payload(**updates):
