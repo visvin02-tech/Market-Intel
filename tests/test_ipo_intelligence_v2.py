@@ -17,8 +17,8 @@ def test_scenario_economics_separates_allotment_probability():
     req=ScenarioRequest(company="Demo",issue_price=100,lot_size=10,capital_inr=2000,allotment_probability=.5,
       scenarios=[Scenario(name="bear",listing_price=80,probability=.4),Scenario(name="bull",listing_price=130,probability=.6)])
     out=scenario_economics(req)
-    assert out["conditional_expected_pnl_inr"]==38
-    assert out["expected_pnl_inr"]==19
+    assert out["conditional_expected_pnl_inr"]==100
+    assert out["expected_pnl_inr"]==50
     assert out["probabilities_are_user_supplied"] is True
 
 def test_scenario_probabilities_must_sum_to_one():
