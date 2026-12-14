@@ -24,4 +24,4 @@
 - This is an isolated feature branch. No production deployment, merge, application, broker order, database migration, paid service or secret access was performed.
 - CI has not yet completed for the pull request. Do not call this production-ready until compile/import, full test suite and API route smoke all pass on the exact PR head, followed by review and a separate deployment check.
 - Source URLs, source classes, timestamps and score linkage are structurally validated; this code does not independently verify the truth of source contents. A listing-gain probability remains unavailable until a validated, leakage-free IPO outcomes dataset is built and calibrated.
-- Next: run CI on the PR; fix any failures; then wire the new endpoint into the dashboard and verify end-to-end against source-backed IPO dossiers. Keep all application execution manual and user-controlled.
+- Next: run CI on the latest exact PR head; fix any failures; then verify the dashboard and API end-to-end against source-backed IPO dossiers. Keep all application execution manual and user-controlled.
