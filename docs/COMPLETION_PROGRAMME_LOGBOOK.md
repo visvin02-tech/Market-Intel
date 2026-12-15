@@ -792,3 +792,10 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Main remains 21 commits ahead of Render LIVE SHA; current-main forecast proxy rate limiting is not deployed. PR #134 is designed to detect stale Render deploys on main push. Do not manually trigger while autoDeploy=yes; if parity still fails after merge, investigate Render webhook and request owner action.
 - Neon Oregon schema v3, development_logbook 22, bars/evidence 0/0, no manifest table; no database mutation. Independent production backup, source ingestion, PIT-adjusted data, model edge and intelligence E2E remain blocked/partial. Maintain RESEARCH ONLY / NO TRADE.
 - Full details and exact evidence are in [the 10:29 IST addendum](addenda/2026-12-15-1029-IST.md). Outcome PARTIAL.
+
+
+## Follow-up — measured forecast cold start — 2026-12-15 10:34 IST / 05:04 UTC
+
+- Render logs show the main forecast proxy returned 503 at 04:49:07Z while the forecast service process was still starting; forecast service startup began 04:49:38Z and health returned 200 at 04:49:39Z. Full production smoke subsequently passed. Keep the app's 30-second timeout; PR #134 adds bounded retries only for forecast-health 502/503 (four attempts, 15-second backoff) in the smoke workflow.
+- PR #134 head `fbebcc6c8d9bdb04ff7583d89c891e1093f0c6de`: three-barrier run 49466499945 barrier 1 PASS, barrier 2 queued; forecast smoke 49466499954 PASS; IPO smoke 49466500029 PASS; production smoke 49466499935 queued. No merge yet.
+- Full details are appended in [the 10:29 addendum](addenda/2026-12-15-1029-IST.md). Outcome PARTIAL; production app remains on older SHA, ingestion secret missing, and NO TRADE.
