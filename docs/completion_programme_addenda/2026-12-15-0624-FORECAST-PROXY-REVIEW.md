@@ -1,0 +1,8 @@
+# Follow-up — forecast proxy code review — 2026-12-15 06:24 IST
+
+- Reviewed current-main `forecast_integration.py` blob `8a6bad87b2cface54d3e1a646308b215488ae662`, `forecast_rate_limit.py` blob `e273e65e509becf46ed4ffcc388070adac29d6a9`, and `tests/test_forecast_rate_limit.py` blob `ff69229b3cb4c6752d19d9c857fb299d9e1b3b70`.
+- Implemented controls in source: per-client/per-route in-memory sliding-window limits; 2 MiB JSON body cap; bounded upstream timeout (30s health, 12s research POST); caller-supplied `X-Forwarded-For` is not trusted; HTTP 429 includes `Retry-After`; model decision route intentionally returns 409 / NO_TRADE.
+- Regression tests cover limiter window/route isolation/invalid limits and source-level proxy caps. They do not establish production behavior, true client-IP uniqueness behind Render's proxy, distributed rate limiting, or user authentication. The companion abuse-control doc correctly states that in-memory limits reset on process restart and are not a WAF/authentication.
+- Decision: ADAPT/RETAIN these bounded controls; do not claim auth closure. Before deploy, run exact-main app tests and live smoke including client identity behavior, request-size rejection, 429/Retry-After, forecast cold-start health, POST timeout and disabled decision route. Confirm legitimate callers and rollback first; no allowlist narrowing or secret changes.
+- This strengthens the reason to reconcile/deploy the current-main forecast changes deliberately, but does not justify blind deployment. Render main still runs older SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`.
+- No code or production change made in this review. Outcome PARTIAL; forecast security acceptance remains BLOCKED pending production verification and caller/auth review.
