@@ -909,3 +909,9 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Neon Oregon primary: PostgreSQL 16.16, schema v3, development_logbook 22 rows, exchange bars/evidence 0, manifest table absent. Restore-drill branch: schema v3, logbook 9, bars/evidence 0. No database writes/migrations. Independent durable encrypted backup/restore remains BLOCKED.
 - Competitive review: QuantConnect LEAN event/time-frontier semantics (https://www.quantconnect.com/docs/v1/key-concepts/understanding-time); design-only proposal is explicit observation availability timestamps and future-perturbation tests. No new dependency.
 - Outcome PARTIAL; production readiness NOT ACCEPTED; RESEARCH ONLY / NO TRADE. $0 spend, same-region PostgreSQL, no secret exposure, no destructive changes and no execution remain binding.
+
+
+## Hourly control-loop record — 2026-12-16 00:16 IST / 18:46 UTC
+
+- Append-only evidence: [dated addendum](completion_programme_addenda/2026-12-16-0016-IST.md), commit `8e19ff23076570544568b158831e715393d5b75d`.
+- Key status: PR #141's three barriers passed but its final aggregation job failed; its production, forecast and IPO smoke jobs passed. Do not merge until the aggregator diagnostic is inspected and fixed. Main Render logs show health 200 through 18:37:34Z followed by orderly shutdown; no later start evidence. Direct API probes were blocked by DNS failure. Neon Oregon primary remains migration v3, logbook 22, exchange bars/evidence 0, manifest table absent. NSE ingestion run 49600112812 skipped/failed configuration because the GitHub Actions `MARKETINTEL_API_TOKEN` secret is missing; source-rights gate also remains closed. Production readiness NOT ACCEPTED; RESEARCH ONLY / NO TRADE.
