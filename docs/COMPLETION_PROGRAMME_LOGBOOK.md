@@ -859,3 +859,13 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Neon Oregon primary remains migration v3, development_logbook 22, exchange bars/evidence 0. Separate backup project's `backup_store.encrypted_backups` table currently contains 0 rows; independent persisted encrypted backup/restore is BLOCKED.
 - Competitive scan: NautilusTrader Parquet catalog, UTC timestamp contract and chronological replay patterns reviewed; design-only adaptation recorded in the addendum. No dependency or production change.
 - Outcome PARTIAL; production readiness NOT ACCEPTED. No deployment, database mutation, secret access, billing/network change, trade or IPO application. Continue RESEARCH ONLY / NO TRADE.
+
+
+## Hourly control-loop record — 2026-12-15 21:16 IST / 15:46 UTC
+
+- Full fresh evidence, acceptance matrix, competitive scan and next actions are appended in [the dated addendum](completion_programme_addenda/2026-12-15-2116-IST.md), committed as `0fcb1980074dfc459bc47297a2aef18d712aa8f2`.
+- Render main service logs show repeated `/api/health` HTTP 200 through 15:47:20Z. This is health-only evidence; full readiness and expanded production smoke remain unverified. Forecast service had no fresh log evidence in the queried 15:35–15:50Z window.
+- Neon Oregon primary remains PostgreSQL 16.16, migration v3, canonical `development_logbook` 22 rows, `mi_exchange_bars` 0 and `mi_exchange_evidence` 0. No database writes or migrations were made. Independent encrypted backup/restore remains blocked.
+- Main Render LIVE application SHA remains `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`; deployment parity is not accepted against later main commits. Public-source tournament defect issue #74 and evidence-backed decision/E2E issue #55 remain open; full PR inventory could not be verified from this connector response.
+- Competitive pattern reviewed: QuantConnect LEAN Apache-2.0 event/time-frontier semantics. Decision is design-only adaptation through availability-time/future-perturbation tests; no dependency added.
+- Outcome PARTIAL; production readiness NOT ACCEPTED. Maintain $0 spend, same-region PostgreSQL, no secret exposure, no destructive change, no trades/broker orders/IPO applications, and RESEARCH ONLY / NO TRADE. Next action: resolve exact main SHA/open PR inventory and repair/re-run the current-main tournament acceptance gates.
