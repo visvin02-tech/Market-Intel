@@ -12,7 +12,7 @@ def test_live_smoke_sha_is_event_aware_and_covers_forecast_proxy_changes():
     assert deployed
     expression = match.group(1)
     assert "github.event_name == 'pull_request'" in expression
-    assert deployed[-1] in expression
+    assert "github.event.pull_request.base.sha" in expression
     assert "github.sha" in expression
     assert '"forecast_integration.py"' in workflow
     assert '"forecast_rate_limit.py"' in workflow
