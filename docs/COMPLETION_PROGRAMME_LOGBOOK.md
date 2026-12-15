@@ -849,3 +849,13 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - PR #138 remains OPEN; exact-commit three-barrier and IPO checks passed but production and forecast smoke jobs were CANCELLED. Rebase against current main and require fresh uncancelled release-SHA acceptance before merging.
 - Competitive adaptation: LEAN (Apache-2.0) event-time frontier; implement lightweight availability-time/future-perturbation tests, not a runtime dependency. Model/data acceptance remains blocked by the documented prior test-window and scorecard defects.
 - Outcome PARTIAL; production readiness NOT ACCEPTED. Maintain $0 spend, same-region DB, no secrets in chat/logs, no production deploy/migration, no trades or IPO applications, and RESEARCH ONLY / NO TRADE. Deadline 2027-01-01.
+
+
+## Hourly control-loop record — 2026-12-15 20:16 IST / 14:46 UTC
+
+- Full evidence and acceptance matrix are appended in [the dated addendum](completion_programme_addenda/2026-12-15-2016-IST.md).
+- Current-main three-barrier CI run `49555084231` completed SUCCESS. PR #138 exact-head three-barrier and IPO smoke passed, but production and forecast smoke runs `49533161022` and `49533160889` were CANCELLED; PR #138 is 2 ahead / 3 behind and must be rebased before fresh uncancelled acceptance.
+- Main Render LIVE deployment remains `dep-dcfrpi6gekts73e5vq40` at app SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`; main HEAD before this docs record was `1227121fcc84126732e38267f56139a7fec0ec20`. Render logs show health 200 through 14:14:20Z followed by orderly shutdown; current liveness/readiness is NOT VERIFIED, not a confirmed outage.
+- Neon Oregon primary remains migration v3, development_logbook 22, exchange bars/evidence 0. Separate backup project's `backup_store.encrypted_backups` table currently contains 0 rows; independent persisted encrypted backup/restore is BLOCKED.
+- Competitive scan: NautilusTrader Parquet catalog, UTC timestamp contract and chronological replay patterns reviewed; design-only adaptation recorded in the addendum. No dependency or production change.
+- Outcome PARTIAL; production readiness NOT ACCEPTED. No deployment, database mutation, secret access, billing/network change, trade or IPO application. Continue RESEARCH ONLY / NO TRADE.
