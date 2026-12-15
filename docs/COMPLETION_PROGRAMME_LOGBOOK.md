@@ -817,3 +817,23 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 ## Documentation reference correction — 2026-12-15 16:16 IST
 
 - The prior parity-follow-up record contains a literal placeholder in its addendum commit reference. Correct commit: `6d3d622dfc7fd54dcff5d76598df66da4edf6d7f`, path `docs/completion_programme_addenda/2026-12-15-1616-PARITY-FOLLOWUP.md`. Correction addendum: `docs/completion_programme_addenda/2026-12-15-1616-REFERENCE-CORRECTION.md`, commit `632a89c6bbb3f9ce8a396d2baf0c9f0f91bab6b9`. The original entry is preserved unchanged.
+
+
+## Hourly control-loop record — 2026-12-15 18:16 IST / 12:46 UTC
+
+- Full operational evidence and the live acceptance matrix are appended in [the dated addendum](completion_programme_addenda/2026-12-15-1816-IST.md).
+- Main GitHub SHA last explicitly verified: `860c4b0fb3c107670edbce7874594c64fa6cc365`; main three-barrier CI run `49491240278` completed SUCCESS across barriers 1–3 and final status. CI success is not production acceptance.
+- Render main LIVE deploy `dep-dcfrpi6gekts73e5vq40`, SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`, is 27 commits behind main, including forecast application code. PR #134 remains OPEN and is intended to make production smoke enforce current release SHA. No deployment initiated.
+- Main app logs show repeated /api/health 200 through 12:26:52Z, then orderly shutdown at 12:26:53Z; no later startup/request records were returned through 12:46:30Z. Service is configured not_suspended. Direct public API probes were inaccessible. Current liveness/readiness NOT VERIFIED; this is a material liveness warning, not a confirmed outage.
+- Forecast service deploy `dep-dce26ogn74is738pe56g`, SHA `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`, logs show /health 200 and /openapi 200 at 11:50:06–11:50:08Z, disabled /decision 409, then orderly shutdown 12:05:33Z; no later startup/request records through 12:46:30Z. Current liveness/auth remain NOT VERIFIED.
+- Neon Oregon PostgreSQL 16.16 primary: schema v3, development_logbook 22, exchange bars/evidence 0, mi_data_manifests absent. Read-only restore-drill branch query returned schema v3 and 9 logbook rows, confirming an older snapshot only, not a current-state independent backup. No DB writes/migrations.
+- Owner dependency remains: configure the existing authorized Actions credential under exactly `MARKETINTEL_API_TOKEN` and explicitly satisfy the documented source-rights approval gate. No secret values accessed/requested. PR #108 remains open and unaccepted; schema v4 is not deployed.
+- Competitive scan: LEAN Apache-2.0 event-time frontier supports publication/availability-time isolation; Freqtrade GPL-3.0 lookahead-analysis compares full vs sliced runs. Adapt only the test patterns (future-availability guard and independent perturbation harness); no dependencies or code copied. Exact links and acceptance criteria are in the addendum.
+- Outcome PARTIAL; production readiness NOT ACCEPTED. No deploy, merge, DB mutation, secret access, billing change, network change, purchase, trade, broker order or IPO application. Maintain $0 spend, same-region DB and RESEARCH ONLY / NO TRADE.
+
+
+## Evidence correction — current main SHA — 2026-12-15 18:16 IST
+
+- Follow-up commit lookup identified current main HEAD as `b7f188947111a44fed64482c013ae722a9874700`, not merely the previously recorded `860c4b0...`. The current exact-main three-barrier run `49522570538` (workflow ID `437936760`) completed SUCCESS; all four jobs are to be recorded only after inspecting the job payload.
+- GitHub compare from Render LIVE SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d` to current main `b7f188947111a44fed64482c013ae722a9874700` is 35 ahead / 0 behind. The delta includes application changes in `forecast_integration.py` and `forecast_rate_limit.py`, so deployment parity remains BLOCKED.
+- The original 18:16 surveillance record is retained unchanged; correction detail is in [the correction addendum](completion_programme_addenda/2026-12-15-1816-HEAD-CORRECTION.md).
