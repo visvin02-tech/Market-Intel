@@ -2,12 +2,24 @@ import re
 from pathlib import Path
 
 
-def test_live_smoke_sha_matches_latest_logged_render_app_deployment():
+def test_live_smoke_sha_is_event_aware_and_covers_forecast_proxy_changes():
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github" / "workflows" / "production-live-acceptance-smoke.yml").read_text(encoding="utf-8")
     logbook = (root / "docs" / "COMPLETION_PROGRAMME_LOGBOOK.md").read_text(encoding="utf-8")
-    match = re.search(r"EXPECTED_APP_SHA:\s*([0-9a-f]{40})", workflow)
+    match = re.search(r"EXPECTED_APP_SHA:\\s*(.+)", workflow)
     deployed = re.findall(r"app SHA `([0-9a-f]{40})`", logbook)
     assert match is not None
     assert deployed
-    assert match.group(1) == deployed[-1]
+    expression = match.group(1)
+    assert "github.event_name == 'pull_request'" in expression
+    assert deployed[-1] in expression
+    assert "github.sha" in expression
+    assert '"forecast_integration.py"' in workflow
+    assert '"forecast_rate_limit.py"' in workflow
+    assert "release_deadline=time.monotonic()+300" in workflow
+    assert "reported==expected" in workflow
+    assert "retry_transient_http and e.code in (502,503)" in workflow
+    assert "retry_transient_http=True" in workflow
+    assert "time.sleep(15)" in workflow
+    assert "queue: max" in workflow
+    assert "cancel-in-progress: false" in workflow
