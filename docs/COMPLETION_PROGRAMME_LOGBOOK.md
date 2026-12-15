@@ -835,3 +835,10 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Reviewed the stale PR #134 change and transplanted its event-aware production release-SHA gate onto a fresh branch based on current main. PR [#138](https://github.com/visvin02-tech/Market-Intel/pull/138), head `c00a84dc1abc5fee46148b9e1dd36dbf307e7bc3`, is 2 commits ahead / 0 behind main. It covers forecast proxy paths, bounded five-minute live SHA wait, transient 502/503 cold-start retry, and existing route/auth/fail-closed smoke.
 - No PR workflow run was visible at the immediate post-push query; exact-head CI and live main-push smoke remain PENDING/NOT TESTED. PR metadata initially reports mergeable=false; no merge attempted. PR #134 remains open pending acceptance of #138.
 - No production deploy, DB, credential, network, billing or trading change. Details: [follow-up addendum](completion_programme_addenda/2026-12-15-1716-SMOKE-REBASE.md).
+
+ 
+## PR #138 smoke workflow cancellation alert — 2026-12-15 17:16 IST
+
+- PR #138 recomputed mergeable=true at head `c00a84dc1abc5fee46148b9e1dd36dbf307e7bc3`. Three-barrier run `49533160928` remains IN_PROGRESS; IPO smoke `49533160885` PASS.
+- Critical production acceptance smoke `49533161022` and forecast smoke `49533160889` were both CANCELLED about 19 seconds after creation; no job records or cancellation reason/actor were returned. Root cause UNCLASSIFIED. Do not retry unchanged or claim acceptance. Details: [cancellation follow-up](completion_programme_addenda/2026-12-15-1716-SMOKE-REBASE.md).
+- Production release parity remains BLOCKED; no deploy initiated. Investigate the workflow cancellation/concurrency/provider cause and obtain a targeted, successful run before merging/deploying.
