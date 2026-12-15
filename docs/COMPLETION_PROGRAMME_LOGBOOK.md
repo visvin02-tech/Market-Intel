@@ -915,3 +915,13 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 
 - Append-only evidence: [dated addendum](completion_programme_addenda/2026-12-16-0016-IST.md), commit `8e19ff23076570544568b158831e715393d5b75d`.
 - Key status: PR #141's three barriers passed but its final aggregation job failed; its production, forecast and IPO smoke jobs passed. Do not merge until the aggregator diagnostic is inspected and fixed. Main Render logs show health 200 through 18:37:34Z followed by orderly shutdown; no later start evidence. Direct API probes were blocked by DNS failure. Neon Oregon primary remains migration v3, logbook 22, exchange bars/evidence 0, manifest table absent. NSE ingestion run 49600112812 skipped/failed configuration because the GitHub Actions `MARKETINTEL_API_TOKEN` secret is missing; source-rights gate also remains closed. Production readiness NOT ACCEPTED; RESEARCH ONLY / NO TRADE.
+
+
+## Hourly control-loop record — 2026-12-16 02:16 IST / 20:46 UTC
+
+- Append-only evidence: [dated addendum](completion_programme_addenda/2026-12-16-0216-IST.md), committed in this surveillance branch.
+- PR #144 exact-head three-barrier run #605 passed; forecast #154 and IPO #148 smoke passed; production smoke #147 was cancelled before its verification step. Do not merge on partial smoke coverage.
+- Main Render service remains configured/not suspended and latest listed deployment is LIVE at SHA 8cb3cd113dd94df99a8ac8cf12649f8c6135974d. Logs show /api/health 200 through 20:10:04Z, then graceful shutdown at 20:10:08Z with no later startup in the 19:46–20:46Z query. Current liveness/readiness is NOT VERIFIED, not declared an outage. Forecast logs show startup/health 200 then orderly shutdown; its PR-head contract smoke passed.
+- Neon Oregon primary read-only inventory: PostgreSQL 16.16, schema v3, development_logbook 22 rows, exchange bars/evidence 0, manifest table absent. Restore-drill branch remains same-project only; independent encrypted backup/restore BLOCKED.
+- Owner dependency remains missing GitHub Actions secret MARKETINTEL_API_TOKEN; source-rights and schema-v4 gates also block ingestion. No secret values accessed.
+- Acceptance matrix, exact evidence and next actions are in the [dated addendum](completion_programme_addenda/2026-12-16-0216-IST.md). Outcome PARTIAL; production readiness NOT ACCEPTED; RESEARCH ONLY / NO TRADE.
