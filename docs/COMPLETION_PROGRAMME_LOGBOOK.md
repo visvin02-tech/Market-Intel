@@ -817,3 +817,28 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 ## Documentation reference correction — 2026-12-15 16:16 IST
 
 - The prior parity-follow-up record contains a literal placeholder in its addendum commit reference. Correct commit: `6d3d622dfc7fd54dcff5d76598df66da4edf6d7f`, path `docs/completion_programme_addenda/2026-12-15-1616-PARITY-FOLLOWUP.md`. Correction addendum: `docs/completion_programme_addenda/2026-12-15-1616-REFERENCE-CORRECTION.md`, commit `632a89c6bbb3f9ce8a396d2baf0c9f0f91bab6b9`. The original entry is preserved unchanged.
+
+ 
+## Hourly control-loop record — 2026-12-15 17:16 IST / 11:46 UTC
+
+- Full evidence, acceptance matrix and next actions are appended in [the dated addendum](completion_programme_addenda/2026-12-15-1716-IST.md).
+- Current main HEAD at inspection: `b7f188947111a44fed64482c013ae722a9874700`; main three-barrier CI run `49522570538` PASS. PR #108 exact-head CI/forecast/IPO/production-smoke checks pass, but its public-source tournament run `49275147664` is SKIPPED because source-rights approval is closed; PR #108 remains OPEN/non-mergeable. PR #134 checks pass except production acceptance smoke `49466499935` CANCELLED; PR #134 remains OPEN/non-mergeable.
+- Render main LIVE deploy `dep-dcfrpi6gekts73e5vq40` is still SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`; current main is 35 commits ahead/0 behind, including forecast runtime code. Logs show `/api/health 200` through 11:05:44Z and orderly shutdown 11:05:48Z; no later logs in the queried window. Direct health/readiness probes were inaccessible, so current liveness and release parity remain NOT TESTED/BLOCKED, not declared outage.
+- Forecast LIVE deploy `dep-dce26ogn74is738pe56g` SHA `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; logs show startup and `/health`/`openapi` 200, disabled decision route 409, then orderly shutdown. Current probe/auth review remains OPEN.
+- Neon Oregon primary read-only inventory: PostgreSQL 16.16, migration v3, `development_logbook` 22 rows, 13 public tables, exchange bars/evidence 0; `mi_data_manifests` absent. Restore-drill branch is queryable but stale (v3, 9 logbook rows); backup contract is ephemeral, not durable independent backup.
+- Market-data and model acceptance remain BLOCKED: rights approval gate closed, ingestion skipped, no new production bars/evidence, no fresh exact-main 2025–2026 untouched holdout artifact, and no predictive edge. Keep RESEARCH ONLY / NO TRADE.
+- No production, DB, secret, network, billing or trading mutation. $0 spend maintained.
+
+
+## Production smoke rebase follow-up — 2026-12-15 17:16 IST
+
+- Reviewed the stale PR #134 change and transplanted its event-aware production release-SHA gate onto a fresh branch based on current main. PR [#138](https://github.com/visvin02-tech/Market-Intel/pull/138), head `c00a84dc1abc5fee46148b9e1dd36dbf307e7bc3`, is 2 commits ahead / 0 behind main. It covers forecast proxy paths, bounded five-minute live SHA wait, transient 502/503 cold-start retry, and existing route/auth/fail-closed smoke.
+- No PR workflow run was visible at the immediate post-push query; exact-head CI and live main-push smoke remain PENDING/NOT TESTED. PR metadata initially reports mergeable=false; no merge attempted. PR #134 remains open pending acceptance of #138.
+- No production deploy, DB, credential, network, billing or trading change. Details: [follow-up addendum](completion_programme_addenda/2026-12-15-1716-SMOKE-REBASE.md).
+
+ 
+## PR #138 smoke workflow cancellation alert — 2026-12-15 17:16 IST
+
+- PR #138 recomputed mergeable=true at head `c00a84dc1abc5fee46148b9e1dd36dbf307e7bc3`. Three-barrier run `49533160928` remains IN_PROGRESS; IPO smoke `49533160885` PASS.
+- Critical production acceptance smoke `49533161022` and forecast smoke `49533160889` were both CANCELLED about 19 seconds after creation; no job records or cancellation reason/actor were returned. Root cause UNCLASSIFIED. Do not retry unchanged or claim acceptance. Details: [cancellation follow-up](completion_programme_addenda/2026-12-15-1716-SMOKE-REBASE.md).
+- Production release parity remains BLOCKED; no deploy initiated. Investigate the workflow cancellation/concurrency/provider cause and obtain a targeted, successful run before merging/deploying.
