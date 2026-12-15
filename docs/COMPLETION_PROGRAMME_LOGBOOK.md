@@ -925,3 +925,12 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Neon Oregon PostgreSQL 16.16 read-only inventory: 13 public tables, development_logbook 22 rows, mi_exchange_bars 0, mi_exchange_evidence 0, migration v3, mi_data_manifests absent. No DB writes/migrations.
 - Tournament workflow is source-rights gated; scripts are present on current main, correcting the stale #74 missing-file observation. Dataset remains raw/unadjusted with PIT, symbol/ISIN, corporate-action and fundamental/macro gaps; no model promotion. Owner must configure existing Actions secret MARKETINTEL_API_TOKEN and separately approve data rights before collection; no secret values requested or accessed.
 - Outcome PARTIAL; production readiness NOT ACCEPTED. Maintain $0 spend, same-region DB, no credential exposure, no destructive change, no trades/broker orders/IPO applications, RESEARCH ONLY / NO TRADE.
+
+
+## Hourly control-loop record — 2026-12-16 04:16 IST / 2026-12-15 22:46 UTC
+
+- Full current evidence and acceptance matrix: [dated addendum](completion_programme_addenda/2026-12-16-0416-IST.md), committed as `c77971c6b80335eb08a6836d76698582db510186`.
+- Current main tip before this record: `02f62961fbb0cea04703c39eec427f1ed210b86f`; exact-main three-barrier CI `49655600838` passed all four jobs. Render main LIVE deploy remains `dep-dcfrpi6gekts73e5vq40` at application SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`, **55 commits behind main** including forecast runtime changes. Do not blindly deploy.
+- Neon Oregon PostgreSQL 16.16 remains schema v3, `development_logbook` 22, exchange bars/evidence 0. Separate Oregon backup project exists but `backup_store.encrypted_backups` has 0 rows; independent encrypted backup/restore is blocked.
+- Fresh route probes failed at DNS/retrieval; Render logs show prior health 200 followed by orderly shutdown, with no fresh-window records. Current liveness/readiness NOT VERIFIED, not a confirmed outage. Forecast auth/network review remains open.
+- NSE research collection remains fail-closed behind source-rights approval and owner-managed Actions token. Current tests cover FRED diagnostics and cutoff/purge, but do not prove exact final coverage through 2026-11-11 or probability-baseline metric separation. PIT total returns and model edge remain blocked. Production readiness NOT ACCEPTED; RESEARCH ONLY / NO TRADE.
