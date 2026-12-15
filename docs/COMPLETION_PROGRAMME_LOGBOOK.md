@@ -830,3 +830,10 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Owner dependency remains: configure the existing authorized Actions credential under exactly `MARKETINTEL_API_TOKEN` and explicitly satisfy the documented source-rights approval gate. No secret values accessed/requested. PR #108 remains open and unaccepted; schema v4 is not deployed.
 - Competitive scan: LEAN Apache-2.0 event-time frontier supports publication/availability-time isolation; Freqtrade GPL-3.0 lookahead-analysis compares full vs sliced runs. Adapt only the test patterns (future-availability guard and independent perturbation harness); no dependencies or code copied. Exact links and acceptance criteria are in the addendum.
 - Outcome PARTIAL; production readiness NOT ACCEPTED. No deploy, merge, DB mutation, secret access, billing change, network change, purchase, trade, broker order or IPO application. Maintain $0 spend, same-region DB and RESEARCH ONLY / NO TRADE.
+
+
+## Evidence correction — current main SHA — 2026-12-15 18:16 IST
+
+- Follow-up commit lookup identified current main HEAD as `b7f188947111a44fed64482c013ae722a9874700`, not merely the previously recorded `860c4b0...`. The current exact-main three-barrier run `49522570538` (workflow ID `437936760`) completed SUCCESS; all four jobs are to be recorded only after inspecting the job payload.
+- GitHub compare from Render LIVE SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d` to current main `b7f188947111a44fed64482c013ae722a9874700` is 35 ahead / 0 behind. The delta includes application changes in `forecast_integration.py` and `forecast_rate_limit.py`, so deployment parity remains BLOCKED.
+- The original 18:16 surveillance record is retained unchanged; correction detail is in [the correction addendum](completion_programme_addenda/2026-12-15-1816-HEAD-CORRECTION.md).
