@@ -934,3 +934,16 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Neon Oregon PostgreSQL 16.16 remains schema v3, `development_logbook` 22, exchange bars/evidence 0. Separate Oregon backup project exists but `backup_store.encrypted_backups` has 0 rows; independent encrypted backup/restore is blocked.
 - Fresh route probes failed at DNS/retrieval; Render logs show prior health 200 followed by orderly shutdown, with no fresh-window records. Current liveness/readiness NOT VERIFIED, not a confirmed outage. Forecast auth/network review remains open.
 - NSE research collection remains fail-closed behind source-rights approval and owner-managed Actions token. Current tests cover FRED diagnostics and cutoff/purge, but do not prove exact final coverage through 2026-11-11 or probability-baseline metric separation. PIT total returns and model edge remain blocked. Production readiness NOT ACCEPTED; RESEARCH ONLY / NO TRADE.
+
+
+## Hourly control-loop record — 2026-12-16 05:16 IST / 2026-12-15 23:46 UTC
+
+- Full current evidence, acceptance matrix and next actions: [dated addendum](completion_programme_addenda/2026-12-16-0516-IST.md).
+- Main HEAD before this record: `4eac32cf030e57998047fb9f99cb59e81582218e`; exact-main three-barrier CI run 49667012846 PASS (all four jobs). Health monitor 49672829456 succeeded, but it is not a complete live acceptance smoke.
+- Main Render LIVE deploy remains `dep-dcfrpi6gekts73e5vq40` / app SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`, **57 commits behind main**, including forecast runtime changes. Main health request logs returned 200 through 23:36:02Z; no newer logs in the final five-minute window. Fresh full route/readiness smoke NOT TESTED.
+- PR #144's three-barrier, forecast and IPO smokes passed, but its production live acceptance smoke 49631877510 was CANCELLED. Do not merge or treat release parity as accepted. Its proposed queue-max/release-SHA gate was reviewed; rebase and non-cancelled smoke remain required.
+- Forecast service logs last showed health 200 at 20:48:48Z then orderly shutdown at 21:03:48Z; no fresh current-window logs. Current liveness/auth remains NOT TESTED, not a confirmed outage.
+- Neon Oregon PostgreSQL 16.16 read-only inventory: migration v3, 13 public tables, `development_logbook` 22 rows, exchange bars/evidence 0/0, manifest table absent. No DB writes/migrations; independent encrypted backup/restore remains BLOCKED.
+- Current tournament tests still fail to assert exact holdout coverage through 2026-11-11 and lack a prevalence-baseline probability-metric regression. Rights/OIDC and schema-v4 gates keep ingestion closed. No model promotion; RESEARCH ONLY / NO TRADE.
+- Competitive gap: adapt LEAN event-time availability and Freqtrade future-perturbation leakage tests without adding dependencies. Acceptance: exact holdout date coverage and post-cutoff perturbation invariance; details in addendum.
+- No production, database, credential, network, billing or trading changes. Production readiness NOT ACCEPTED; $0 spend and same-region DB decisions preserved.
