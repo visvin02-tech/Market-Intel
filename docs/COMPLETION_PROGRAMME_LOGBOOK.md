@@ -773,3 +773,11 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Competitive register update: adapt LEAN's event-time/time-frontier rule into local PIT perturbation tests; adapt DVC's content-hash/versioned-manifest approach without adding a service/dependency or placing raw exchange data in public Git. Full source URLs, licenses/patterns, gaps and measurable tests are in the addendum.
 - Safe actions: read-only repository/Render/Neon inspection and one read-only health-monitor rerun. No secrets, DB writes/migrations/exports, deploys, network/auth changes, paid resources, trades or IPO applications.
 - Outcome PARTIAL. Next: owner sets exact Actions secret key; resolve forecast proxy timeout; reconcile #108; resolve Gtlinfra audit; implement PIT/scorecard/FRED/frequency fixes; complete actual private production backup/restore before schema v4 or backfill.
+
+
+## Correction — main-to-Render application drift — 2026-12-15 10:22 IST / 04:52 UTC
+
+- Correction to the 09:16 IST record: current main is 21 commits ahead / 0 behind the Render LIVE application SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`. The diff includes application changes from commit `685ae4e0c66094b18b5542fc0eebfbdb5d1ed1d9`: modified `forecast_integration.py` and new `forecast_rate_limit.py`. These security controls are on main but not deployed to Render.
+- Three-barrier CI 49279475301 passed, and route smoke 49279475141 passed against the OLD expected SHA `8cb3cd...`; this does not prove the new limiter is deployed. The production smoke workflow hard-codes the old SHA and omits the forecast source files from push path filters. Render config says autoDeploy=yes on main, yet latest LIVE deploy remains the old SHA; no later deploy is listed.
+- Deployment acceptance for forecast proxy hardening is therefore BLOCKED. Do not manually trigger Render deploy while autoDeploy is enabled; investigate webhook/deploy event and only accept when LIVE SHA matches the intended main commit and a full smoke passes. Proposed CI correction and acceptance tests are recorded in [the deployment-drift correction](addenda/2026-12-15-1022-DEPLOYMENT-DRIFT-CORRECTION.md).
+- Outcome remains PARTIAL / RESEARCH ONLY / NO TRADE. No production change made.
