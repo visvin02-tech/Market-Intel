@@ -6,7 +6,7 @@ def test_live_smoke_sha_is_event_aware_and_covers_forecast_proxy_changes():
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github" / "workflows" / "production-live-acceptance-smoke.yml").read_text(encoding="utf-8")
     logbook = (root / "docs" / "COMPLETION_PROGRAMME_LOGBOOK.md").read_text(encoding="utf-8")
-    match = re.search(r"EXPECTED_APP_SHA:\\s*(.+)", workflow)
+    match = re.search(r"EXPECTED_APP_SHA:[ \\t]*(.+)", workflow)
     deployed = re.findall(r"app SHA `([0-9a-f]{40})`", logbook)
     assert match is not None
     assert deployed
