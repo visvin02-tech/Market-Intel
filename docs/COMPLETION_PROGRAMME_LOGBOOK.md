@@ -781,3 +781,13 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Neon Oregon PostgreSQL 16.16 remains migration v3 with development_logbook 22 rows, exchange bars/evidence 0, and no mi_data_manifests. Scheduled source refresh run 49479831251 succeeded but adapter refresh was SKIPPED because Actions secret `MARKETINTEL_API_TOKEN` is missing. Owner must configure the existing authorized value under that exact repository secret name; never send it in chat.
 - Prior model artifact defects remain critical; no corrected untouched holdout or predictive edge. Independent encrypted backup/restore, schema v4, source rights, intelligence E2E and public-ingress review remain BLOCKED/PARTIAL. Competitive adaptations: LEAN event-time/future-perturbation tests; MLflow-style immutable model/dataset lineage manifest, without managed services.
 - Outcome PARTIAL; no deploy, merge, DB write, secret access, billing change, trade or IPO application. Maintain $0 spend, same-region DB and RESEARCH ONLY / NO TRADE.
+
+
+## Hourly control-loop record — 2026-12-15 14:16 IST / 08:46 UTC
+
+- Full evidence, acceptance matrix, competitor pattern and next actions are recorded in [the dated addendum](completion_programme_addenda/2026-12-15-1416-IST.md).
+- Main HEAD inspected: `860c4b0fb3c107670edbce7874594c64fa6cc365`; main three-barrier run 49491240278 PASS. PR #134 remains OPEN/non-mergeable against stale base; its three-barrier, forecast and IPO checks PASS but live production acceptance run 49466499935 is CANCELLED.
+- Render main LIVE remains deploy `dep-dcfrpi6gekts73e5vq40` at app SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`, 27 commits behind main including forecast runtime changes. Health monitor 49491478361 returned HTTP 200 at 07:49:49Z; Render logs later show orderly shutdown at 08:04:49Z and no later startup in the queried window. Current liveness is NOT TESTED, not declared down.
+- Owner action required: configure the existing authorized Render API token in GitHub Actions repository secrets under exactly `MARKETINTEL_API_TOKEN`. Source refresh run 49500849031 succeeded but skipped ingestion because the secret was missing. Do not send the token in chat.
+- Neon Oregon PostgreSQL 16.16 read-only inventory: migration v3, development_logbook 22, exchange bars 0, exchange evidence 0, no `mi_data_manifests`, 13 public tables. Restore-drill branch exists but read-only SQL returned endpoint-not-found; independent encrypted backup/restore remains BLOCKED.
+- Outcome PARTIAL; full readiness NOT ACCEPTED. Maintain RESEARCH ONLY / NO TRADE, $0 spend, same-region DB and 2027-01-01 deadline.
