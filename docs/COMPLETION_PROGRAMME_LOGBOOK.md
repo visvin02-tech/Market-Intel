@@ -805,3 +805,10 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Owner dependency remains: configure the existing authorized Render API token in GitHub Actions repository secrets under exactly `MARKETINTEL_API_TOKEN`; do not expose/request the value in chat. Source-rights approval variable also defaults closed; ingestion must remain skipped until rights are confirmed.
 - Competitive benchmark: LEAN (Apache-2.0) event-time frontier and NautilusTrader deterministic replay/timestamp contracts; Freqtrade lookahead-analysis perturbation. Adapt small local future-data perturbation and deterministic replay tests; no heavy runtime dependency.
 - Outcome PARTIAL. No code/deploy/merge/DB/secret/billing/network/trading mutation. Maintain $0 spend, same-region PostgreSQL, RESEARCH ONLY / NO TRADE and 2027-01-01 deadline.
+
+
+## Deployment parity follow-up — 2026-12-15 16:16 IST / 10:46 UTC
+
+- GitHub compare confirms main HEAD last recorded before this run `860c4b0fb3c107670edbce7874594c64fa6cc365` is 27 commits ahead / 0 behind Render LIVE app SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`. The diff includes application changes in `forecast_integration.py` and new `forecast_rate_limit.py`, not just docs/workflows.
+- Main three-barrier run `49491240278` passed, but PR #134 remains OPEN and is specifically intended to make production smoke enforce `release_commit == github.sha` and trigger on forecast source paths. Prior smoke #23 validated only old SHA `8cb3cd1...`. Deployment parity remains BLOCKED; no blind deployment initiated.
+- Detailed evidence and controlled-deploy gate: [parity follow-up](completion_programme_addenda/2026-12-15-1616-PARITY-FOLLOWUP.md), commit `PLACEHOLDER`.
