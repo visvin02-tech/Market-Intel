@@ -1,0 +1,5 @@
+# Evidence correction — current main SHA — 2026-12-15 18:16 IST
+
+The earlier surveillance addendum correctly recorded the most recent explicitly referenced main SHA as `860c4b0fb3c107670edbce7874594c64fa6cc365`, but a follow-up commit lookup identified the actual current main HEAD as `b7f188947111a44fed64482c013ae722a9874700` (documentation-only correction commit dated 2026-12-15 10:48:57Z). Current main-to-Render comparison is therefore **35 commits ahead / 0 behind**, not 27. The 35-commit delta includes the same application changes in `forecast_integration.py` and `forecast_rate_limit.py`, plus documentation/workflow changes. The main three-barrier run for this exact main SHA is `49522570538` (workflow ID `437936760`), completed SUCCESS; CI does not close deployment parity.
+
+This is an append-only correction; the original entry is retained. No deployment, database write, secret access, network change or production mutation was made. The controlled production smoke/release-SHA gate remains open under PR #134.
