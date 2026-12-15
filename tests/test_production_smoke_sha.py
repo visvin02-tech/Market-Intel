@@ -18,3 +18,6 @@ def test_live_smoke_sha_is_event_aware_and_covers_forecast_proxy_changes():
     assert '"forecast_rate_limit.py"' in workflow
     assert "release_deadline=time.monotonic()+300" in workflow
     assert "reported==expected" in workflow
+    assert "retry_transient_http and e.code in (502,503)" in workflow
+    assert "retry_transient_http=True" in workflow
+    assert "time.sleep(15)" in workflow
