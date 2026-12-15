@@ -893,3 +893,8 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 
 - PR [#141](https://github.com/visvin02-tech/Market-Intel/pull/141), head `21724f7d27d21b1620c630e3a462a928b7a158f5`: three-barrier run 49594472223 IN_PROGRESS (dependency install PASS; primary validation running); production smoke 49594472360 IN_PROGRESS; forecast smoke 49594472279 IN_PROGRESS; IPO pre-listing smoke 49594472290 PASS. No exact-head CI/production acceptance claim yet. Details: [CI status addendum](docs/completion_programme_addenda/2026-12-15-2216-PR141-CI-STATUS.md).
 - Two documentation-only commits landed on main after PR #141's base. Allow active runs to finish, then rebase and rerun exact-head checks before merge. No deploy or production change.
+
+
+## Current-main / PR #141 head correction — 2026-12-15 22:16 IST
+
+- After this run's documentation commits, current main is `ac64e562edb6f5f035262c9964ae72d92379621e`. Fresh compare to Render LIVE app SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`: **47 ahead / 0 behind**, including forecast runtime code. PR #141 head `21724f7d27d21b1620c630e3a462a928b7a158f5` is **4 ahead / 4 behind, diverged** because main gained append-only docs commits after PR creation. Allow active workflows to finish before rebase. Details: [head correction](docs/completion_programme_addenda/2026-12-15-2216-HEAD-CORRECTION.md).
