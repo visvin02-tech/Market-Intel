@@ -869,3 +869,14 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Main Render LIVE application SHA remains `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`; deployment parity is not accepted against later main commits. Public-source tournament defect issue #74 and evidence-backed decision/E2E issue #55 remain open; full PR inventory could not be verified from this connector response.
 - Competitive pattern reviewed: QuantConnect LEAN Apache-2.0 event/time-frontier semantics. Decision is design-only adaptation through availability-time/future-perturbation tests; no dependency added.
 - Outcome PARTIAL; production readiness NOT ACCEPTED. Maintain $0 spend, same-region PostgreSQL, no secret exposure, no destructive change, no trades/broker orders/IPO applications, and RESEARCH ONLY / NO TRADE. Next action: resolve exact main SHA/open PR inventory and repair/re-run the current-main tournament acceptance gates.
+
+
+## Hourly control-loop record — 2026-12-15 22:16 IST / 16:46 UTC
+
+- Full evidence and acceptance matrix: [dated addendum](docs/completion_programme_addenda/2026-12-15-2216-IST.md).
+- Current main HEAD: `4063517c098e063bb9c06271c5dcaa56369b2970`; three-barrier CI run 49580672750 PASS. Main post-test health monitor 49581071825 recorded HTTP 200 at 15:49:57Z, but Actions `MARKETINTEL_API_TOKEN` was MISSING.
+- Render main LIVE deploy remains `dep-dcfrpi6gekts73e5vq40` / app SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`, 41 commits behind current main. Logs show /api/health 200 through 16:05:35Z then orderly shutdown at 16:05:39Z; current liveness/readiness not verified. Forecast service logs show shutdown at 15:04:24Z, no fresh health.
+- Neon Oregon primary: PG16, migration v3, 13 public tables, `development_logbook` 22 rows, exchange bars/evidence 0. Restore-drill branch is stale at 9 rows; durable independent backup remains blocked.
+- PR #138 release-SHA smoke: three-barrier and IPO smoke passed; critical production and forecast smokes cancelled. Current compare to main: 2 ahead / 6 behind, diverged. PR #108: old branch checks passed but public tournament skipped by rights gate; current compare 4 ahead / 37 behind, diverged. Neither is accepted for merge.
+- Current-main tournament source and tests exist; cutoff/purge and FRED diagnostics are implemented, but workflow remains gated on documented source-rights approval. No current-main tournament artifact or model edge accepted. LEAN time-frontier benchmark and proposed future-data perturbation test are recorded in the addendum.
+- Outcome PARTIAL. No deploy, DB write/migration, secret access/change, network change, spending or trading. Maintain $0 / same-region / RESEARCH ONLY / NO TRADE.
