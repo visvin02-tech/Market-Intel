@@ -812,3 +812,8 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - GitHub compare confirms main HEAD last recorded before this run `860c4b0fb3c107670edbce7874594c64fa6cc365` is 27 commits ahead / 0 behind Render LIVE app SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`. The diff includes application changes in `forecast_integration.py` and new `forecast_rate_limit.py`, not just docs/workflows.
 - Main three-barrier run `49491240278` passed, but PR #134 remains OPEN and is specifically intended to make production smoke enforce `release_commit == github.sha` and trigger on forecast source paths. Prior smoke #23 validated only old SHA `8cb3cd1...`. Deployment parity remains BLOCKED; no blind deployment initiated.
 - Detailed evidence and controlled-deploy gate: [parity follow-up](completion_programme_addenda/2026-12-15-1616-PARITY-FOLLOWUP.md), commit `PLACEHOLDER`.
+
+
+## Documentation reference correction — 2026-12-15 16:16 IST
+
+- The prior parity-follow-up record contains a literal placeholder in its addendum commit reference. Correct commit: `6d3d622dfc7fd54dcff5d76598df66da4edf6d7f`, path `docs/completion_programme_addenda/2026-12-15-1616-PARITY-FOLLOWUP.md`. Correction addendum: `docs/completion_programme_addenda/2026-12-15-1616-REFERENCE-CORRECTION.md`, commit `632a89c6bbb3f9ce8a396d2baf0c9f0f91bab6b9`. The original entry is preserved unchanged.
