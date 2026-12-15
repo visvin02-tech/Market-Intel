@@ -828,3 +828,10 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Neon Oregon primary read-only inventory: PostgreSQL 16.16, migration v3, `development_logbook` 22 rows, 13 public tables, exchange bars/evidence 0; `mi_data_manifests` absent. Restore-drill branch is queryable but stale (v3, 9 logbook rows); backup contract is ephemeral, not durable independent backup.
 - Market-data and model acceptance remain BLOCKED: rights approval gate closed, ingestion skipped, no new production bars/evidence, no fresh exact-main 2025–2026 untouched holdout artifact, and no predictive edge. Keep RESEARCH ONLY / NO TRADE.
 - No production, DB, secret, network, billing or trading mutation. $0 spend maintained.
+
+
+## Production smoke rebase follow-up — 2026-12-15 17:16 IST
+
+- Reviewed the stale PR #134 change and transplanted its event-aware production release-SHA gate onto a fresh branch based on current main. PR [#138](https://github.com/visvin02-tech/Market-Intel/pull/138), head `c00a84dc1abc5fee46148b9e1dd36dbf307e7bc3`, is 2 commits ahead / 0 behind main. It covers forecast proxy paths, bounded five-minute live SHA wait, transient 502/503 cold-start retry, and existing route/auth/fail-closed smoke.
+- No PR workflow run was visible at the immediate post-push query; exact-head CI and live main-push smoke remain PENDING/NOT TESTED. PR metadata initially reports mergeable=false; no merge attempted. PR #134 remains open pending acceptance of #138.
+- No production deploy, DB, credential, network, billing or trading change. Details: [follow-up addendum](completion_programme_addenda/2026-12-15-1716-SMOKE-REBASE.md).
