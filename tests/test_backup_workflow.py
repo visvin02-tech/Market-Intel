@@ -17,3 +17,10 @@ def test_independent_backup_workflow_is_single_manual_fail_closed_job():
     assert "MARKETINTEL_DATABASE_URL" in raw
     assert "print(dsn)" not in raw
     assert "echo $MARKETINTEL_DATABASE_URL" not in raw
+    assert "contents: write" not in raw
+    assert "GH_TOKEN" not in raw
+    assert "gh release create" not in raw
+    assert "Persist encrypted backup" not in raw
+    assert "no durable backup was persisted" in raw
+    assert '"$RUNNER_TEMP/marketintel.dump.age"' in raw
+    assert '"$RUNNER_TEMP/backup-manifest.json.age"' in raw

@@ -740,3 +740,8 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 ## Follow-up — forecast proxy controls reviewed — 2026-12-15 06:24 IST
 
 - Current-main forecast proxy implements bounded per-client/per-route in-memory sliding-window limits, a 2 MiB JSON body cap, 30s health / 12s research POST upstream timeouts, ignores caller-supplied X-Forwarded-For, returns 429 with Retry-After, and leaves model decision route disabled with 409 / NO_TRADE. Unit/source tests cover basic limiter and body/rate-limit contracts. The limiter resets on process restart and is not authentication or a distributed WAF; production client-IP behavior and enforcement are unverified. See [review addendum](completion_programme_addenda/2026-12-15-0624-FORECAST-PROXY-REVIEW.md). No code/deploy/network change made. Deployment remains deliberately gated on exact-main tests, live abuse-control smoke and caller/auth review.
+
+
+## Security correction — public GitHub release backup path — 2026-12-15 07:16 IST
+
+- Current repository visibility is PUBLIC. The existing manually gated backup workflow had `contents: write` and `gh release create` for encrypted PostgreSQL dump/manifest assets. This is incompatible with the user's prohibition on DB exports to public repositories. No successful publication is evidenced; do not infer an incident without checking releases. A mitigation PR removes release publication and leaves only an ephemeral encrypted restore drill; durable backup remains BLOCKED pending an owner-approved private free destination. See [the dated safety correction](completion_programme_addenda/2026-12-15-0716-BACKUP-RELEASE-SAFETY.md).
