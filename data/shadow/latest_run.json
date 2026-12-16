@@ -1,5 +1,5 @@
 {
-  "completed_at_utc": "2026-12-16T14:34:13.108742+00:00",
+  "completed_at_utc": "2026-12-16T14:36:11.764146+00:00",
   "fetch_errors": {},
   "forecast_engine_commit": "5ec59e3fe2bdebb43c0f015242fbcf5c701e5636",
   "horizons_sessions": [
@@ -15,6 +15,7 @@
     "errors": [],
     "events": 60,
     "forecasts": 60,
+    "gate_audits": 0,
     "settlements": 0,
     "status": "VALID"
   },
