@@ -46,6 +46,21 @@ This is a private personal research programme, not a production data integration
 - Every event is marked NO_TRADE. Ungated diagnostic probabilities are recorded only to score the underlying model prospectively; they do not override official abstention.
 - The runner now appends versioned GATE_AUDIT events for existing forecasts after reconstructing their exact input history by hash. It records detailed official validation metrics and structured rejection details without rewriting the original FORECAST event. A separate candidate validation uses test_size=max(80, 5*horizon), four folds through 126 sessions and two folds at 252 sessions; fewer than 30 out-of-sample forecasts is labelled LOW_POWER_NOT_PROVEN. This candidate gate is research-only and does not change the deployed engine or its NO_TRADE decision.
 
+### Official deployed-engine gate audit — first 10-symbol sample
+
+A separate, hash-matched re-execution of the official validation gate was appended as immutable GATE_AUDIT events. These are per-symbol historical validation diagnostics, not matured prospective outcomes and not a market-wide statistical proof.
+
+| Horizon | Gate result | Mean ROC-AUC | Mean Brier | Mean Brier skill vs 0.25 | Mean return skill vs zero |
+|---|---:|---:|---:|---:|---:|
+| 1 session | 10/10 ABSTAIN | 0.502 | 0.261 | -0.044 | -0.047 |
+| 5 sessions | 10/10 ABSTAIN | 0.488 | 0.280 | -0.101 | -0.240 |
+| 21 sessions | 10/10 input rejected | Not scored | Not scored | Not scored | Not scored |
+| 60 sessions | 10/10 input rejected | Not scored | Not scored | Not scored | Not scored |
+
+The 1- and 5-session results show no demonstrated predictive edge in this initial sample: average ROC-AUC is near 0.50 and Brier skill is negative. The official gate correctly abstained. The 21/60-session failures are an implementation issue: test_size=80 creates fewer than five test origins per fold. The 126/252-session API calls are unsupported. Do not convert these failures into a BUY signal.
+
+The action-history API returned HTTP 429 for five symbols during one run. The runner now uses a 2.5-second minimum interval and bounded Retry-After/exponential backoff. No settlement is allowed where the corporate-action history is unavailable.
+
 ## Historical tournament design
 
 - Engine source pinned to the live Render forecast-engine commit: `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`.
