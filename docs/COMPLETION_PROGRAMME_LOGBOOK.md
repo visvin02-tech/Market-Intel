@@ -966,3 +966,11 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Owner dependency reconfirmed: monitor `49701598863` HTTP 200 but Actions token MISSING; source refresh `49703341089` SUCCESS only because source refresh safely skipped for missing `MARKETINTEL_API_TOKEN`. Owner must configure the already-authorised token under that exact Actions secret name and complete the separate NSE source-rights approval. No secret values accessed/requested.
 - LEAN (Apache-2.0) event-time/bar-end semantics and MLflow (Apache-2.0) local tracking/lineage reviewed; adapt PIT availability-time tests and a lightweight deterministic run manifest, no new dependency. PIT total returns, untouched holdout, calibrated/net-cost edge, ingestion, module E2E and independent encrypted restore remain blocked. RESEARCH ONLY / NO TRADE.
 - Outcome PARTIAL; production readiness NOT ACCEPTED. No production, DB, auth/network, billing or trading changes.
+
+
+## Live production smoke recovery — 2026-12-16 08:19 IST / 02:49 UTC
+
+- Follow-up addendum: [live smoke recovery](completion_programme_addenda/2026-12-16-0819-LIVE-SMOKE-RECOVERY.md), first committed as `110a928e9896bbb6f239fa04f1ca3f08926a269e`.
+- Main Render app restarted and completed startup at 02:48:47Z; health 200 and route logs show readiness/storage/market data/exchange/backtest/forecast/historical/IPO health 200. Production smoke `49704663104` PASS; forecast smoke `49704663139` PASS; IPO smoke `49704663182` PASS. Historical decision returned expected 422 and unauthenticated historical/admin writes returned 401.
+- Forecast service cold-start completed at 02:49:12Z; /health 200 at 02:49:15Z; main proxy returned 200 at 02:49:16Z. Earlier 503 was transient cold-start; explicit warm-up remains a reliability improvement. Three-barrier run `49704663160` still in progress at 02:49:23Z (barrier 1 PASS, barrier 2 validations PASS, cleanup pending).
+- Production smoke validates currently deployed SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`, not latest main `619c3d0139d93e70f398f763c027cc88c099e2f0` (58 commits ahead). Deployment parity and full platform readiness remain BLOCKED. Actions token missing, source rights pending, DB bars/evidence 0/0, independent backup empty, PIT/model acceptance not passed. RESEARCH ONLY / NO TRADE.
