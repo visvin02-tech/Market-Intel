@@ -379,7 +379,7 @@ def run(ledger_path: Path, status_path: Path):
         raise RuntimeError(f"Existing shadow ledger failed integrity: {audit['errors']}")
     forecast_events = [e for e in existing if e.get("event_type") == "FORECAST"]
     settled_ids = {e.get("forecast_id") for e in existing if e.get("event_type") == "SETTLEMENT"}
-    gate_audited_ids = {e.get("forecast_id") for e in existing if e.get("event_type") == "GATE_AUDIT"}
+    gate_audited_ids = {(e.get("forecast_id"), e.get("audit_version", "official_gate_reproduction_v1"))\n                        for e in existing if e.get("event_type") == "GATE_AUDIT"}
     new_events = []
 
     # Re-run the official gate against the exact frozen input history where the
@@ -390,7 +390,7 @@ def run(ledger_path: Path, status_path: Path):
         fid = forecast["forecast_id"]
         horizon = int(forecast["horizon_sessions"])
         symbol = forecast["symbol"]
-        if fid in gate_audited_ids or horizon > 60 or symbol not in frames:
+        if (fid, "candidate_validation_v2") in gate_audited_ids or symbol not in frames:
             continue
         origin = pd.to_datetime(forecast["forecast_origin_date"]).date()
         asof = frames[symbol][frames[symbol].date <= origin].copy()
@@ -412,6 +412,7 @@ def run(ledger_path: Path, status_path: Path):
         new_events.append({
             "event_id": "gate-audit-" + audit_id,
             "event_type": "GATE_AUDIT",
+            "audit_version": "candidate_validation_v2",
             "forecast_id": fid,
             "symbol": symbol,
             "horizon_sessions": horizon,
