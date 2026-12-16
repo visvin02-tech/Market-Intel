@@ -989,3 +989,11 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - TejHQ terms updated 2026-11-26 permit personal research but explicitly do not establish exchange rights. Data remains PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED. No NSE authorization requested or accessed.
 - PR #155 open/unmerged; no deployment or production changes. Forecast engine remains deployed at 5ec59e3fe2bdebb43c0f015242fbcf5c701e5636; main app remains deployed at 8cb3cd113dd94df99a8ac8cf12649f8c6135974d.
 - Outcome PARTIAL ENGINEERING PASS; predictive edge NOT PROVEN; prospective outcomes NOT MATURED; RESEARCH ONLY / NO TRADE; $0 spend.
+
+
+## Hourly control-loop record — 2026-12-16 20:55 IST / 15:25 UTC
+
+- Prospective diagnostic review: [dated addendum](completion_programme_addenda/2026-12-16-2055-IST.md). The 60 new candidate_validation_v3 audits show negative mean Brier skill at every horizon. Mean ROC-AUC: 1-session 0.489, 5-session 0.490, 21-session 0.475, 60-session 0.501, 126-session 0.544, 252-session 0.357. 21/60/126/252 remain LOW_POWER_NOT_PROVEN; all horizons fail/inconclusive on average, including 60 sessions with only 2/10 local benchmark passes. One RELIANCE 252-session fold error is retained; no threshold relaxation.
+- Deployed official gate: 1/5-session abstentions; 21/60-session input rejection/abstention; 126/252 unsupported. The 80-row test window is inadequate for longer validation; keep this as an engine defect.
+- Prospective integrity remains PASS only; zero settlements. Predictive edge NOT PROVEN; trading economics not tested as a full portfolio. No external human review. All decisions NO_TRADE.
+- Corrected historical tournament run 49829522382 remains IN_PROGRESS; no accepted historical scorecard yet.
