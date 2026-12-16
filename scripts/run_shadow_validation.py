@@ -185,12 +185,16 @@ def official_engine_gate(frame, horizon):
         return {
             "status": result.get("status", "UNKNOWN"),
             "validation_decision": result.get("validation_decision"),
+            "validation_metrics": result.get("validation_metrics"),
             "probability_up": result.get("probability_up"),
+            "eligible_for_live_trading": result.get("eligible_for_live_trading", False),
+            "action": result.get("action", "NO_TRADE"),
             "reason": result.get("reason"),
         }
     except Exception as exc:
         # Preserve the abstention/error as evidence; never turn it into a signal.
         return {"status": "INPUT_REJECTED_OR_ABSTAINED",
+                "detail": getattr(exc, "detail", None),
                 "reason": f"{type(exc).__name__}: {str(exc)[:300]}"}
 
 
