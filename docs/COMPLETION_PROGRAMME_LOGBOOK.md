@@ -944,3 +944,13 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Neon Oregon PostgreSQL 16.16 read-only inventory confirms schema v3, 13 public tables, canonical development_logbook 22 rows, exchange bars/evidence 0. Schema v4/data manifests absent. No DB writes. Independent encrypted backup/restore remains blocked.
 - NSE collection remains blocked pending owner-managed Actions secret MARKETINTEL_API_TOKEN and explicit source-rights approval. Model validation remains blocked by incomplete PIT/adjusted total-return history, exact holdout coverage and probability-metric separation; no predictive edge accepted.
 - Competitive finding: LEAN period end-time availability semantics support explicit observation-availability/future-perturbation tests; no dependency added. Outcome PARTIAL; production readiness NOT ACCEPTED; RESEARCH ONLY / NO TRADE.
+
+
+## Hourly control-loop record — 2026-12-16 13:16 IST / 07:46 UTC
+
+- Full evidence and acceptance matrix: [dated addendum](completion_programme_addenda/2026-12-16-1316-IST.md).
+- Current main HEAD before this documentation update: `619c3d0139d93e70f398f763c027cc88c099e2f0`; exact-main three-barrier CI `49686962739` PASS. PR #144 three-barrier, forecast and IPO checks PASS, but its live production acceptance smoke `49631877510` is CANCELLED; do not merge without a fresh uncancelled smoke.
+- Render main LIVE deploy `dep-dcfrpi6gekts73e5vq40` remains at app SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`, 58 commits behind main. Main `/api/health` logs return HTTP 200 through 07:46:52Z; this is health-only, not full readiness. Forecast service had `/health` 200 at 06:49:20Z but orderly shutdown at 07:04:21Z; latest liveness NOT VERIFIED.
+- Neon Oregon PostgreSQL read-only inventory: schema v3, development_logbook 22 rows, exchange bars/evidence 0/0, IPO lifecycle/outcomes 0/0. Schema v4 absent. No DB writes. Independent encrypted backup/restore remains blocked.
+- Authenticated source refresh skipped because Actions secret `MARKETINTEL_API_TOKEN` is missing; separate NSE source-rights approval is also required. PIT adjusted data, complete untouched holdout and predictive edge remain blocked. Production readiness NOT ACCEPTED; RESEARCH ONLY / NO TRADE.
+- Competitive finding: LEAN period end-time availability semantics reinforce the need for separate observation availability timestamps and future-perturbation tests; no dependency added.
