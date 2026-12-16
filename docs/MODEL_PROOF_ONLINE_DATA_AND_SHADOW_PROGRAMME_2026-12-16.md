@@ -44,7 +44,7 @@ This is a private personal research programme, not a production data integration
 - No outcomes had matured at the first run; settlement count is zero.
 - Official engine gate: all 1- and 5-session outputs ABSTAIN because chronological research gates did not all pass; 21- and 60-session calls were rejected because the hard-coded 80-row test fold produces fewer than five test origins; 126/252 are unsupported by the deployed API.
 - Every event is marked NO_TRADE. Ungated diagnostic probabilities are recorded only to score the underlying model prospectively; they do not override official abstention.
-- The next runner revision also records detailed official validation metrics and structured rejection details. Those details will appear on new daily forecasts; the original immutable forecasts are not rewritten.
+- The runner now appends versioned GATE_AUDIT events for existing forecasts after reconstructing their exact input history by hash. It records detailed official validation metrics and structured rejection details without rewriting the original FORECAST event. A separate candidate validation uses test_size=max(80, 5*horizon), four folds through 126 sessions and two folds at 252 sessions; fewer than 30 out-of-sample forecasts is labelled LOW_POWER_NOT_PROVEN. This candidate gate is research-only and does not change the deployed engine or its NO_TRADE decision.
 
 ## Historical tournament design
 
