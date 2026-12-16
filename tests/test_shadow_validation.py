@@ -54,3 +54,21 @@ def test_orphan_settlement_is_blocked():
     })])
     assert result["status"] == "BLOCKED"
     assert result["errors"][0]["error"] == "ORPHAN_SETTLEMENT"
+
+
+def test_supplemental_gate_audit_is_immutable_and_linked():
+    forecast = {"event_id": "e1", "event_type": "FORECAST", "forecast_id": "f1"}
+    text, _ = append_events("", [forecast])
+    audit = {
+        "event_id": "e2", "event_type": "GATE_AUDIT", "forecast_id": "f1",
+        "reconstructed_input_hash_matches": True,
+        "official_engine_gate": {"status": "ABSTAIN"},
+    }
+    text, count = append_events(text, [audit])
+    assert count == 1
+    assert verify_ledger(parse_ledger(text))["gate_audits"] == 1
+    try:
+        append_events(text, [dict(audit, event_id="e3")])
+        assert False, "duplicate gate audit should be rejected"
+    except ValueError:
+        pass
