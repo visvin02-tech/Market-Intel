@@ -251,7 +251,10 @@ def forecast_symbol(symbol, raw, action_map, source_hash):
                         "benchmark_probability_up": bprob,
                         "point_in_time_verified": True, "universe_frozen": True,
                         "source_hash": source_hash,
-                        "mase_scale": float(np.mean(np.abs(np.diff(train.forward_return.to_numpy()))))
+                        # MASE denominator: in-sample MAE of the zero-return
+                        # naive forecast for this horizon (not differences between
+                        # overlapping forward-return labels).
+                        "mase_scale": float(np.mean(np.abs(train.forward_return.to_numpy())))
                             if len(train) > 1 else None,
                         "train_rows": int(len(train)),
                         "origin_date": origin_day.isoformat(),
@@ -398,10 +401,11 @@ def build_scorecard(rows, ledger_validation, tournament_evaluation, manifest, co
         "horizons_sessions": list(HORIZONS),
         "refit_block_sessions": REFIT_BLOCK,
         "cost_sensitivity_bps": list(COST_SENSITIVITY_BPS),
+        "mase_definition": "MAE divided by the training-only mean absolute forward return, equivalent to the zero-return naive forecast MAE for the same horizon.",
         "excluded_observations": excluded,
         "sector_validation": "NOT_TESTED: source cohort does not include a verified sector classification.",
-        "index_benchmark": "NOT_TESTED: this source does not publish official index levels; buy-and-hold is same-stock, same-origin.",
-        "portfolio_simulation": "NOT_TESTED: results are per-forecast cost sensitivities, not a full position-sizing, liquidity, turnover, tax and execution simulator.",
+        "index_benchmark": "NOT_TESTED: this source does not publish official index levels; a stock buy-and-hold portfolio baseline is also NOT_TESTED.",
+        "portfolio_simulation": "NOT_TESTED: no buy-and-hold portfolio or model portfolio simulation; per-forecast cost sensitivities do not measure position sizing, liquidity, turnover, drawdown, taxes or execution.",
         "model_proof": score,
         "ledger_validation": ledger_validation,
         "tournament_evaluation": tournament_evaluation,
