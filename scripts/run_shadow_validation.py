@@ -130,6 +130,15 @@ def model_code_identity():
     return hashes, canonical_hash(hashes)
 
 
+def input_history_hash(frame):
+    bars = frame.tail(2500)
+    return canonical_hash([
+        [r.date.isoformat(), float(r.open), float(r.high), float(r.low),
+         float(r.close), float(r.volume)]
+        for r in bars.itertuples(index=False)
+    ])
+
+
 def as_bars(frame):
     return [
         {
@@ -201,11 +210,7 @@ def official_engine_gate(frame, horizon):
 def forecast_event(symbol, frame, horizon, model_hash, model_hashes, latest_status):
     origin = frame.date.iloc[-1].isoformat()
     bars = frame.tail(2500).copy()
-    input_hash = canonical_hash([
-        [r.date.isoformat(), float(r.open), float(r.high), float(r.low),
-         float(r.close), float(r.volume)]
-        for r in bars.itertuples(index=False)
-    ])
+    input_hash = input_history_hash(bars)
     diagnostic = diagnostic_forecast(bars, horizon)
     if diagnostic is None:
         return None
@@ -339,7 +344,50 @@ def run(ledger_path: Path, status_path: Path):
         raise RuntimeError(f"Existing shadow ledger failed integrity: {audit['errors']}")
     forecast_events = [e for e in existing if e.get("event_type") == "FORECAST"]
     settled_ids = {e.get("forecast_id") for e in existing if e.get("event_type") == "SETTLEMENT"}
+    gate_audited_ids = {e.get("forecast_id") for e in existing if e.get("event_type") == "GATE_AUDIT"}
     new_events = []
+
+    # Re-run the official gate against the exact frozen input history where the
+    # hash still matches. This adds an immutable audit event; it never rewrites
+    # the original forecast or upgrades an abstention.
+    gate_audits_appended = 0
+    for forecast in forecast_events:
+        fid = forecast["forecast_id"]
+        horizon = int(forecast["horizon_sessions"])
+        symbol = forecast["symbol"]
+        if fid in gate_audited_ids or horizon > 60 or symbol not in frames:
+            continue
+        origin = pd.to_datetime(forecast["forecast_origin_date"]).date()
+        asof = frames[symbol][frames[symbol].date <= origin].copy()
+        if len(asof) < 625:
+            continue
+        reconstructed_hash = input_history_hash(asof)
+        matches = reconstructed_hash == forecast["source_data_hash"]
+        gate = official_engine_gate(asof, horizon) if matches else {
+            "status": "RECONSTRUCTION_HASH_MISMATCH",
+            "reason": "Source history changed since the immutable forecast was recorded.",
+        }
+        audit_payload = {
+            "forecast_id": fid, "input_hash": reconstructed_hash,
+            "gate": gate, "hash_matches": matches,
+        }
+        audit_id = canonical_hash(audit_payload)
+        new_events.append({
+            "event_id": "gate-audit-" + audit_id,
+            "event_type": "GATE_AUDIT",
+            "forecast_id": fid,
+            "symbol": symbol,
+            "horizon_sessions": horizon,
+            "audited_at_utc": datetime.now(timezone.utc).isoformat(),
+            "original_source_hash": forecast["source_data_hash"],
+            "reconstructed_input_hash": reconstructed_hash,
+            "reconstructed_input_hash_matches": matches,
+            "official_engine_gate": gate,
+            "forecast_engine_commit": forecast["forecast_engine_commit"],
+            "note": "Supplemental gate audit; original FORECAST event remains immutable.",
+        })
+        gate_audited_ids.add(fid)
+        gate_audits_appended += 1
 
     # Settle previously frozen predictions before adding today's forecasts.
     for forecast in forecast_events:
@@ -383,6 +431,7 @@ def run(ledger_path: Path, status_path: Path):
         "model_code_hash": model_hash,
         "forecast_engine_commit": os.getenv("FORECAST_ENGINE_COMMIT", "UNPINNED"),
         "new_events_appended": appended,
+        "gate_audits_appended": gate_audits_appended,
         "ledger_audit": final_audit,
         "raw_market_data_persisted": False,
         "trading_authorized": False,
