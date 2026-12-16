@@ -238,11 +238,11 @@ def forecast_symbol(symbol, raw, action_map, source_hash):
                 ):
                     fid = digest_json({
                         "symbol": symbol, "horizon": horizon, "origin": origin_ts,
-                        "model": "MarketIntel_LogisticRidge_v0.4.0", "benchmark": benchmark,
+                        "model": "MarketIntel_v0.4.0_LogisticProbability_RidgeReturn_AdjustedOHLC", "benchmark": benchmark,
                     })
                     output_rows.append({
                         "forecast_id": fid, "symbol": symbol, "sector": "UNCLASSIFIED",
-                        "horizon": str(horizon), "model": "MarketIntel_LogisticRidge_v0.4.0",
+                        "horizon": str(horizon), "model": "MarketIntel_v0.4.0_LogisticProbability_RidgeReturn_AdjustedOHLC",
                         "benchmark": benchmark, "forecast_origin": origin_ts,
                         "target_start": target_start, "target_end": target_end,
                         "feature_cutoff": feature_cutoff, "actual_return": actual,
@@ -439,7 +439,7 @@ def main():
         "source_card": CARD_URL, "terms_url": TERMS_URL,
         "file_hashes": hashes,
         "downloaded_at_utc": datetime.now(timezone.utc).isoformat(),
-        "raw_market_data_persisted_in_artifact": False,
+        "raw_market_data_persisted_in_artifact": False,\n        "price_adjustment": "adj_close and adj_factor_cumulative; high/low multiplied by cumulative factor; raw volume retained",
     }
     source_hash = digest_json(manifest)
     all_rows, excluded = [], {}
