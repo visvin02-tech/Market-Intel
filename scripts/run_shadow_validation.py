@@ -207,6 +207,41 @@ def official_engine_gate(frame, horizon):
                 "reason": f"{type(exc).__name__}: {str(exc)[:300]}"}
 
 
+def candidate_validation_gate(frame, horizon):
+    """Research-only validation with horizon-scaled test folds; never authorizes trading."""
+    from types import SimpleNamespace
+    try:
+        from forecast_validation import evaluate_walk_forward
+        n_splits = 2 if horizon >= 252 else 4
+        test_size = max(80, 5 * horizon)
+        bars = as_bars(frame.tail(6000))
+        required = 300 + n_splits * test_size + horizon
+        if len(bars) < required:
+            return {"status": "INSUFFICIENT_HISTORY", "required_bars": required,
+                    "available_bars": len(bars), "research_power_status": "NOT_PROVEN"}
+        req = SimpleNamespace(
+            bars=bars, data_source="TejHQ_PERSONAL_RESEARCH_ONLY",
+            horizon_bars=horizon, n_splits=n_splits, min_train_size=300,
+            test_size=test_size, transaction_cost_bps=20.0,
+            factor_rows=[], probability_threshold=0.55,
+        )
+        result = evaluate_walk_forward(req)
+        oos_n = int(result.get("observations", {}).get("oos_forecasts", 0))
+        result["research_power_status"] = (
+            "LOW_POWER_NOT_PROVEN" if oos_n < 30 else "ELIGIBLE_FOR_INDEPENDENT_REVIEW"
+        )
+        result["candidate_fold_design"] = {
+            "test_size": test_size, "n_splits": n_splits,
+            "minimum_bars": required, "minimum_test_origins_per_fold": 5,
+        }
+        result["trading_authorized"] = False
+        return result
+    except Exception as exc:
+        return {"status": "CANDIDATE_VALIDATION_ERROR",
+                "reason": f"{type(exc).__name__}: {str(exc)[:300]}",
+                "trading_authorized": False}
+
+
 def forecast_event(symbol, frame, horizon, model_hash, model_hashes, latest_status):
     origin = frame.date.iloc[-1].isoformat()
     bars = frame.tail(2500).copy()
@@ -367,9 +402,11 @@ def run(ledger_path: Path, status_path: Path):
             "status": "RECONSTRUCTION_HASH_MISMATCH",
             "reason": "Source history changed since the immutable forecast was recorded.",
         }
+        candidate_frame = asof.tail(2500) if horizon <= 60 else asof
+        candidate_gate = candidate_validation_gate(candidate_frame, horizon)
         audit_payload = {
             "forecast_id": fid, "input_hash": reconstructed_hash,
-            "gate": gate, "hash_matches": matches,
+            "gate": gate, "candidate_gate": candidate_gate, "hash_matches": matches,
         }
         audit_id = canonical_hash(audit_payload)
         new_events.append({
@@ -383,6 +420,7 @@ def run(ledger_path: Path, status_path: Path):
             "reconstructed_input_hash": reconstructed_hash,
             "reconstructed_input_hash_matches": matches,
             "official_engine_gate": gate,
+            "candidate_validation_gate": candidate_gate,
             "forecast_engine_commit": forecast["forecast_engine_commit"],
             "note": "Supplemental gate audit; original FORECAST event remains immutable.",
         })
