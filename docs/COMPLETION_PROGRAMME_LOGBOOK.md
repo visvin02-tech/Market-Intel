@@ -1077,3 +1077,14 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Runner candidate validation labels row provenance USER_SUPPLIED_NOT_INDEPENDENTLY_AUTHENTICATED despite declared TejHQ source; treat as diagnostic, not authenticated provenance.
 - Render live forecast deploy `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636` (deploy `dep-dce26ogn74is738pe56g`); main app `8cb3cd113dd94df99a8ac8cf12649f8c6135974d` (deploy `dep-dcfrpi6gekts73e5vq40`). No deploy or config changes.
 - TejHQ terms updated 2026-11-26; personal research only; no exchange licence. No new data, $0 spend, no authorization. External human review NOT PERFORMED; product rights BLOCKED; full portfolio economics/holdout NOT TESTED; long horizons BLOCKED until matured. All decisions NO_TRADE.
+
+
+## Hourly control-loop record — 2026-12-17 03:40 IST
+
+- Addendum: [2026-12-17-0340-IST.md](completion_programme_addenda/2026-12-17-0340-IST.md).
+- PR #155 remains OPEN / UNMERGED, head `b47b671d7ae784d044af1261be80b70860a1bd0c`; main `62c1b52488922173495cfd00c9edd06d38bdc3e2`. Framework CI 49906232618 PASS. Production acceptance smoke 49906232575 FAIL: `/api/forecast-engine/health` HTTP 503 `FORECAST_ENGINE_UNREACHABLE`, read timeout; no unchanged retry or mutation.
+- Forecast Render live commit `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; main app `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`; no deploy.
+- Historical tournament 49829522382: 213,057 derived rows, 50-symbol frozen cohort / 49 scored / 18 groups; independent mechanical audit zero errors. Artifact SHA-256 `fa5fe19acce3cc28412a092330490be872cf0b09fc6707ca386a931cc36974fd`; dataset revision `36fc5ca4be05034869dd093ff4b765b3fc15c115`. Predictive superiority remains FAIL / NOT PROVEN.
+- Shadow latest date 2026-12-16; 60 forecasts / 160 gate audits / 220 events / 0 settlements. Independent ledger audit PASS, 0 errors/mismatches; SHA-256 `6d1a0356ecbf2ebb5fb90e8b3f80a977a3984e5a8097fe76fab360c8927e0218`. TejHQ status web open and direct HTTPS download both failed; source date UNKNOWN; no trigger. Corporate-action freshness unverified; no settlement.
+- Candidate gate rows identify provenance `USER_SUPPLIED_NOT_INDEPENDENTLY_AUTHENTICATED`; retain as diagnostic only. Product/exchange rights BLOCKED; external human review NOT PERFORMED; untouched holdout and full portfolio economics NOT TESTED. Unmatured long horizons remain BLOCKED / NOT PROVEN.
+- $0 spend; no NSE authorization; no merge/deploy/DB/security mutation; all decisions NO_TRADE.
