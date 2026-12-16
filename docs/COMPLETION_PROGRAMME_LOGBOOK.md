@@ -1061,3 +1061,8 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Read-only production smoke 49882847445 FAILED at forecast-engine health with HTTP 503 read timeout. Render logs show subsequent startup and health 200 but /decision 409 and shutdown; sustained health not proven. Forecast service deploy remains `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; main app remains `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`.
 - TejHQ terms updated 2026-11-26: private research only; no exchange licence; no product clearance. No new data downloaded, no spend, no NSE authorization. $0 spend; all decisions NO_TRADE.
 - Acceptance remains PARTIAL ENGINEERING PASS; predictive edge NOT PROVEN; source date BLOCKED; prospective settlements 0; untouched holdout and full portfolio economics NOT TESTED; external human review NOT PERFORMED. Long horizons remain BLOCKED / NOT PROVEN.
+
+
+## Correction — 2026-12-17 01:45 IST candidate diagnostic aggregation
+
+- Correction addendum: [finite-denominator recomputation](completion_programme_addenda/2026-12-17-0145-IST-correction.md). The first 252-session mean treated one missing metric as zero. Correct finite-case n=9 means are Brier skill -0.06750 and ROC-AUC 0.35667; mean OOS=10. The other horizons' means are unchanged. This append-only correction supersedes only the 252-session means in the immediately preceding entry; no source rows were modified.
