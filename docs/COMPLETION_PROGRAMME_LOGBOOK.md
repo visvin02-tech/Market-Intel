@@ -1012,3 +1012,14 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 ## Source-rights screen — 2026-12-16 21:50 IST
 
 - Addendum: [2026-12-16-2150-IST-source-screen.md](completion_programme_addenda/2026-12-16-2150-IST-source-screen.md). TejHQ remains personal research only; NSE's market-data policy and BSE portal terms do not establish unrestricted reuse. India OGD has a broad licence for qualifying shareable datasets, but no specific Indian equity/index series with verified publication timestamps was approved. FRED requires series-specific rights review; RBI/DBIE series not validated. No new data collected. $0 spend; no NSE authorization requested.
+
+
+## Hourly control-loop record — 2026-12-16 22:49 IST / 17:19 UTC
+
+- Full evidence: [dated addendum](completion_programme_addenda/2026-12-16-2249-IST.md).
+- PR #155 remains open/unmerged; exact head `11be1d0b314f372236117a8cc0c4b9be48cc4eb3`; main `62c1b52488922173495cfd00c9edd06d38bdc3e2`. Model-proof tests run 49844245030 PASS (10 tests); three-barrier CI 49844245044 PASS; read-only production acceptance smoke 49844245071 PASS but readiness remains NOT_PRODUCTION_READY_ALLOWED.
+- Historical tournament 49829522382 SUCCESS; 213,057 rows, 50 cohort / 49 scored / 18 groups; independent recomputation PASS_MECHANICAL_REPRODUCIBILITY, zero errors. Artifact 17016521389 SHA-256 `fa5fe19acce3cc28412a092330490be872cf0b09fc6707ca386a931cc36974fd`; manifest `74ec9fab70f899a2c5765016d242cc5ca42947a24339edf82e10177489ff6212`. Results adverse vs zero-return/expanding mean; no predictive edge.
+- Shadow workflow 49829292244 SUCCESS; ledger 220 events (60 forecasts, 160 audits, 0 settlements), independent integrity PASS, zero errors/mismatches; SHA-256 `6d1a0356ecbf2ebb5fb90e8b3f80a977a3984e5a8097fe76fab360c8927e0218`. Source date 2026-12-16. Current TejHQ status endpoint attempt inaccessible; new-date check/trigger BLOCKED, retry next run; do not infer no newer date.
+- Forecast Render remains deployed at `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; main app remains `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`. No merge/deploy/DB/secret changes.
+- TejHQ remains PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; exchange rights unconfirmed. OGD licence screen found no specific Indian equity/index dataset with verified release timestamps. No new data collected.
+- Outcome PARTIAL ENGINEERING PASS; predictive edge NOT PROVEN; holdout/full portfolio tests NOT TESTED; prospective settlements 0; external human review NOT PERFORMED. $0 spend; RESEARCH ONLY / NO TRADE.
