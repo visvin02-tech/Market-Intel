@@ -978,3 +978,14 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Fresh official NSE terms review finds research data access is limited to academic/non-commercial users, may require institutional eligibility/NDA, and website terms prohibit systematic automated collection and use for simulation. Under the user's no-authorization constraint, existing NSE-containing artifact is quarantined for diagnostics only and must not be used for model training/backtesting/simulation absent independently established rights. No further NSE collection performed.
 - Acceptance: evaluator CI PASS; real eligible data/provenance BLOCKED; corrected historical tournament BLOCKED; adjusted total returns/frozen universe BLOCKED; statistical/economic acceptance BLOCKED; prospective shadow testing NOT STARTED; predictive edge NOT PROVEN. No merge/deploy/DB changes/trades/spend.
 - Outcome PARTIAL ENGINEERING PASS; RESEARCH ONLY / NO TRADE.
+
+
+## Hourly control-loop record — 2026-12-16 20:45 IST / 15:15 UTC
+
+- Full evidence record: [dated addendum](completion_programme_addenda/2026-12-16-2045-IST.md).
+- Prospective shadow workflow 49829292244 passed after repair. TejHQ trading date 2026-12-16; 10/10 symbols loaded; 60 immutable forecasts and 60 exact-input GATE_AUDIT events appended. Ledger: 220 events, 60 forecasts, 160 gate audits, 0 settlements. Independent ledger audit PASS_LEDGER_INTEGRITY; 0 errors; 0 reconstruction mismatches; SHA-256 6d1a0356ecbf2ebb5fb90e8b3f80a977a3984e5a8097fe76fab360c8927e0218. This is integrity only, not accuracy.
+- Repaired GATE_AUDIT deterministic identity collision and restricted new audit events to exact reconstructed input hashes. Repaired historical scorecard call arity and MASE denominator; buy-and-hold and full portfolio simulation explicitly remain NOT TESTED.
+- Corrected historical tournament run 49829522382 remains in progress; no scorecard or independent audit accepted yet. Prior run 49829301621 cancelled after code correction. Legacy public-source run 49824868520 skipped external collection because rights approval was false; artifact is not market data evidence.
+- TejHQ terms updated 2026-11-26 permit personal research but explicitly do not establish exchange rights. Data remains PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED. No NSE authorization requested or accessed.
+- PR #155 open/unmerged; no deployment or production changes. Forecast engine remains deployed at 5ec59e3fe2bdebb43c0f015242fbcf5c701e5636; main app remains deployed at 8cb3cd113dd94df99a8ac8cf12649f8c6135974d.
+- Outcome PARTIAL ENGINEERING PASS; predictive edge NOT PROVEN; prospective outcomes NOT MATURED; RESEARCH ONLY / NO TRADE; $0 spend.
