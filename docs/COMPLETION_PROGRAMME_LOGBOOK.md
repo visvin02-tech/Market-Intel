@@ -944,3 +944,14 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Neon Oregon PostgreSQL 16.16 read-only inventory confirms schema v3, 13 public tables, canonical development_logbook 22 rows, exchange bars/evidence 0. Schema v4/data manifests absent. No DB writes. Independent encrypted backup/restore remains blocked.
 - NSE collection remains blocked pending owner-managed Actions secret MARKETINTEL_API_TOKEN and explicit source-rights approval. Model validation remains blocked by incomplete PIT/adjusted total-return history, exact holdout coverage and probability-metric separation; no predictive edge accepted.
 - Competitive finding: LEAN period end-time availability semantics support explicit observation-availability/future-perturbation tests; no dependency added. Outcome PARTIAL; production readiness NOT ACCEPTED; RESEARCH ONLY / NO TRADE.
+
+
+## 2026-12-16 07:16 IST / 01:46 UTC — hourly completion control-loop recheck
+
+- Full evidence and acceptance matrix: [dated addendum](completion_programme_addenda/2026-12-16-0716-IST.md).
+- Main HEAD `619c3d0139d93e70f398f763c027cc88c099e2f0`; exact-main three-barrier run `49686962739` / #618 PASS.
+- PR #144 exact-head three-barrier CI `49631877622`, forecast smoke `49631877585`, and IPO smoke `49631877489` PASS; production live acceptance smoke `49631877510` CANCELLED. Rebase PR #144 on current main and obtain a non-cancelled live smoke before merge.
+- Render main LIVE deployment `dep-dcfrpi6gekts73e5vq40` remains at app SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`, 58 commits behind main with runtime changes since deployment. Fresh logs show recovered instance `/api/health 200` through 01:45:58Z; this is health-only, not expanded readiness. Forecast current liveness/auth NOT TESTED.
+- Neon Oregon PostgreSQL 16.16 read-only inventory: schema v3; `development_logbook` 22; exchange bars/evidence 0/0; `mi_data_manifests` absent. Same-region DB PASS; schema v4/ingestion BLOCKED.
+- PIT-adjusted total returns, predictive edge, intelligence E2E, independent encrypted backup/restore, and forecast ingress/auth remain NOT ACCEPTED. Keep RESEARCH ONLY / NO TRADE and $0 spend.
+- No secrets, production writes/migrations, deploys, merges, paid services, network changes or trading actions. Next: rebase PR #144, rerun exact-head gates and non-cancelled live smoke; only then deploy/verify exact release SHA.
