@@ -1,0 +1,220 @@
+"""Independent, fail-closed MarketIntel model-proof evaluation.
+
+Consumes frozen forecast records; never trains models, fetches data, or places orders.
+All timestamps must be timezone-aware. A forecast is eligible only when its
+point-in-time provenance and frozen-universe assertions are explicitly true.
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import datetime
+from math import log, sqrt
+from statistics import mean, median
+from typing import Iterable
+import hashlib
+import json
+
+import numpy as np
+
+REQUIRED = {
+    "forecast_id", "symbol", "sector", "horizon", "model", "benchmark",
+    "forecast_origin", "target_start", "target_end", "actual_return",
+    "predicted_return", "probability_up", "point_in_time_verified",
+    "universe_frozen", "source_hash", "feature_cutoff",
+}
+
+
+def _dt(value: str) -> datetime:
+    parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        raise ValueError("All timestamps must include a timezone.")
+    return parsed
+
+
+def validate_forecast_ledger(rows: Iterable[dict]) -> dict:
+    """Validate immutable forecast provenance and target chronology."""
+    records = list(rows)
+    errors, seen = [], set()
+    for i, row in enumerate(records):
+        missing = sorted(REQUIRED - set(row))
+        if missing:
+            errors.append({"row": i, "error": "MISSING_FIELDS", "fields": missing})
+            continue
+        fid = str(row["forecast_id"])
+        if fid in seen:
+            errors.append({"row": i, "error": "DUPLICATE_FORECAST_ID", "forecast_id": fid})
+        seen.add(fid)
+        try:
+            origin, start, end, cutoff = map(_dt, (
+                row["forecast_origin"], row["target_start"],
+                row["target_end"], row["feature_cutoff"]))
+            if not (cutoff <= origin < start <= end):
+                errors.append({"row": i, "error": "INVALID_TIME_ORDER"})
+        except (TypeError, ValueError) as exc:
+            errors.append({"row": i, "error": "INVALID_TIMESTAMP", "detail": str(exc)})
+        if row["point_in_time_verified"] is not True:
+            errors.append({"row": i, "error": "POINT_IN_TIME_NOT_VERIFIED"})
+        if row["universe_frozen"] is not True:
+            errors.append({"row": i, "error": "UNIVERSE_NOT_FROZEN"})
+        if not str(row["source_hash"]).strip():
+            errors.append({"row": i, "error": "MISSING_SOURCE_HASH"})
+        try:
+            actual, predicted, probability = map(float, (
+                row["actual_return"], row["predicted_return"], row["probability_up"]))
+            if not all(np.isfinite(x) for x in (actual, predicted, probability)):
+                raise ValueError("non-finite numeric value")
+            if not 0 <= probability <= 1:
+                raise ValueError("probability outside [0,1]")
+        except (TypeError, ValueError) as exc:
+            errors.append({"row": i, "error": "INVALID_NUMERIC", "detail": str(exc)})
+    return {"status": "VALID" if not errors and records else "BLOCKED",
+            "rows": len(records), "errors": errors}
+
+
+def purged_walk_forward_indices(n: int, min_train: int, test_size: int,
+                                horizon: int, step: int | None = None) -> list[dict]:
+    """Expanding-window folds; purge at least horizon rows before test."""
+    if min(n, min_train, test_size, horizon) <= 0:
+        raise ValueError("All fold dimensions must be positive.")
+    step = test_size if step is None else step
+    if step <= 0:
+        raise ValueError("step must be positive")
+    folds, test_start = [], min_train + horizon
+    while test_start < n:
+        train_end = test_start - horizon
+        test_end = min(n, test_start + test_size)
+        folds.append({"train": [0, train_end], "test": [test_start, test_end],
+                      "purge": horizon})
+        test_start += step
+    return folds
+
+
+def _metrics(actual: np.ndarray, predicted: np.ndarray, probability: np.ndarray) -> dict:
+    up = (actual > 0).astype(float)
+    brier = float(np.mean((probability - up) ** 2))
+    eps = 1e-12
+    logloss = float(-np.mean(up*np.log(np.clip(probability, eps, 1)) +
+                             (1-up)*np.log(np.clip(1-probability, eps, 1))))
+    bins = []
+    for lo in np.arange(0, 1, .1):
+        mask = (probability >= lo) & (probability < lo + .1)
+        if mask.sum() >= 10:
+            bins.append({"lower": round(float(lo), 1), "count": int(mask.sum()),
+                         "mean_probability": float(probability[mask].mean()),
+                         "observed_frequency": float(up[mask].mean())})
+    ece = (sum(x["count"] * abs(x["mean_probability"]-x["observed_frequency"]) for x in bins)
+           / sum(x["count"] for x in bins)) if bins else None
+    return {
+        "mae": float(np.mean(np.abs(actual-predicted))),
+        "rmse": float(np.sqrt(np.mean((actual-predicted)**2))),
+        "direction_accuracy_pct": float(np.mean((predicted > 0) == (actual > 0))*100),
+        "brier": brier, "log_loss": logloss,
+        "brier_skill_vs_50pct": float(1-brier/.25),
+        "calibration_bins": bins, "ece": ece,
+    }
+
+
+def paired_block_bootstrap(loss_model: Iterable[float], loss_base: Iterable[float],
+                           block_size: int = 5, draws: int = 2000,
+                           seed: int = 20261216) -> dict:
+    """Paired circular block bootstrap of baseline loss minus model loss."""
+    a, b = np.asarray(list(loss_model), float), np.asarray(list(loss_base), float)
+    if len(a) != len(b) or len(a) < 30:
+        return {"status": "INSUFFICIENT_SAMPLE", "n": min(len(a), len(b))}
+    if block_size < 1 or draws < 100:
+        raise ValueError("block_size >= 1 and draws >= 100 required")
+    d = b-a
+    rng = np.random.default_rng(seed)
+    samples, n = [], len(d)
+    blocks = int(np.ceil(n/block_size))
+    for _ in range(draws):
+        starts = rng.integers(0, n, size=blocks)
+        idx = np.concatenate([(s+np.arange(block_size)) % n for s in starts])[:n]
+        samples.append(float(d[idx].mean()))
+    lo, hi = np.quantile(samples, [.025, .975])
+    return {"status": "SCORED", "n": n, "mean_loss_improvement": float(d.mean()),
+            "ci95": [float(lo), float(hi)],
+            "probability_improvement_positive": float(np.mean(np.asarray(samples) > 0))}
+
+
+def evaluate_tournament(rows: Iterable[dict], min_rows: int = 100,
+                        round_trip_cost_bps: float = 40.0) -> dict:
+    """Compare model predictions with supplied benchmark predictions by horizon/sector.
+
+    Each row represents one paired model-vs-benchmark forecast on the same
+    instrument, origin and target window. Benchmark fields are mandatory.
+    """
+    rows = list(rows)
+    ledger = validate_forecast_ledger(rows)
+    if ledger["status"] != "VALID":
+        return {"status": "BLOCKED_DATA_PROVENANCE", "ledger": ledger,
+                "decision": "NOT_PROVEN"}
+    groups = defaultdict(list)
+    for r in rows:
+        key = (str(r["horizon"]), str(r["sector"]), str(r["model"]), str(r["benchmark"]))
+        groups[key].append(r)
+    results = []
+    for (horizon, sector, model, benchmark), group in sorted(groups.items()):
+        group.sort(key=lambda r: _dt(r["forecast_origin"]))
+        if len(group) < min_rows:
+            results.append({"horizon": horizon, "sector": sector, "model": model,
+                            "benchmark": benchmark, "status": "INSUFFICIENT_SAMPLE",
+                            "n": len(group)})
+            continue
+        actual = np.asarray([float(r["actual_return"]) for r in group])
+        pred = np.asarray([float(r["predicted_return"]) for r in group])
+        prob = np.asarray([float(r["probability_up"]) for r in group])
+        base_pred = np.asarray([float(r["benchmark_predicted_return"]) for r in group])
+        base_prob = np.asarray([float(r["benchmark_probability_up"]) for r in group])
+        model_loss = (actual-pred)**2
+        base_loss = (actual-base_pred)**2
+        boot = paired_block_bootstrap(model_loss, base_loss)
+        cost = round_trip_cost_bps/10000
+        # Research-only directional long/short proxy. A real portfolio simulator
+        # must additionally model sizing, turnover, liquidity, gaps and taxes.
+        position = np.where(prob >= .55, 1, np.where(prob <= .45, -1, 0))
+        net = position*actual - (np.abs(position)*cost)
+        results.append({
+            "horizon": horizon, "sector": sector, "model": model,
+            "benchmark": benchmark, "status": "SCORED", "n": len(group),
+            "model_metrics": _metrics(actual, pred, prob),
+            "benchmark_metrics": _metrics(actual, base_pred, base_prob),
+            "paired_loss_bootstrap": boot,
+            "economic_proxy": {"cost_bps_round_trip": round_trip_cost_bps,
+                "mean_net_return": float(net.mean()),
+                "positive_net_observation_pct": float(np.mean(net > 0)*100),
+                "active_fraction_pct": float(np.mean(position != 0)*100)},
+            "beats_benchmark_on_rmse": bool(np.sqrt(model_loss.mean()) < np.sqrt(base_loss.mean())),
+            "statistically_supported_loss_improvement": bool(
+                boot.get("status") == "SCORED" and boot["ci95"][0] > 0),
+        })
+    scored = [r for r in results if r["status"] == "SCORED"]
+    return {"status": "SCORED" if scored else "INSUFFICIENT_SAMPLE",
+            "decision": "RESEARCH_ONLY" if scored else "NOT_PROVEN",
+            "groups": results, "scored_groups": len(scored),
+            "limitations": [
+                "This is not a full portfolio backtest or a live trading authorization.",
+                "Caller must supply authentic, point-in-time forecasts and benchmark outputs.",
+                "Statistical inference is per group; multiple-testing correction is still required.",
+                "Corporate actions, delistings, taxes, spread, market impact and capacity require separate validation."
+            ]}
+
+
+def ablation_summary(rows: Iterable[dict]) -> dict:
+    """Summarize already-scored feature-set comparisons without ranking missing groups."""
+    output = defaultdict(list)
+    for row in rows:
+        if row.get("status") == "SCORED":
+            output[str(row["feature_set"])].append(row)
+    return {name: {"groups": len(items),
+                   "mean_rmse": float(mean(x["model_metrics"]["rmse"] for x in items)),
+                   "mean_brier": float(mean(x["model_metrics"]["brier"] for x in items)),
+                   "mean_net_return": float(mean(x["economic_proxy"]["mean_net_return"] for x in items))}
+            for name, items in sorted(output.items())}
+
+
+def artifact_manifest(payload: dict) -> dict:
+    """Stable content hash for a frozen result payload."""
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+    return {"sha256": hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
+            "bytes": len(canonical.encode("utf-8"))}
