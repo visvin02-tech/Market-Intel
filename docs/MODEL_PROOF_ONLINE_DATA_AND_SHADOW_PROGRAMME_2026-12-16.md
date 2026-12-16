@@ -34,6 +34,18 @@ This is a private personal research programme, not a production data integration
 - SEC EDGAR: free public US company filing/XBRL data, useful for US fundamentals only; not a substitute for Indian price history.
 - RBI/OGD/FRED: candidate macro series only after each dataset's licence, vintage and release timestamp are verified.
 
+## First prospective shadow run
+
+- Workflow run: https://github.com/visvin02-tech/Market-Intel/actions/runs/49820148663
+- Result: workflow SUCCESS; exact live forecast engine commit pinned to `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`.
+- Source trading date: 2026-12-16.
+- 10 predeclared NSE symbols loaded; 60 immutable forecast events recorded across 1, 5, 21, 60, 126 and 252 sessions.
+- No raw market bars persisted; the ledger stores only forecasts, input hashes, source metadata and gate results.
+- No outcomes had matured at the first run; settlement count is zero.
+- Official engine gate: all 1- and 5-session outputs ABSTAIN because chronological research gates did not all pass; 21- and 60-session calls were rejected because the hard-coded 80-row test fold produces fewer than five test origins; 126/252 are unsupported by the deployed API.
+- Every event is marked NO_TRADE. Ungated diagnostic probabilities are recorded only to score the underlying model prospectively; they do not override official abstention.
+- The next runner revision also records detailed official validation metrics and structured rejection details. Those details will appear on new daily forecasts; the original immutable forecasts are not rewritten.
+
 ## Historical tournament design
 
 - Engine source pinned to the live Render forecast-engine commit: `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`.
