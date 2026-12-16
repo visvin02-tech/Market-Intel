@@ -403,7 +403,7 @@ def run(ledger_path: Path, status_path: Path):
         fid = forecast["forecast_id"]
         horizon = int(forecast["horizon_sessions"])
         symbol = forecast["symbol"]
-        if (fid, "candidate_validation_v2") in gate_audited_ids or symbol not in frames:
+        if (fid, "candidate_validation_v3") in gate_audited_ids or symbol not in frames:
             continue
         origin = pd.to_datetime(forecast["forecast_origin_date"]).date()
         asof = frames[symbol][frames[symbol].date <= origin].copy()
@@ -425,7 +425,7 @@ def run(ledger_path: Path, status_path: Path):
         new_events.append({
             "event_id": "gate-audit-" + audit_id,
             "event_type": "GATE_AUDIT",
-            "audit_version": "candidate_validation_v2",
+            "audit_version": "candidate_validation_v3",
             "forecast_id": fid,
             "symbol": symbol,
             "horizon_sessions": horizon,
@@ -438,7 +438,7 @@ def run(ledger_path: Path, status_path: Path):
             "forecast_engine_commit": forecast["forecast_engine_commit"],
             "note": "Supplemental gate audit; original FORECAST event remains immutable.",
         })
-        gate_audited_ids.add((fid, "candidate_validation_v2"))
+        gate_audited_ids.add((fid, "candidate_validation_v3"))
         gate_audits_appended += 1
 
     # Settle previously frozen predictions before adding today's forecasts.
