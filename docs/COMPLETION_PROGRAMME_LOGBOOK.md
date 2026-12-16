@@ -1049,3 +1049,15 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Newly reviewed per-symbol candidate diagnostics: AXISBANK 60-session local research benchmark label PASS has only 20 OOS observations, LOW_POWER_NOT_PROVEN and unauthenticated source provenance; deployed official gate separately rejects insufficient folds. 126/252 are also low power (20/10 OOS). No system-wide pass inferred.
 - Forecast Render remains deployed at `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; no deployment. TejHQ personal-use-only boundary and unconfirmed exchange rights retained; $0 spend, no new raw data.
 - Acceptance remains PARTIAL ENGINEERING PASS; predictive edge NOT PROVEN; source date BLOCKED; 0 shadow settlements; holdout/full portfolio tests NOT TESTED; external human review NOT PERFORMED. Every decision NO_TRADE.
+
+
+## Hourly control-loop record — 2026-12-17 01:45 IST / 2026-12-16 20:15 UTC
+
+- Full evidence: [dated addendum](completion_programme_addenda/2026-12-17-0145-IST.md).
+- PR #155 remains open/unmerged at exact head `d2da0a8d11b6bdfcf156d18095af68170de53a16`; main SHA `62c1b52488922173495cfd00c9edd06d38bdc3e2`. Framework tests 49882847323 PASS; three-barrier checks 49882847378 PASS; isolated forecast smoke 49882847381 PASS.
+- Historical tournament 49829522382 SUCCESS, artifact 17016521389 SHA-256 `fa5fe19acce3cc28412a092330490be872cf0b09fc6707ca386a931cc36974fd`, dataset revision `36fc5ca4be05034869dd093ff4b765b3fc15c115`, 213,057 rows / 50 frozen cohort / 49 scored / 18 groups; independent mechanical audit zero errors. Predictive superiority NOT PROVEN.
+- Recomputed candidate shadow diagnostics across 220 ledger events: mean Brier skill negative at all horizons 1/5/21/60/126/252; means -0.0480/-0.1087/-0.1427/-0.0603/-0.0415/-0.0608. Mean AUC 0.4890/0.4900/0.4750/0.5008/0.5437/0.3210. 21/60/126/252 low power; two local 60-session symbol labels do not override low power and unauthenticated provenance.
+- Shadow ledger: 60 forecasts / 160 audits / 0 settlements; integrity previously PASS; hash `6d1a0356ecbf2ebb5fb90e8b3f80a977a3984e5a8097fe76fab360c8927e0218`. Repository latest source date 2026-12-16. TejHQ status endpoint inaccessible this run; source trading date unknown; no trigger made.
+- Read-only production smoke 49882847445 FAILED at forecast-engine health with HTTP 503 read timeout. Render logs show subsequent startup and health 200 but /decision 409 and shutdown; sustained health not proven. Forecast service deploy remains `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; main app remains `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`.
+- TejHQ terms updated 2026-11-26: private research only; no exchange licence; no product clearance. No new data downloaded, no spend, no NSE authorization. $0 spend; all decisions NO_TRADE.
+- Acceptance remains PARTIAL ENGINEERING PASS; predictive edge NOT PROVEN; source date BLOCKED; prospective settlements 0; untouched holdout and full portfolio economics NOT TESTED; external human review NOT PERFORMED. Long horizons remain BLOCKED / NOT PROVEN.
