@@ -7,6 +7,7 @@ on:
     paths:
       - "shadow_validation.py"
       - "scripts/run_shadow_validation.py"
+      - "scripts/independent_shadow_ledger_audit.py"
       - ".github/workflows/model-shadow-validation.yml"
       - "data/shadow/trigger.txt"
   workflow_dispatch:
@@ -53,13 +54,16 @@ jobs:
       - name: Run frozen prospective shadow predictions and settle matured outcomes
         run: PYTHONPATH="$FORECAST_ENGINE_SOURCE" python scripts/run_shadow_validation.py
 
+      - name: Independently audit shadow ledger integrity
+        run: python scripts/independent_shadow_ledger_audit.py --ledger data/shadow/shadow_predictions.jsonl --out data/shadow/independent_audit.json
+
       - name: Persist derived shadow ledger only
         shell: bash
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/shadow/shadow_predictions.jsonl data/shadow/latest_run.json
+          git add data/shadow/shadow_predictions.jsonl data/shadow/latest_run.json data/shadow/independent_audit.json
           if git diff --cached --quiet; then
             echo "No new forecast or settlement events."
           else
@@ -74,6 +78,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: marketintel-shadow-status-${{ github.run_id }}
-          path: data/shadow/latest_run.json
+          path: |\n            data/shadow/latest_run.json\n            data/shadow/independent_audit.json
           if-no-files-found: warn
           retention-days: 30
