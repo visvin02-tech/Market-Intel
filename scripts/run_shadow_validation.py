@@ -225,13 +225,14 @@ def candidate_validation_gate(frame, horizon):
         n_splits = 2 if horizon >= 252 else 4
         test_size = max(80, 5 * horizon)
         bars = as_bars(frame.tail(6000))
-        required = 300 + n_splits * test_size + horizon
+        min_train_size = 625
+        required = min_train_size + 2 * horizon + n_splits * test_size
         if len(bars) < required:
             return {"status": "INSUFFICIENT_HISTORY", "required_bars": required,
                     "available_bars": len(bars), "research_power_status": "NOT_PROVEN"}
         req = SimpleNamespace(
             bars=bars, data_source="TejHQ_PERSONAL_RESEARCH_ONLY",
-            horizon_bars=horizon, n_splits=n_splits, min_train_size=300,
+            horizon_bars=horizon, n_splits=n_splits, min_train_size=min_train_size,
             test_size=test_size, transaction_cost_bps=20.0,
             factor_rows=[], probability_threshold=0.55,
         )
@@ -242,7 +243,8 @@ def candidate_validation_gate(frame, horizon):
         )
         result["candidate_fold_design"] = {
             "test_size": test_size, "n_splits": n_splits,
-            "minimum_bars": required, "minimum_test_origins_per_fold": 5,
+            "min_train_size": min_train_size, "minimum_bars": required,
+            "minimum_test_origins_per_fold": 5,
         }
         result["trading_authorized"] = False
         return result
