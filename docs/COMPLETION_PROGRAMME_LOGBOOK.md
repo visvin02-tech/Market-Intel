@@ -997,3 +997,13 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Deployed official gate: 1/5-session abstentions; 21/60-session input rejection/abstention; 126/252 unsupported. The 80-row test window is inadequate for longer validation; keep this as an engine defect.
 - Prospective integrity remains PASS only; zero settlements. Predictive edge NOT PROVEN; trading economics not tested as a full portfolio. No external human review. All decisions NO_TRADE.
 - Corrected historical tournament run 49829522382 remains IN_PROGRESS; no accepted historical scorecard yet.
+
+
+## Hourly control-loop record — 2026-12-16 21:46 IST / 16:16 UTC
+
+- Full evidence: [dated addendum](completion_programme_addenda/2026-12-16-2146-IST.md).
+- Corrected historical tournament workflow 49829522382 completed SUCCESS on `46a5aaad4c9b9e9929197334a59eb28910dd02b9`; 213,057 forecast rows, 50-symbol frozen cohort, 49 scored, 18 groups. Independent computational audit PASS_MECHANICAL_REPRODUCIBILITY (213,057 rows / 18 groups / zero errors). Artifact 17016521389, SHA-256 `fa5fe19acce3cc28412a092330490be872cf0b09fc6707ca386a931cc36974fd`; manifest hash `74ec9fab70f899a2c5765016d242cc5ca42947a24339edf82e10177489ff6212`.
+- Historical status remains EXPLORATORY_NOT_CERTIFIED. Brier scores 1/5/21/63/126/252 sessions: 0.25037/0.25165/0.25789/0.26417/0.26165/0.27872, all worse than 0.25 zero-probability baseline; MAE/RMSE also worse than zero-return/expanding mean. No accepted predictive edge. Low Holm p-values at short horizons indicate worse loss, not improvement. Sector/index tests, untouched holdout, delisted continuity and full portfolio simulation NOT TESTED.
+- Prospective shadow run 49829292244 SUCCESS; 220 events / 60 forecasts / 160 gate audits / 0 settlements; independent ledger integrity PASS, SHA-256 `6d1a0356ecbf2ebb5fb90e8b3f80a977a3984e5a8097fe76fab360c8927e0218`. Accuracy not certified; outcomes not matured. No new trading date/trigger established.
+- PR #155 open/unmerged; current head `be39f2bb2e705b507191bd0e337b18e27868c28f`; main `62c1b52488922173495cfd00c9edd06d38bdc3e2`. Render forecast engine remains on deployed commit `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; no deployment.
+- TejHQ data remains PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; exchange-level rights unconfirmed. External human review NOT PERFORMED. $0 spend; RESEARCH ONLY / NO TRADE.
