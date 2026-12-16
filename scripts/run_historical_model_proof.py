@@ -25,6 +25,8 @@ from sklearn.metrics import balanced_accuracy_score, matthews_corrcoef
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 ENGINE_SOURCE = Path(os.getenv("FORECAST_ENGINE_SOURCE", "/tmp/forecast_engine_src"))
 sys.path.insert(0, str(ENGINE_SOURCE))
 import forecast_api
