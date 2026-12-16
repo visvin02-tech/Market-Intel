@@ -202,7 +202,7 @@ def forecast_event(symbol, frame, horizon, model_hash, model_hashes, latest_stat
          float(r.close), float(r.volume)]
         for r in bars.itertuples(index=False)
     ])
-    diagnostic = diagnostic_forecast(frame, horizon)
+    diagnostic = diagnostic_forecast(bars, horizon)
     if diagnostic is None:
         return None
     gate = official_engine_gate(frame, horizon)
