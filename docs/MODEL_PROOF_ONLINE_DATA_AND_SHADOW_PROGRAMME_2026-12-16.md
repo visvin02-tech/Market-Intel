@@ -1,0 +1,74 @@
+# MarketIntel historical data and prospective shadow programme — 16 Dec 2026
+
+## Purpose and boundary
+
+This is a private personal research programme, not a production data integration or trading authorisation. All decisions remain NO_TRADE. No raw market bars or parquet files may be committed to this public repository or attached as workflow artifacts.
+
+## Source inventory
+
+### TejHQ Indian markets dataset and API
+
+- Dataset: https://huggingface.co/datasets/tejhq/indian-markets
+- Data terms: https://tejhq.dev/data-terms
+- API status: https://api.tejhq.dev/v1/status
+- Public pipeline: https://github.com/tejhq/tej-bazaar
+- Dataset revision is resolved at run time and pinned in each manifest.
+- Coverage described by the dataset card: NSE equity EOD from 2010-01-04; BSE equity from 2024-07-08; approximately 7.33 million rows and 1.25 GB across seven parquet trees.
+- Trees include raw OHLCV, corporate actions, back-adjusted prices, symbol history, metrics, point-in-time monthly liquidity universe and delivery data.
+- The liquidity universe ranks instruments by trailing 63-session turnover on the first trading day of each month; delisted names remain in months in which they qualified.
+- Adjusted close includes split, bonus and dividend factors. Rights, buybacks, demergers, mergers and unclassified actions are not scaled by the published adjustment series.
+- The free keyless API provides raw OHLCV, snapshots, actions and pipeline status. Adjusted-price API endpoints require a free key; this programme does not request or create a key.
+
+**Rights classification:** TejHQ permits private personal research/backtesting and paper trading, but says it holds no NSE/BSE exchange licence and cannot grant exchange rights. The dataset is therefore PERSONAL_RESEARCH_ONLY; exchange-level reuse rights remain unconfirmed. Do not integrate into a user-facing, multi-user or commercial MarketIntel product, and do not redistribute raw data. Derived predictions, aggregate metrics and hashes only are retained.
+
+### Other sources screened
+
+- Aswin Indian market historical data: non-commercial research licence only; not used as an authoritative product data feed.
+- Yahoo Finance: automated scraping is not an acceptable ingestion route under its access terms; not used.
+- Official NSE/BSE archives: public visibility is not a blanket reuse grant. User has deferred additional NSE authorisation; no restricted or chargeable bulk datasets are accessed.
+- SEC EDGAR: free public US company filing/XBRL data, useful for US fundamentals only; not a substitute for Indian price history.
+- RBI/OGD/FRED: candidate macro series only after each dataset's licence, vintage and release timestamp are verified.
+
+## Historical tournament design
+
+- Engine source pinned to the live Render forecast-engine commit: `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`.
+- Cohort: top 50 by trailing turnover at the first universe rebalance on/after 2022-01-01; fixed before the holdout and never selected using later returns.
+- Historical data is downloaded to ephemeral workflow storage. Only source hashes, derived forecast rows and aggregate scorecards are retained.
+- Features are computed from adjusted close and adjusted high/low; volume remains raw. The model feature function is taken from the pinned forecast engine.
+- Forecast origins are non-overlapping per symbol and horizon. Training labels are purged so their target windows end before each test block.
+- Horizons: 1, 5, 21, 63, 126 and 252 sessions.
+- Baselines: zero return, expanding historical mean and 20-session momentum.
+- Metrics: MAE, RMSE, MASE proxy, direction/balanced accuracy, MCC, Brier, log loss, calibration, date-cluster circular block-bootstrap intervals, approximate p-values with Holm correction and cost sensitivities.
+- Target windows containing rights, buybacks, demergers, mergers or unclassified actions are excluded. The dataset's published adjustment factors handle splits, bonuses and dividends.
+- Forecast origins are assumed to occur at 08:30 IST on the session after the last EOD bar; the dataset does not expose per-row publication timestamps.
+- The fixed cohort is a 2022-start sample, not a full historical universe. Official index and verified sector baselines are not present in this source and remain NOT TESTED.
+- Per-forecast cost sensitivity is not a full portfolio simulator; taxes, spread, market impact, capacity, intraday execution and portfolio-level risk are not yet certified.
+
+## Prospective shadow design
+
+- Uses the exact live deployed engine source commit, not the newer research branch head.
+- Captures 1, 5, 21, 60, 126 and 252-session diagnostic probabilities for a predeclared 10-stock sample.
+- For horizons 1–60, the official engine gate output or abstention is recorded separately. The diagnostic probability is retained for research scoring only; it does not override the gate.
+- 126/252-session outputs are research extensions of the same feature/model family and are not supported by the deployed API.
+- Each forecast is immutable and records model-code hash, input-history hash, source date, creation time, horizon, source rights status and NO_TRADE disposition.
+- Settlements are separate immutable events. A settlement is scored only when the price history and corporate-action feed are both available and no action falls within the target window. Failed action-feed requests are retried, never treated as no-action evidence.
+- Raw bars are never stored in the ledger.
+
+## Known engine defects and acceptance limits
+
+1. The deployed API caps horizons at 60 sessions. The 126/252 shadow horizons are not production engine outputs.
+2. The deployed validation route hard-codes `test_size=80`; with 21/60-session horizons it creates fewer than five test origins per fold and rejects the input. Do not weaken the five-observation minimum; fix test sizing in a separate reviewed engine patch.
+3. The API's user-supplied data provenance is not independently authenticated. The shadow pipeline records external source hashes, but this does not make the deployed endpoint independently authenticated.
+4. Source publication timestamps, sector classifications and official index histories are incomplete.
+5. TejHQ exchange-level rights remain unconfirmed for product use.
+6. The independent audit is a separate computational recomputation, not an external human, regulatory or investment audit.
+7. Prospective 21/63/126/252-session outcomes cannot all mature by 28 Dec 2026. Any immature horizon remains NOT PROVEN.
+
+## Workflows and evidence
+
+- Prospective workflow: `.github/workflows/model-shadow-validation.yml`.
+- Historical tournament: `.github/workflows/model-proof-historical-tournament.yml`.
+- Immutable ledger: `data/shadow/shadow_predictions.jsonl`.
+- Latest run status: `data/shadow/latest_run.json`.
+- Independent recomputation: `scripts/independent_model_proof_audit.py`.
+- All changes remain in research PR #155; no merge, production deployment, database mutation or trading action is performed.
