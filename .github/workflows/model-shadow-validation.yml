@@ -42,7 +42,6 @@ jobs:
           mkdir -p "$FORECAST_ENGINE_SOURCE"
           git show "$actual:forecast_api.py" > "$FORECAST_ENGINE_SOURCE/forecast_api.py"
           git show "$actual:forecast_validation.py" > "$FORECAST_ENGINE_SOURCE/forecast_validation.py"
-          git show "$actual:forecast_access.py" > "$FORECAST_ENGINE_SOURCE/forecast_access.py"
           echo "Pinned engine commit: $actual"
 
       - name: Install free open-source runtime dependencies
