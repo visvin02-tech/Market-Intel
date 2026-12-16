@@ -1037,3 +1037,15 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Next action: retry TejHQ status; continue only new-date shadow trigger; investigate 503 timeout with bounded read-only diagnostics; preserve model rejection unless new independent evidence reverses it. Residual risk: historical source publication timestamps assumed next-session 08:30 IST; exchange-level rights unconfirmed; model lacks demonstrated edge.
 
 - Follow-up read-only Render logs at 17:20–17:21 UTC show the forecast service process restarting, then application startup completing; `GET /health` and `GET /openapi.json` returned 200 after startup. This supports a cold-start/restart timing explanation for the preceding 503 timeout, but does not prove sustained availability or a successful decision path. A subsequent `POST /decision` returned 409 Conflict; no trade was executed. Service remains on the same deployed SHA; no code/deployment change. Recheck health on a later run and retain fail-closed behavior.
+
+
+## Hourly control-loop record — 2026-12-17 00:48 IST / 2026-12-16 19:18 UTC
+
+- Full evidence: [dated addendum](completion_programme_addenda/2026-12-17-0048-IST.md).
+- PR #155 OPEN / UNMERGED; exact head before this documentation update `25e2459156eb0f1f2acbebda8e15f4f263c36557`; main `62c1b52488922173495cfd00c9edd06d38bdc3e2`. Framework tests run 49870295597 SUCCESS.
+- Historical tournament 49829522382 SUCCESS; independent mechanical audit PASS with zero errors; artifact SHA-256 `fa5fe19acce3cc28412a092330490be872cf0b09fc6707ca386a931cc36974fd`; dataset revision `36fc5ca4be05034869dd093ff4b765b3fc15c115`. Historical predictive superiority remains NOT PROVEN.
+- Shadow 49829292244 SUCCESS; 220 events / 60 forecasts / 160 gate audits / 0 settlements; independent integrity PASS; ledger SHA-256 `6d1a0356ecbf2ebb5fb90e8b3f80a977a3984e5a8097fe76fab360c8927e0218`. Repository latest source date 2026-12-16.
+- TejHQ status endpoint remains BLOCKED: web open failed and direct HTTPS failed DNS resolution. Trading date UNKNOWN; no trigger made. Retry next run.
+- Newly reviewed per-symbol candidate diagnostics: AXISBANK 60-session local research benchmark label PASS has only 20 OOS observations, LOW_POWER_NOT_PROVEN and unauthenticated source provenance; deployed official gate separately rejects insufficient folds. 126/252 are also low power (20/10 OOS). No system-wide pass inferred.
+- Forecast Render remains deployed at `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; no deployment. TejHQ personal-use-only boundary and unconfirmed exchange rights retained; $0 spend, no new raw data.
+- Acceptance remains PARTIAL ENGINEERING PASS; predictive edge NOT PROVEN; source date BLOCKED; 0 shadow settlements; holdout/full portfolio tests NOT TESTED; external human review NOT PERFORMED. Every decision NO_TRADE.
