@@ -8,6 +8,8 @@ on:
       - "main.py"
       - "ipo_*.py"
       - "ipo_lifecycle_ledger.py"
+      - "forecast_integration.py"
+      - "forecast_rate_limit.py"
       - ".github/workflows/production-live-acceptance-smoke.yml"
   workflow_dispatch:
 permissions:
@@ -15,6 +17,7 @@ permissions:
 concurrency:
   group: marketintel-live-production-smoke
   cancel-in-progress: false
+  queue: max
 jobs:
   live-read-only-acceptance:
     runs-on: ubuntu-latest
@@ -26,12 +29,12 @@ jobs:
       - name: Verify current Render deployment and fail-closed production routes
         env:
           MARKETINTEL_BASE_URL: https://marketintel-v12-o4qc.onrender.com
-          EXPECTED_APP_SHA: 8cb3cd113dd94df99a8ac8cf12649f8c6135974d
+          EXPECTED_APP_SHA: ${{ github.event_name == 'pull_request' && '8cb3cd113dd94df99a8ac8cf12649f8c6135974d' || github.sha }}
         run: |
           python - <<'PY'
           import json, os, time, urllib.error, urllib.request
           base=os.environ['MARKETINTEL_BASE_URL'].rstrip('/')
-          def get(path, attempts=4):
+          def get(path, attempts=4, retry_transient_http=False):
               last=None
               for n in range(attempts):
                   try:
@@ -39,24 +42,43 @@ jobs:
                       with urllib.request.urlopen(req,timeout=45) as r:
                           raw=r.read(); return r.status,json.loads(raw.decode()) if raw else {}
                   except urllib.error.HTTPError as e:
-                      raw=e.read(); return e.code,json.loads(raw.decode()) if raw else {}
+                      raw=e.read(); payload=json.loads(raw.decode()) if raw else {}
+                      if retry_transient_http and e.code in (502,503,504) and n+1<attempts:
+                          print(json.dumps({'path':path,'attempt':n+1,'http':e.code,'retry':'bounded_cold_start'}),flush=True)
+                          time.sleep(15)
+                          continue
+                      return e.code,payload
                   except Exception as e:
                       last=e; print(json.dumps({'path':path,'attempt':n+1,'error_class':type(e).__name__,'error':str(e)[:160]}),flush=True)
                       if n+1<attempts: time.sleep(7)
               raise RuntimeError(f'{path} failed after bounded retries: {last}')
+          expected=os.environ['EXPECTED_APP_SHA']
+          release_deadline=time.monotonic()+300
+          while True:
+              try:
+                  health_status,health=get('/api/health',attempts=1)
+              except Exception as exc:
+                  health_status,health=0,{'error_class':type(exc).__name__}
+              reported=health.get('release_commit') if isinstance(health,dict) else None
+              if health_status==200 and reported==expected:
+                  break
+              if time.monotonic()>=release_deadline:
+                  raise AssertionError({'expected_release_commit':expected,'last_http_status':health_status,'last_release_commit':reported,'last_health':health})
+              print(json.dumps({'deployment_wait':'waiting_for_expected_release','http':health_status,'reported_release_commit':reported}),flush=True)
+              time.sleep(15)
           routes=['/api/health','/api/system/readiness','/api/storage/health','/api/market-data/status',
                   '/api/exchange-intelligence/health','/api/backtest/health','/api/forecast-engine/health',
                   '/api/historical/health','/api/ipo/health','/api/ipo/prelisting-health','/api/ipo/demand-health',
                   '/api/ipo/ledger/outcomes/summary']
           results={}
           for path in routes:
-              status,payload=get(path)
+              status,payload=get(path,attempts=4 if path=='/api/forecast-engine/health' else 1,retry_transient_http=True)
               assert status==200,(path,status,payload)
               results[path]={'http':status,'status':payload.get('status')}
               if path=='/api/health':
                   assert payload.get('database')=='postgres_configured',payload
                   reported=payload.get('release_commit')
-                  assert reported==os.environ['EXPECTED_APP_SHA'],{'expected':os.environ['EXPECTED_APP_SHA'],'reported':reported}
+                  assert reported==expected,{'expected':expected,'reported':reported}
               if path in ('/api/ipo/health','/api/ipo/prelisting-health','/api/ipo/demand-health'):
                   assert payload.get('status')=='ready',(path,payload)
               if path=='/api/ipo/ledger/outcomes/summary':
