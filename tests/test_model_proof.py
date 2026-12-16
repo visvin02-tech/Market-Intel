@@ -42,6 +42,31 @@ def test_ledger_rejects_feature_data_after_forecast_origin():
     assert validate_forecast_ledger(rows)["status"] == "BLOCKED"
 
 
+def test_ledger_requires_and_validates_benchmark_fields():
+    rows = make_rows(1)
+    del rows[0]["benchmark_probability_up"]
+    assert validate_forecast_ledger(rows)["errors"][0]["error"] == "MISSING_FIELDS"
+    rows = make_rows(1)
+    rows[0]["benchmark_probability_up"] = 1.2
+    assert validate_forecast_ledger(rows)["status"] == "BLOCKED"
+
+
+def test_ledger_rejects_duplicate_pairs_and_conflicting_actuals():
+    rows = make_rows(2)
+    rows[1].update(rows[0])
+    rows[1]["forecast_id"] = "different-id"
+    assert any(e["error"] == "DUPLICATE_PAIRED_FORECAST_KEY"
+               for e in validate_forecast_ledger(rows)["errors"])
+    rows = make_rows(2)
+    rows[1]["symbol"] = rows[0]["symbol"]
+    rows[1]["forecast_origin"] = rows[0]["forecast_origin"]
+    rows[1]["target_start"] = rows[0]["target_start"]
+    rows[1]["target_end"] = rows[0]["target_end"]
+    rows[1]["actual_return"] = .77
+    assert any(e["error"] == "INCONSISTENT_ACTUAL_OUTCOME"
+               for e in validate_forecast_ledger(rows)["errors"])
+
+
 def test_walk_forward_purges_target_horizon():
     folds = purged_walk_forward_indices(1000, 300, 100, 21)
     assert folds
