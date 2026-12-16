@@ -294,6 +294,7 @@ def settlement_event(forecast, frame, actions):
         "actual_up": (actual_return > 0) if actual_return is not None else None,
         "corporate_action_types_in_window": action_types,
         "settlement_source_hash": settle_hash,
+        "action_history_hash": action_hash,
         "settled_at_utc": datetime.now(timezone.utc).isoformat(),
     }
 
