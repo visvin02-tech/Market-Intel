@@ -1007,3 +1007,8 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Prospective shadow run 49829292244 SUCCESS; 220 events / 60 forecasts / 160 gate audits / 0 settlements; independent ledger integrity PASS, SHA-256 `6d1a0356ecbf2ebb5fb90e8b3f80a977a3984e5a8097fe76fab360c8927e0218`. Accuracy not certified; outcomes not matured. No new trading date/trigger established.
 - PR #155 open/unmerged; current head `be39f2bb2e705b507191bd0e337b18e27868c28f`; main `62c1b52488922173495cfd00c9edd06d38bdc3e2`. Render forecast engine remains on deployed commit `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; no deployment.
 - TejHQ data remains PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; exchange-level rights unconfirmed. External human review NOT PERFORMED. $0 spend; RESEARCH ONLY / NO TRADE.
+
+
+## Source-rights screen — 2026-12-16 21:50 IST
+
+- Addendum: [2026-12-16-2150-IST-source-screen.md](completion_programme_addenda/2026-12-16-2150-IST-source-screen.md). TejHQ remains personal research only; NSE's market-data policy and BSE portal terms do not establish unrestricted reuse. India OGD has a broad licence for qualifying shareable datasets, but no specific Indian equity/index series with verified publication timestamps was approved. FRED requires series-specific rights review; RBI/DBIE series not validated. No new data collected. $0 spend; no NSE authorization requested.
