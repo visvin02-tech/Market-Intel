@@ -64,6 +64,8 @@ jobs:
             echo "No new forecast or settlement events."
           else
             git commit -m "shadow: append immutable forecast and settlement events"
+            git fetch --no-tags origin "${GITHUB_REF_NAME}"
+            git rebase "origin/${GITHUB_REF_NAME}"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
 
