@@ -126,7 +126,7 @@ def main():
         errors.append({"error": "SCORECARD_STATUS_MUST_REMAIN_EXPLORATORY"})
     if score.get("source_rights_status") != "PERSONAL_USE_ONLY_EXCHANGE_RIGHTS_UNCONFIRMED":
         errors.append({"error": "SOURCE_RIGHTS_STATUS_MISSING"})
-    if score.get("acceptance", {}).get("independent_acceptance", "").startswith("EXTERNAL_REVIEW_NOT_PERFORMED") is False:
+    if "EXTERNAL_REVIEW_NOT_PERFORMED" not in score.get("acceptance", {}).get("independent_acceptance", ""):
         errors.append({"error": "EXTERNAL_REVIEW_LIMITATION_NOT_DECLARED"})
 
     result = {
