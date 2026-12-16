@@ -934,3 +934,13 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Neon Oregon PostgreSQL 16.16 remains schema v3, `development_logbook` 22, exchange bars/evidence 0. Separate Oregon backup project exists but `backup_store.encrypted_backups` has 0 rows; independent encrypted backup/restore is blocked.
 - Fresh route probes failed at DNS/retrieval; Render logs show prior health 200 followed by orderly shutdown, with no fresh-window records. Current liveness/readiness NOT VERIFIED, not a confirmed outage. Forecast auth/network review remains open.
 - NSE research collection remains fail-closed behind source-rights approval and owner-managed Actions token. Current tests cover FRED diagnostics and cutoff/purge, but do not prove exact final coverage through 2026-11-11 or probability-baseline metric separation. PIT total returns and model edge remain blocked. Production readiness NOT ACCEPTED; RESEARCH ONLY / NO TRADE.
+
+
+## Hourly control-loop record — 2026-12-16 06:16 IST / 00:46 UTC
+
+- Full evidence and acceptance matrix: [dated addendum](completion_programme_addenda/2026-12-16-0616-IST.md).
+- Current main HEAD before this documentation update: 4eac32cf030e57998047fb9f99cb59e81582218e; exact-main three-barrier CI 49667012846 PASS across all three barriers and final aggregation. PR #144 three-barrier, forecast and IPO checks PASS; its production live acceptance smoke 49631877510 was CANCELLED, so release-SHA/route acceptance remains open.
+- Main Render LIVE deploy dep-dcfrpi6gekts73e5vq40 remains at application SHA 8cb3cd113dd94df99a8ac8cf12649f8c6135974d, 57 commits behind main. Fresh Render app logs show /api/health HTTP 200 through 2026-12-16T00:44:30Z; health-only, not readiness. Forecast service has no fresh logs in the queried window. Direct public route probes were inaccessible; no full smoke is claimed.
+- Neon Oregon PostgreSQL 16.16 read-only inventory confirms schema v3, 13 public tables, canonical development_logbook 22 rows, exchange bars/evidence 0. Schema v4/data manifests absent. No DB writes. Independent encrypted backup/restore remains blocked.
+- NSE collection remains blocked pending owner-managed Actions secret MARKETINTEL_API_TOKEN and explicit source-rights approval. Model validation remains blocked by incomplete PIT/adjusted total-return history, exact holdout coverage and probability-metric separation; no predictive edge accepted.
+- Competitive finding: LEAN period end-time availability semantics support explicit observation-availability/future-perturbation tests; no dependency added. Outcome PARTIAL; production readiness NOT ACCEPTED; RESEARCH ONLY / NO TRADE.
