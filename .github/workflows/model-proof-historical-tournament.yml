@@ -1,0 +1,72 @@
+name: MarketIntel historical model-proof tournament
+
+on:
+  push:
+    branches:
+      - research/model-proof-framework-2026-12-16
+    paths:
+      - "scripts/run_historical_model_proof.py"
+      - "scripts/independent_model_proof_audit.py"
+      - ".github/workflows/model-proof-historical-tournament.yml"
+      - "model_proof.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: marketintel-historical-model-proof
+  cancel-in-progress: false
+
+jobs:
+  historical-tournament:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      FORECAST_ENGINE_COMMIT: c3996aaa2f3e4e586370525f525a7081d82f80c3
+      FORECAST_ENGINE_SOURCE: /tmp/forecast_engine_src
+      HF_HUB_DISABLE_TELEMETRY: "1"
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Fetch pinned MarketIntel forecast implementation
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin marketintel-forecast-engine-deploy
+          actual="$(git rev-parse FETCH_HEAD)"
+          test "$actual" = "$FORECAST_ENGINE_COMMIT"
+          mkdir -p "$FORECAST_ENGINE_SOURCE"
+          git show "$actual:forecast_api.py" > "$FORECAST_ENGINE_SOURCE/forecast_api.py"
+          git show "$actual:forecast_validation.py" > "$FORECAST_ENGINE_SOURCE/forecast_validation.py"
+          git show "$actual:forecast_access.py" > "$FORECAST_ENGINE_SOURCE/forecast_access.py"
+          echo "Pinned engine commit: $actual"
+
+      - name: Install free research dependencies
+        run: python -m pip install numpy pandas scikit-learn fastapi pydantic huggingface_hub pyarrow scipy
+
+      - name: Run chronological point-in-time historical tournament
+        run: PYTHONPATH="$FORECAST_ENGINE_SOURCE" python scripts/run_historical_model_proof.py
+
+      - name: Independently recompute scorecard and audit forecast chronology
+        run: python scripts/independent_model_proof_audit.py
+
+      - name: Remove raw data cache before artifact publication
+        if: always()
+        run: rm -rf artifacts/model-proof-cache
+
+      - name: Publish derived scorecard, forecast outcomes and audit only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marketintel-historical-model-proof-${{ github.run_id }}
+          path: |
+            artifacts/model-proof/scorecard.json
+            artifacts/model-proof/derived_forecasts.csv
+            artifacts/model-proof/manifest.json
+            artifacts/model-proof/independent_audit.json
+          if-no-files-found: warn
+          retention-days: 30
