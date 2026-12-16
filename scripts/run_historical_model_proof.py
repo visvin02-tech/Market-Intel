@@ -458,7 +458,7 @@ def main():
     if ledger_validation["status"] != "VALID":
         raise RuntimeError(f"Forecast ledger failed validation: {ledger_validation['errors'][:10]}")
     evaluator = evaluate_tournament(all_rows, min_rows=100, round_trip_cost_bps=40.0)
-    scorecard = build_scorecard(all_rows, evaluator, manifest, cohort_date, symbols, excluded)
+    scorecard = build_scorecard(all_rows, ledger_validation, evaluator, manifest, cohort_date, symbols, excluded)
     scorecard["manifest"] = manifest
     (out / "scorecard.json").write_text(json.dumps(scorecard, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     pd.DataFrame(all_rows).to_csv(out / "derived_forecasts.csv", index=False)
