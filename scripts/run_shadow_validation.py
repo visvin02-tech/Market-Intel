@@ -417,9 +417,15 @@ def run(ledger_path: Path, status_path: Path):
         }
         candidate_frame = asof.tail(2500) if horizon <= 60 else asof
         candidate_gate = candidate_validation_gate(candidate_frame, horizon)
+        # Only append a supplemental audit when the exact frozen input is
+        # reconstructed. A mismatch is not an auditable reproduction.
+        if not matches:
+            continue
+        audit_version = "candidate_validation_v3"
         audit_payload = {
+            "audit_version": audit_version,
             "forecast_id": fid, "input_hash": reconstructed_hash,
-            "gate": gate, "candidate_gate": candidate_gate, "hash_matches": matches,
+            "gate": gate, "candidate_gate": candidate_gate, "hash_matches": True,
         }
         audit_id = canonical_hash(audit_payload)
         new_events.append({
