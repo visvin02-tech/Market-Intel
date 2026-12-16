@@ -379,7 +379,8 @@ def run(ledger_path: Path, status_path: Path):
         raise RuntimeError(f"Existing shadow ledger failed integrity: {audit['errors']}")
     forecast_events = [e for e in existing if e.get("event_type") == "FORECAST"]
     settled_ids = {e.get("forecast_id") for e in existing if e.get("event_type") == "SETTLEMENT"}
-    gate_audited_ids = {(e.get("forecast_id"), e.get("audit_version", "official_gate_reproduction_v1"))\n                        for e in existing if e.get("event_type") == "GATE_AUDIT"}
+    gate_audited_ids = {(e.get("forecast_id"), e.get("audit_version", "official_gate_reproduction_v1"))
+                        for e in existing if e.get("event_type") == "GATE_AUDIT"}
     new_events = []
 
     # Re-run the official gate against the exact frozen input history where the
@@ -425,7 +426,7 @@ def run(ledger_path: Path, status_path: Path):
             "forecast_engine_commit": forecast["forecast_engine_commit"],
             "note": "Supplemental gate audit; original FORECAST event remains immutable.",
         })
-        gate_audited_ids.add(fid)
+        gate_audited_ids.add((fid, "candidate_validation_v2"))
         gate_audits_appended += 1
 
     # Settle previously frozen predictions before adding today's forecasts.
