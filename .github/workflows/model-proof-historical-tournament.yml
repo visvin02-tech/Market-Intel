@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   group: marketintel-historical-model-proof
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   historical-tournament:
