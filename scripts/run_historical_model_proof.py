@@ -439,7 +439,8 @@ def main():
         "source_card": CARD_URL, "terms_url": TERMS_URL,
         "file_hashes": hashes,
         "downloaded_at_utc": datetime.now(timezone.utc).isoformat(),
-        "raw_market_data_persisted_in_artifact": False,\n        "price_adjustment": "adj_close and adj_factor_cumulative; high/low multiplied by cumulative factor; raw volume retained",
+        "raw_market_data_persisted_in_artifact": False,
+        "price_adjustment": "adj_close and adj_factor_cumulative; high/low multiplied by cumulative factor; raw volume retained",
     }
     source_hash = digest_json(manifest)
     all_rows, excluded = [], {}
