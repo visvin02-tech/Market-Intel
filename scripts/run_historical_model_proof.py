@@ -11,7 +11,7 @@ import hashlib
 import json
 import os
 import sys
-from datetime import datetime, time
+from datetime import datetime, time, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
