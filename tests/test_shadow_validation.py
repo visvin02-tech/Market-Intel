@@ -72,3 +72,15 @@ def test_supplemental_gate_audit_is_immutable_and_linked():
         assert False, "duplicate gate audit should be rejected"
     except ValueError:
         pass
+
+
+def test_distinct_gate_audit_versions_can_be_appended_without_rewriting():
+    forecast = {"event_id": "e1", "event_type": "FORECAST", "forecast_id": "f1"}
+    text, _ = append_events("", [forecast])
+    v1 = {"event_id": "e2", "event_type": "GATE_AUDIT", "audit_version": "official_v1",
+          "forecast_id": "f1", "official_engine_gate": {"status": "ABSTAIN"}}
+    v2 = {"event_id": "e3", "event_type": "GATE_AUDIT", "audit_version": "candidate_v2",
+          "forecast_id": "f1", "candidate_validation_gate": {"status": "LOW_POWER"}}
+    text, count = append_events(text, [v1, v2])
+    assert count == 2
+    assert verify_ledger(parse_ledger(text))["gate_audits"] == 2
