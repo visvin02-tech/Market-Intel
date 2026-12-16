@@ -259,23 +259,21 @@ def settlement_event(forecast, frame, actions):
     target_date = dates[target_index]
     if actions is None:
         return None  # retry on a later run; do not freeze a temporary source failure as a settlement
-    elif actions.empty:
+    if actions.empty:
         action_types = []
-        relevant = actions
     else:
         relevant = actions[
             (actions.ex_date > origin) & (actions.ex_date <= target_date)
         ]
-        if not relevant.empty:
-            action_types = sorted(set(relevant.type.astype(str).str.lower()))
-        if action_types:
-            status = "BLOCKED_CORPORATE_ACTION_WINDOW"
-            actual_return = None
-        else:
-            start_price = float(frame.iloc[origin_index].close)
-            end_price = float(frame.iloc[target_index].close)
-            actual_return = end_price / start_price - 1.0
-            status = "MATURED_PRICE_RETURN"
+        action_types = sorted(set(relevant.type.astype(str).str.lower())) if not relevant.empty else []
+    if action_types:
+        status = "BLOCKED_CORPORATE_ACTION_WINDOW"
+        actual_return = None
+    else:
+        start_price = float(frame.iloc[origin_index].close)
+        end_price = float(frame.iloc[target_index].close)
+        actual_return = end_price / start_price - 1.0
+        status = "MATURED_PRICE_RETURN"
     settle_hash = canonical_hash({
         "symbol": forecast["symbol"], "origin": origin, "target": target_date,
         "horizon": horizon, "actual_return": actual_return,
