@@ -76,13 +76,23 @@ class TejClient:
         self.last_request = 0.0
 
     def get_json(self, path, params=None):
-        wait = 2.1 - (time.monotonic() - self.last_request)
-        if wait > 0:
-            time.sleep(wait)
-        response = self.session.get(SOURCE_BASE + path, params=params, timeout=40)
-        self.last_request = time.monotonic()
-        response.raise_for_status()
-        return response.json()
+        for attempt in range(5):
+            wait = 2.5 - (time.monotonic() - self.last_request)
+            if wait > 0:
+                time.sleep(wait)
+            response = self.session.get(SOURCE_BASE + path, params=params, timeout=40)
+            self.last_request = time.monotonic()
+            if response.status_code == 429:
+                retry_after = response.headers.get("Retry-After")
+                try:
+                    delay = max(10.0, float(retry_after))
+                except (TypeError, ValueError):
+                    delay = 10.0 * (attempt + 1)
+                time.sleep(delay)
+                continue
+            response.raise_for_status()
+            return response.json()
+        raise RuntimeError(f"TejHQ rate limit persisted after bounded retries: {path}")
 
     def status(self):
         return self.get_json("/v1/status")
