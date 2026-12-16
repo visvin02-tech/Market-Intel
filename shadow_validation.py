@@ -87,7 +87,8 @@ def append_events(existing_text: str, new_events: Iterable[dict]) -> tuple[str, 
     current = {e.get("event_id"): e for e in existing}
     forecast_ids = {e.get("forecast_id"): e for e in existing if e.get("event_type") == "FORECAST"}
     settlement_ids = {e.get("forecast_id") for e in existing if e.get("event_type") == "SETTLEMENT"}
-    gate_audit_ids = {(e.get("forecast_id"), e.get("audit_version", "official_gate_reproduction_v1"))\n                       for e in existing if e.get("event_type") == "GATE_AUDIT"}
+    gate_audit_ids = {(e.get("forecast_id"), e.get("audit_version", "official_gate_reproduction_v1"))
+                       for e in existing if e.get("event_type") == "GATE_AUDIT"}
     appended = []
     for raw in new_events:
         event = make_event(raw)
