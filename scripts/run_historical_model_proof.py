@@ -340,7 +340,18 @@ def build_scorecard(rows, ledger_validation, tournament_evaluation, manifest, co
                 "brier": float(np.mean((prob - truth) ** 2)),
                 "benchmark_brier": float(np.mean((base_prob - truth) ** 2)),
                 "log_loss": float(-np.mean(truth*np.log(np.clip(prob,1e-12,1)) + (1-truth)*np.log(np.clip(1-prob,1e-12,1)))),
-                "calibration_bins": [\n                    {"lower": float(lo), "count": int(((prob >= lo) & (prob < lo + .1)).sum()),\n                     "mean_probability": float(prob[(prob >= lo) & (prob < lo + .1)].mean()),\n                     "observed_frequency": float(truth[(prob >= lo) & (prob < lo + .1)].mean())}\n                    for lo in np.arange(0, 1, .1) if ((prob >= lo) & (prob < lo + .1)).sum() >= 10\n                ],\n                "ece_10_bins": float(sum(\n                    ((prob >= lo) & (prob < lo + .1)).sum() * abs(\n                        float(prob[(prob >= lo) & (prob < lo + .1)].mean()) -\n                        float(truth[(prob >= lo) & (prob < lo + .1)].mean())\n                    ) for lo in np.arange(0, 1, .1) if ((prob >= lo) & (prob < lo + .1)).sum() >= 10\n                ) / max(1, sum(((prob >= lo) & (prob < lo + .1)).sum() for lo in np.arange(0, 1, .1) if ((prob >= lo) & (prob < lo + .1)).sum() >= 10))),
+                "calibration_bins": [
+                    {"lower": float(lo), "count": int(((prob >= lo) & (prob < lo + .1)).sum()),
+                     "mean_probability": float(prob[(prob >= lo) & (prob < lo + .1)].mean()),
+                     "observed_frequency": float(truth[(prob >= lo) & (prob < lo + .1)].mean())}
+                    for lo in np.arange(0, 1, .1) if ((prob >= lo) & (prob < lo + .1)).sum() >= 10
+                ],
+                "ece_10_bins": float(sum(
+                    ((prob >= lo) & (prob < lo + .1)).sum() * abs(
+                        float(prob[(prob >= lo) & (prob < lo + .1)].mean()) -
+                        float(truth[(prob >= lo) & (prob < lo + .1)].mean())
+                    ) for lo in np.arange(0, 1, .1) if ((prob >= lo) & (prob < lo + .1)).sum() >= 10
+                ) / max(1, sum(((prob >= lo) & (prob < lo + .1)).sum() for lo in np.arange(0, 1, .1) if ((prob >= lo) & (prob < lo + .1)).sum() >= 10))),
                 "mase": mase,
                 "cost_sensitivity": {},
             }
