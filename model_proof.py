@@ -8,8 +8,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime
-from math import log, sqrt
-from statistics import mean, median
+from statistics import mean
 from typing import Iterable
 import hashlib
 import json
@@ -19,8 +18,9 @@ import numpy as np
 REQUIRED = {
     "forecast_id", "symbol", "sector", "horizon", "model", "benchmark",
     "forecast_origin", "target_start", "target_end", "actual_return",
-    "predicted_return", "probability_up", "point_in_time_verified",
-    "universe_frozen", "source_hash", "feature_cutoff",
+    "predicted_return", "probability_up", "benchmark_predicted_return",
+    "benchmark_probability_up", "point_in_time_verified", "universe_frozen",
+    "source_hash", "feature_cutoff",
 }
 
 
@@ -32,18 +32,18 @@ def _dt(value: str) -> datetime:
 
 
 def validate_forecast_ledger(rows: Iterable[dict]) -> dict:
-    """Validate immutable forecast provenance and target chronology."""
+    """Validate immutable forecast provenance, pairing and target chronology."""
     records = list(rows)
-    errors, seen = [], set()
+    errors, seen_ids, seen_pairs, actual_by_target = [], set(), set(), {}
     for i, row in enumerate(records):
         missing = sorted(REQUIRED - set(row))
         if missing:
             errors.append({"row": i, "error": "MISSING_FIELDS", "fields": missing})
             continue
         fid = str(row["forecast_id"])
-        if fid in seen:
+        if fid in seen_ids:
             errors.append({"row": i, "error": "DUPLICATE_FORECAST_ID", "forecast_id": fid})
-        seen.add(fid)
+        seen_ids.add(fid)
         try:
             origin, start, end, cutoff = map(_dt, (
                 row["forecast_origin"], row["target_start"],
@@ -59,14 +59,28 @@ def validate_forecast_ledger(rows: Iterable[dict]) -> dict:
         if not str(row["source_hash"]).strip():
             errors.append({"row": i, "error": "MISSING_SOURCE_HASH"})
         try:
-            actual, predicted, probability = map(float, (
-                row["actual_return"], row["predicted_return"], row["probability_up"]))
-            if not all(np.isfinite(x) for x in (actual, predicted, probability)):
+            actual, predicted, probability, base_predicted, base_probability = map(float, (
+                row["actual_return"], row["predicted_return"], row["probability_up"],
+                row["benchmark_predicted_return"], row["benchmark_probability_up"]))
+            if not all(np.isfinite(x) for x in (
+                    actual, predicted, probability, base_predicted, base_probability)):
                 raise ValueError("non-finite numeric value")
-            if not 0 <= probability <= 1:
-                raise ValueError("probability outside [0,1]")
+            if not 0 <= probability <= 1 or not 0 <= base_probability <= 1:
+                raise ValueError("model or benchmark probability outside [0,1]")
         except (TypeError, ValueError) as exc:
             errors.append({"row": i, "error": "INVALID_NUMERIC", "detail": str(exc)})
+            continue
+        pair_key = (str(row["symbol"]), str(row["horizon"]), str(row["forecast_origin"]),
+                    str(row["target_start"]), str(row["target_end"]),
+                    str(row["model"]), str(row["benchmark"]))
+        if pair_key in seen_pairs:
+            errors.append({"row": i, "error": "DUPLICATE_PAIRED_FORECAST_KEY"})
+        seen_pairs.add(pair_key)
+        target_key = pair_key[:5]
+        if target_key in actual_by_target and not np.isclose(actual_by_target[target_key], actual):
+            errors.append({"row": i, "error": "INCONSISTENT_ACTUAL_OUTCOME"})
+        else:
+            actual_by_target[target_key] = actual
     return {"status": "VALID" if not errors and records else "BLOCKED",
             "rows": len(records), "errors": errors}
 
@@ -96,8 +110,10 @@ def _metrics(actual: np.ndarray, predicted: np.ndarray, probability: np.ndarray)
     logloss = float(-np.mean(up*np.log(np.clip(probability, eps, 1)) +
                              (1-up)*np.log(np.clip(1-probability, eps, 1))))
     bins = []
-    for lo in np.arange(0, 1, .1):
-        mask = (probability >= lo) & (probability < lo + .1)
+    for j in range(10):
+        lo, hi = j / 10, (j + 1) / 10
+        mask = ((probability >= lo) & (probability < hi)) if j < 9 else (
+            (probability >= lo) & (probability <= hi))
         if mask.sum() >= 10:
             bins.append({"lower": round(float(lo), 1), "count": int(mask.sum()),
                          "mean_probability": float(probability[mask].mean()),
@@ -142,7 +158,7 @@ def evaluate_tournament(rows: Iterable[dict], min_rows: int = 100,
     """Compare model predictions with supplied benchmark predictions by horizon/sector.
 
     Each row represents one paired model-vs-benchmark forecast on the same
-    instrument, origin and target window. Benchmark fields are mandatory.
+    instrument, origin and target window. Both model and benchmark fields are mandatory.
     """
     rows = list(rows)
     ledger = validate_forecast_ledger(rows)
@@ -166,12 +182,9 @@ def evaluate_tournament(rows: Iterable[dict], min_rows: int = 100,
         prob = np.asarray([float(r["probability_up"]) for r in group])
         base_pred = np.asarray([float(r["benchmark_predicted_return"]) for r in group])
         base_prob = np.asarray([float(r["benchmark_probability_up"]) for r in group])
-        model_loss = (actual-pred)**2
-        base_loss = (actual-base_pred)**2
+        model_loss, base_loss = (actual-pred)**2, (actual-base_pred)**2
         boot = paired_block_bootstrap(model_loss, base_loss)
         cost = round_trip_cost_bps/10000
-        # Research-only directional long/short proxy. A real portfolio simulator
-        # must additionally model sizing, turnover, liquidity, gaps and taxes.
         position = np.where(prob >= .55, 1, np.where(prob <= .45, -1, 0))
         net = position*actual - (np.abs(position)*cost)
         results.append({
