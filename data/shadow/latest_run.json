@@ -1,7 +1,14 @@
 {
-  "completed_at_utc": "2026-12-16T14:36:11.764146+00:00",
-  "fetch_errors": {},
+  "completed_at_utc": "2026-12-16T14:37:27.893013+00:00",
+  "fetch_errors": {
+    "HDFCBANK_ACTIONS": "HTTPError: 429 Client Error: Too Many Requests for url: https://api.tejhq.dev/v1/actions/HDFCBANK",
+    "ICICIBANK_ACTIONS": "HTTPError: 429 Client Error: Too Many Requests for url: https://api.tejhq.dev/v1/actions/ICICIBANK",
+    "ITC_ACTIONS": "HTTPError: 429 Client Error: Too Many Requests for url: https://api.tejhq.dev/v1/actions/ITC",
+    "LT_ACTIONS": "HTTPError: 429 Client Error: Too Many Requests for url: https://api.tejhq.dev/v1/actions/LT",
+    "SBIN_ACTIONS": "HTTPError: 429 Client Error: Too Many Requests for url: https://api.tejhq.dev/v1/actions/SBIN"
+  },
   "forecast_engine_commit": "5ec59e3fe2bdebb43c0f015242fbcf5c701e5636",
+  "gate_audits_appended": 40,
   "horizons_sessions": [
     1,
     5,
@@ -13,20 +20,20 @@
   "latest_trading_date": "2026-12-16",
   "ledger_audit": {
     "errors": [],
-    "events": 60,
+    "events": 100,
     "forecasts": 60,
-    "gate_audits": 0,
+    "gate_audits": 40,
     "settlements": 0,
     "status": "VALID"
   },
   "model_code_hash": "ee4264a1408e5ae48f538e8806bc786e3817bd78ff6e6ace808ef1c4a91315f7",
-  "new_events_appended": 0,
+  "new_events_appended": 40,
   "note": "Ungated diagnostic probabilities are for shadow scoring only; official engine gate output is recorded separately. Every decision remains NO_TRADE.",
   "raw_market_data_persisted": false,
   "source": "TejHQ keyless EOD API",
   "source_rights_status": "PERSONAL_USE_ONLY_EXCHANGE_RIGHTS_UNCONFIRMED",
   "source_terms_url": "https://tejhq.dev/data-terms",
-  "status": "RECORDED",
+  "status": "PARTIAL",
   "symbols_loaded": 10,
   "symbols_requested": 10,
   "trading_authorized": false
