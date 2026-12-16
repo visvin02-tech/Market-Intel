@@ -69,9 +69,11 @@ def verify_ledger(events: Iterable[dict]) -> dict:
             fid = event.get("forecast_id")
             if not fid or fid not in forecasts:
                 errors.append({"index": index, "error": "ORPHAN_GATE_AUDIT"})
-            if fid in gate_audits:
-                errors.append({"index": index, "error": "DUPLICATE_GATE_AUDIT"})
-            gate_audits.add(fid)
+            version = event.get("audit_version", "official_gate_reproduction_v1")
+            key = (fid, version)
+            if key in gate_audits:
+                errors.append({"index": index, "error": "DUPLICATE_GATE_AUDIT_VERSION"})
+            gate_audits.add(key)
         else:
             errors.append({"index": index, "error": "UNKNOWN_EVENT_TYPE"})
     return {"status": "VALID" if not errors else "BLOCKED",
@@ -85,7 +87,7 @@ def append_events(existing_text: str, new_events: Iterable[dict]) -> tuple[str, 
     current = {e.get("event_id"): e for e in existing}
     forecast_ids = {e.get("forecast_id"): e for e in existing if e.get("event_type") == "FORECAST"}
     settlement_ids = {e.get("forecast_id") for e in existing if e.get("event_type") == "SETTLEMENT"}
-    gate_audit_ids = {e.get("forecast_id") for e in existing if e.get("event_type") == "GATE_AUDIT"}
+    gate_audit_ids = {(e.get("forecast_id"), e.get("audit_version", "official_gate_reproduction_v1"))\n                       for e in existing if e.get("event_type") == "GATE_AUDIT"}
     appended = []
     for raw in new_events:
         event = make_event(raw)
@@ -114,9 +116,11 @@ def append_events(existing_text: str, new_events: Iterable[dict]) -> tuple[str, 
             fid = event.get("forecast_id")
             if fid not in forecast_ids:
                 raise ValueError("Gate audit must reference an existing forecast")
-            if fid in gate_audit_ids:
-                raise ValueError("A forecast may have only one gate audit")
-            gate_audit_ids.add(fid)
+            version = event.get("audit_version", "official_gate_reproduction_v1")
+            key = (fid, version)
+            if key in gate_audit_ids:
+                raise ValueError("A forecast may have only one gate audit per audit_version")
+            gate_audit_ids.add(key)
         else:
             raise ValueError("Only FORECAST, SETTLEMENT and GATE_AUDIT events are accepted")
         current[event_id] = event
