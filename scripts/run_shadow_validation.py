@@ -26,6 +26,8 @@ from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 ENGINE_SOURCE = Path(os.getenv("FORECAST_ENGINE_SOURCE", "/tmp/forecast_engine_src"))
 sys.path.insert(0, str(ENGINE_SOURCE))
 try:
@@ -256,14 +258,16 @@ def settlement_event(forecast, frame, actions):
         return None
     target_date = dates[target_index]
     if actions is None:
-        status = "BLOCKED_ACTION_DATA_UNAVAILABLE"
-        actual_return = None
+        return None  # retry on a later run; do not freeze a temporary source failure as a settlement
+    elif actions.empty:
         action_types = []
+        relevant = actions
     else:
         relevant = actions[
             (actions.ex_date > origin) & (actions.ex_date <= target_date)
         ]
-        action_types = sorted(set(relevant.type.astype(str).str.lower())) if not relevant.empty else []
+        if not relevant.empty:
+            action_types = sorted(set(relevant.type.astype(str).str.lower()))
         if action_types:
             status = "BLOCKED_CORPORATE_ACTION_WINDOW"
             actual_return = None
