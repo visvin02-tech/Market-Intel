@@ -74,7 +74,7 @@ def main():
 
     overlap_errors = 0
     if not errors:
-        for (_, _), group in rows.drop_duplicates("forecast_id").groupby(["symbol", "horizon"]):
+        unique_targets = rows.drop_duplicates(target_key)\n        for (_, _), group in unique_targets.groupby(["symbol", "horizon"]):
             g = group.sort_values("target_start_utc")
             if len(g) > 1 and (g.target_start_utc.iloc[1:].to_numpy() < g.target_end_utc.iloc[:-1].to_numpy()).any():
                 overlap_errors += 1
@@ -122,6 +122,14 @@ def main():
     source_hashes = sorted(set(rows.source_hash.astype(str)))
     if len(source_hashes) != 1:
         errors.append({"error": "SOURCE_HASH_NOT_UNIFORM", "unique_hashes": len(source_hashes)})
+    manifest = score.get("manifest", {})
+    manifest_digest = __import__("hashlib").sha256(
+        json.dumps(manifest, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+    ).hexdigest()
+    if manifest_digest != score.get("manifest_hash"):
+        errors.append({"error": "SOURCE_MANIFEST_HASH_MISMATCH"})
+    if len(source_hashes) == 1 and source_hashes[0] != manifest_digest:
+        errors.append({"error": "FORECAST_SOURCE_HASH_DOES_NOT_MATCH_MANIFEST"})
     if score.get("status") != "EXPLORATORY_NOT_CERTIFIED":
         errors.append({"error": "SCORECARD_STATUS_MUST_REMAIN_EXPLORATORY"})
     if score.get("source_rights_status") != "PERSONAL_USE_ONLY_EXCHANGE_RIGHTS_UNCONFIRMED":
