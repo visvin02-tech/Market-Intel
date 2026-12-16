@@ -78,6 +78,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: marketintel-shadow-status-${{ github.run_id }}
-          path: |\n            data/shadow/latest_run.json\n            data/shadow/independent_audit.json
+          path: |
+            data/shadow/latest_run.json
+            data/shadow/independent_audit.json
           if-no-files-found: warn
           retention-days: 30
