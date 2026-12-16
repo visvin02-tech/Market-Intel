@@ -23,6 +23,11 @@ This is a private personal research programme, not a production data integration
 
 ### Other sources screened
 
+- Nifty Indices official historical CSV page: the data exists, including price and total-return index histories, but the site's terms limit use to personal, non-commercial purposes and prohibit automated collection and copying/aggregation without written permission. Not ingested into the automated tournament. <https://www.niftyindices.com/reports/historical-data> · <https://www.niftyindices.com/terms-of-use>
+- BSE Historical Data download utility: terms describe individual manual research use; underlying rights remain with BSE and automated high-volume requests are prohibited. Not ingested into the automated tournament. <https://bse.nsehistoricaldata.co.in/terms>
+- NSE website: terms prohibit systematic/automated data collection and expressly prohibit use of site content for virtual trading or simulation. No automated NSE website extraction is performed. <https://www.nse.in/static/nse-terms-of-use>
+- RBI DBIE: the RBI handbook confirms long historical series and reusable download formats, but a sufficiently clear reuse licence and machine-readable release-vintage contract have not yet been verified. Candidate only; not ingested. <https://www.rbi.org.in/SCRIPTs/PublicationsView.aspx?id=24094>
+
 - Aswin Indian market historical data: non-commercial research licence only; not used as an authoritative product data feed.
 - Yahoo Finance: automated scraping is not an acceptable ingestion route under its access terms; not used.
 - Official NSE/BSE archives: public visibility is not a blanket reuse grant. User has deferred additional NSE authorisation; no restricted or chargeable bulk datasets are accessed.
