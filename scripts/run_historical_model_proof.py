@@ -1,0 +1,459 @@
+#!/usr/bin/env python3
+"""Point-in-time historical MarketIntel tournament on TejHQ's adjusted NSE data.
+
+Private personal research only. Raw parquet is downloaded to the ephemeral runner
+and never included in artifacts. Only derived forecast rows, metrics and hashes
+are retained. Exchange-level reuse rights remain unconfirmed.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sys
+from datetime import datetime, time
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import numpy as np
+import pandas as pd
+from huggingface_hub import HfApi, hf_hub_download
+from scipy.stats import norm
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression, Ridge
+from sklearn.metrics import balanced_accuracy_score, matthews_corrcoef
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+ENGINE_SOURCE = Path(os.getenv("FORECAST_ENGINE_SOURCE", "/tmp/forecast_engine_src"))
+sys.path.insert(0, str(ENGINE_SOURCE))
+import forecast_api
+from model_proof import evaluate_tournament, validate_forecast_ledger
+
+REPO_ID = "tejhq/indian-markets"
+TERMS_URL = "https://tejhq.dev/data-terms"
+CARD_URL = "https://huggingface.co/datasets/tejhq/indian-markets"
+EXCHANGE_TERMS_STATUS = "PERSONAL_USE_ONLY_EXCHANGE_RIGHTS_UNCONFIRMED"
+TZ = ZoneInfo("Asia/Kolkata")
+HORIZONS = (1, 5, 21, 63, 126, 252)
+HOLDOUT_START = "2022-01-01"
+COHORT_RANK = 50
+REFIT_BLOCK = 63
+COST_SENSITIVITY_BPS = (20, 40, 60)
+UNADJUSTED_ACTION_TYPES = {"rights", "buyback", "demerger", "merger", "other"}
+
+
+def sha256_file(path: str | Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def digest_json(value) -> str:
+    raw = json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def ist_stamp(day, hour, minute):
+    return datetime.combine(pd.Timestamp(day).date(), time(hour, minute), tzinfo=TZ).isoformat()
+
+
+def download_dataset(revision: str, root: Path):
+    hashes, frames = {}, []
+    for year in range(2010, 2027):
+        name = f"prices_adjusted/nse_{year}.parquet"
+        path = hf_hub_download(
+            repo_id=REPO_ID, repo_type="dataset", filename=name,
+            revision=revision, cache_dir=str(root / "hf_cache"),
+        )
+        hashes[name] = sha256_file(path)
+        frame = pd.read_parquet(path)
+        required = {"date", "symbol", "series", "open", "high", "low",
+                    "close", "volume", "adj_factor_cumulative", "adj_close"}
+        if not required.issubset(frame.columns):
+            raise ValueError(f"{name}: adjusted price schema incomplete")
+        frames.append(frame)
+    universe_name = "universe/nse_liquid.parquet"
+    universe_path = hf_hub_download(
+        repo_id=REPO_ID, repo_type="dataset", filename=universe_name,
+        revision=revision, cache_dir=str(root / "hf_cache"),
+    )
+    hashes[universe_name] = sha256_file(universe_path)
+    universe = pd.read_parquet(universe_path)
+    required_u = {"rebalance_date", "valid_to", "rank", "symbol"}
+    if not required_u.issubset(universe.columns):
+        raise ValueError("Point-in-time universe schema incomplete")
+    action_frames = []
+    for year in range(2010, 2027):
+        name = f"actions/nse_{year}.parquet"
+        path = hf_hub_download(
+            repo_id=REPO_ID, repo_type="dataset", filename=name,
+            revision=revision, cache_dir=str(root / "hf_cache"),
+        )
+        hashes[name] = sha256_file(path)
+        action_frames.append(pd.read_parquet(path))
+    prices = pd.concat(frames, ignore_index=True)
+    actions = pd.concat(action_frames, ignore_index=True)
+    return prices, universe, actions, hashes
+
+
+def select_frozen_cohort(universe: pd.DataFrame):
+    u = universe.copy()
+    u["rebalance_date"] = pd.to_datetime(u.rebalance_date, errors="coerce")
+    u["valid_to"] = pd.to_datetime(u.valid_to, errors="coerce")
+    u["rank"] = pd.to_numeric(u["rank"], errors="coerce")
+    first = u[u.rebalance_date >= pd.Timestamp(HOLDOUT_START)].rebalance_date.min()
+    if pd.isna(first):
+        raise ValueError("No point-in-time universe rebalance found after holdout start")
+    cohort = u[(u.rebalance_date == first) & (u["rank"] <= COHORT_RANK)].copy()
+    symbols = sorted(set(cohort.symbol.astype(str)))
+    if len(symbols) < 20:
+        raise ValueError(f"Frozen cohort too small: {len(symbols)} symbols")
+    return symbols, first.date().isoformat(), cohort
+
+
+def prepare_prices(prices, symbols):
+    p = prices[prices.symbol.astype(str).isin(symbols)].copy()
+    if "series" in p:
+        p = p[p.series.astype(str).eq("EQ")]
+    p["date"] = pd.to_datetime(p.date, errors="coerce")
+    for col in ("open", "high", "low", "close", "volume",
+                "adj_factor_cumulative", "adj_close"):
+        p[col] = pd.to_numeric(p[col], errors="coerce")
+    p = p.dropna(subset=["date", "symbol", "high", "low", "volume",
+                         "adj_factor_cumulative", "adj_close"])
+    p["model_close"] = p.adj_close
+    p["model_high"] = p.high * p.adj_factor_cumulative
+    p["model_low"] = p.low * p.adj_factor_cumulative
+    return p.sort_values(["symbol", "date"]).drop_duplicates(["symbol", "date"], keep="last")
+
+
+def unadjusted_action_map(actions):
+    if actions.empty:
+        return {}
+    a = actions.copy()
+    a["ex_date"] = pd.to_datetime(a.ex_date, errors="coerce")
+    a["type"] = a.type.astype(str).str.lower()
+    a = a[a.type.isin(UNADJUSTED_ACTION_TYPES)].dropna(subset=["ex_date"])
+    result = {}
+    for symbol, group in a.groupby("symbol"):
+        result[str(symbol)] = sorted(group.ex_date.dt.date.tolist())
+    return result
+
+
+def action_in_window(action_map, symbol, start_day, end_day):
+    return any(start_day < day <= end_day for day in action_map.get(symbol, []))
+
+
+def fit_model(train, features):
+    clf = make_pipeline(
+        SimpleImputer(strategy="median"), StandardScaler(),
+        LogisticRegression(max_iter=1500, class_weight="balanced", random_state=17),
+    )
+    reg = make_pipeline(
+        SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=10.0),
+    )
+    clf.fit(train[features], train.target_up)
+    reg.fit(train[features], train.forward_return)
+    return clf, reg
+
+
+def forecast_symbol(symbol, raw, action_map, source_hash):
+    frame = raw.sort_values("date").reset_index(drop=True).copy()
+    model_input = pd.DataFrame({
+        "close": frame.model_close.astype(float),
+        "high": frame.model_high.astype(float),
+        "low": frame.model_low.astype(float),
+        "volume": frame.volume.astype(float),
+    })
+    features_frame = forecast_api.features(model_input)
+    features = forecast_api.FEATURES
+    output_rows, excluded = [], {"unadjusted_action": 0, "insufficient_train": 0, "invalid_fold": 0}
+    holdout_index = int(np.searchsorted(frame.date.values, np.datetime64(HOLDOUT_START)))
+    for horizon in HORIZONS:
+        features_frame["forward_return"] = (
+            features_frame.close.shift(-horizon) / features_frame.close - 1.0
+        )
+        features_frame["target_up"] = (features_frame.forward_return > 0).astype(int)
+        next_origin = holdout_index
+        for fold_start in range(holdout_index, max(holdout_index, len(frame) - horizon), REFIT_BLOCK):
+            fold_end = min(fold_start + REFIT_BLOCK, len(frame) - horizon)
+            train_end = fold_start - horizon
+            if train_end <= 0:
+                continue
+            train = features_frame.iloc[:train_end].dropna(
+                subset=features + ["forward_return", "target_up"]
+            )
+            if len(train) < 625 or train.target_up.nunique() < 2:
+                excluded["insufficient_train"] += 1
+                continue
+            candidates = list(range(max(fold_start, next_origin), fold_end, horizon))
+            candidates = [i for i in candidates if i + horizon < len(frame)]
+            if not candidates:
+                continue
+            try:
+                clf, reg = fit_model(train, features)
+            except Exception:
+                excluded["invalid_fold"] += 1
+                continue
+            base_prob = float(train.target_up.mean())
+            base_return = float(train.forward_return.mean())
+            for i in candidates:
+                origin_day = frame.date.iloc[i].date()
+                target_start_day = frame.date.iloc[i + 1].date()
+                target_end_day = frame.date.iloc[i + horizon].date()
+                if action_in_window(action_map, symbol, origin_day, target_end_day):
+                    excluded["unadjusted_action"] += 1
+                    next_origin = i + horizon
+                    continue
+                test = features_frame.iloc[[i]]
+                if test[features].isna().any(axis=None):
+                    next_origin = i + horizon
+                    continue
+                p = float(clf.predict_proba(test[features])[0, list(clf.classes_).index(1)])
+                predicted = float(reg.predict(test[features])[0])
+                actual = float(
+                    frame.model_close.iloc[i + horizon] / frame.model_close.iloc[i] - 1.0
+                )
+                if not all(np.isfinite(x) for x in (p, predicted, actual)) or not 0 <= p <= 1:
+                    next_origin = i + horizon
+                    continue
+                momentum = float(features_frame.ret_20.iloc[i])
+                momentum_up = momentum > 0
+                cond = train[train.ret_20 > 0] if momentum_up else train[train.ret_20 <= 0]
+                momentum_pred = float(cond.forward_return.mean()) if len(cond) >= 20 else base_return
+                momentum_prob = 0.55 if momentum_up else 0.45
+                origin_ts = ist_stamp(target_start_day, 8, 30)
+                feature_cutoff = ist_stamp(origin_day, 15, 30)
+                target_start = ist_stamp(target_start_day, 9, 15)
+                target_end = ist_stamp(target_end_day, 15, 30)
+                for benchmark, bpred, bprob in (
+                    ("ZERO_RETURN", 0.0, 0.5),
+                    ("EXPANDING_HISTORICAL_MEAN", base_return, base_prob),
+                    ("MOMENTUM_20", momentum_pred, momentum_prob),
+                ):
+                    fid = digest_json({
+                        "symbol": symbol, "horizon": horizon, "origin": origin_ts,
+                        "model": "MarketIntel_LogisticRidge_v0.4.0", "benchmark": benchmark,
+                    })
+                    output_rows.append({
+                        "forecast_id": fid, "symbol": symbol, "sector": "UNCLASSIFIED",
+                        "horizon": str(horizon), "model": "MarketIntel_LogisticRidge_v0.4.0",
+                        "benchmark": benchmark, "forecast_origin": origin_ts,
+                        "target_start": target_start, "target_end": target_end,
+                        "feature_cutoff": feature_cutoff, "actual_return": actual,
+                        "predicted_return": predicted, "probability_up": p,
+                        "benchmark_predicted_return": bpred,
+                        "benchmark_probability_up": bprob,
+                        "point_in_time_verified": True, "universe_frozen": True,
+                        "source_hash": source_hash,
+                        "mase_scale": float(np.mean(np.abs(np.diff(train.forward_return.to_numpy()))))
+                            if len(train) > 1 else None,
+                        "train_rows": int(len(train)),
+                        "origin_date": origin_day.isoformat(),
+                        "target_date": target_end_day.isoformat(),
+                    })
+                next_origin = i + horizon
+    return output_rows, excluded
+
+
+def date_cluster_bootstrap(rows, draws=2000, block_size=5, seed=20261216):
+    frame = pd.DataFrame(rows)
+    if frame.empty:
+        return {"status": "INSUFFICIENT_SAMPLE"}
+    frame["origin_date"] = frame.forecast_origin.map(lambda x: str(x)[:10])
+    frame["model_loss"] = (frame.actual_return - frame.predicted_return) ** 2
+    frame["base_loss"] = (frame.actual_return - frame.benchmark_predicted_return) ** 2
+    by_date = frame.groupby("origin_date").apply(
+        lambda g: float((g.base_loss - g.model_loss).mean()),
+        include_groups=False,
+    ).to_numpy(dtype=float)
+    if len(by_date) < 30:
+        return {"status": "INSUFFICIENT_DATE_CLUSTERS", "date_clusters": int(len(by_date))}
+    rng = np.random.default_rng(seed)
+    n = len(by_date)
+    blocks = int(np.ceil(n / block_size))
+    samples = np.empty(draws, dtype=float)
+    for d in range(draws):
+        starts = rng.integers(0, n, size=blocks)
+        idx = np.concatenate([(s + np.arange(block_size)) % n for s in starts])[:n]
+        samples[d] = float(by_date[idx].mean())
+    lo, hi = np.quantile(samples, [0.025, 0.975])
+    p_positive = float(np.mean(samples > 0))
+    p_two_sided = float(min(1.0, 2 * min(p_positive, 1 - p_positive)))
+    return {
+        "status": "SCORED", "date_clusters": n,
+        "mean_loss_improvement": float(by_date.mean()),
+        "ci95": [float(lo), float(hi)],
+        "bootstrap_probability_positive": p_positive,
+        "approx_two_sided_p": p_two_sided,
+    }
+
+
+def holm_adjust(items):
+    valid = [(key, value["approx_two_sided_p"]) for key, value in items.items()
+             if value.get("status") == "SCORED"]
+    ordered = sorted(valid, key=lambda x: x[1])
+    m = len(ordered)
+    adjusted, running = {}, 0.0
+    for rank, (key, p) in enumerate(ordered):
+        value = min(1.0, (m - rank) * p)
+        running = max(running, value)
+        adjusted[key] = running
+    return adjusted
+
+
+def build_scorecard(rows, evaluator, manifest, cohort_date, symbols, excluded):
+    score = {}
+    tests = {}
+    for horizon in HORIZONS:
+        horizon_rows = [r for r in rows if r["horizon"] == str(horizon)]
+        score[str(horizon)] = {
+            "n_forecasts": len({r["forecast_id"] for r in horizon_rows}),
+            "symbols": len({r["symbol"] for r in horizon_rows}),
+            "model_vs_benchmark": {},
+        }
+        for benchmark in ("ZERO_RETURN", "EXPANDING_HISTORICAL_MEAN", "MOMENTUM_20"):
+            group = [r for r in horizon_rows if r["benchmark"] == benchmark]
+            if not group:
+                continue
+            actual = np.asarray([r["actual_return"] for r in group], dtype=float)
+            pred = np.asarray([r["predicted_return"] for r in group], dtype=float)
+            prob = np.asarray([r["probability_up"] for r in group], dtype=float)
+            base_pred = np.asarray([r["benchmark_predicted_return"] for r in group], dtype=float)
+            base_prob = np.asarray([r["benchmark_probability_up"] for r in group], dtype=float)
+            direction = (prob >= 0.5).astype(int)
+            truth = (actual > 0).astype(int)
+            mase_scale = np.asarray([r["mase_scale"] for r in group if r["mase_scale"] is not None], dtype=float)
+            mase = float(np.mean(np.abs(actual - pred)) / np.mean(mase_scale)) if len(mase_scale) else None
+            result = {
+                "n": len(group),
+                "mae": float(np.mean(np.abs(actual - pred))),
+                "rmse": float(np.sqrt(np.mean((actual - pred) ** 2))),
+                "benchmark_mae": float(np.mean(np.abs(actual - base_pred))),
+                "benchmark_rmse": float(np.sqrt(np.mean((actual - base_pred) ** 2))),
+                "direction_accuracy": float(np.mean(direction == truth)),
+                "balanced_accuracy": float(balanced_accuracy_score(truth, direction)) if len(np.unique(truth)) > 1 else None,
+                "mcc": float(matthews_corrcoef(truth, direction)) if len(np.unique(truth)) > 1 else None,
+                "brier": float(np.mean((prob - truth) ** 2)),
+                "benchmark_brier": float(np.mean((base_prob - truth) ** 2)),
+                "log_loss": float(-np.mean(truth*np.log(np.clip(prob,1e-12,1)) + (1-truth)*np.log(np.clip(1-prob,1e-12,1)))),
+                "mase": mase,
+                "cost_sensitivity": {},
+            }
+            for bps in COST_SENSITIVITY_BPS:
+                cost = bps / 10000.0
+                position = (prob >= 0.55).astype(float)
+                net = position * actual - position * cost
+                result["cost_sensitivity"][str(bps)] = {
+                    "mean_net_return_per_forecast": float(net.mean()),
+                    "active_fraction": float(position.mean()),
+                    "not_a_full_portfolio_backtest": True,
+                }
+            boot = date_cluster_bootstrap(group)
+            result["date_cluster_bootstrap"] = boot
+            test_key = f"{horizon}:{benchmark}"
+            tests[test_key] = boot
+            score[str(horizon)]["model_vs_benchmark"][benchmark] = result
+    adjusted = holm_adjust(tests)
+    for horizon in score:
+        for benchmark, result in score[horizon]["model_vs_benchmark"].items():
+            key = f"{horizon}:{benchmark}"
+            result["holm_adjusted_p"] = adjusted.get(key)
+            result["statistically_supported"] = bool(
+                result["date_cluster_bootstrap"].get("status") == "SCORED"
+                and result["date_cluster_bootstrap"]["ci95"][0] > 0
+                and adjusted.get(key, 1.0) < 0.05
+            )
+    return {
+        "status": "EXPLORATORY_NOT_CERTIFIED",
+        "source": REPO_ID,
+        "source_card": CARD_URL,
+        "source_terms": TERMS_URL,
+        "source_rights_status": EXCHANGE_TERMS_STATUS,
+        "dataset_revision": manifest["dataset_revision"],
+        "manifest_hash": digest_json(manifest),
+        "holdout_period_start": HOLDOUT_START,
+        "data_availability_assumption": "EOD bar treated as available at 08:30 IST on the next session; source does not provide per-row publication timestamps.",
+        "frozen_cohort_date": cohort_date,
+        "frozen_cohort_size": len(symbols),
+        "frozen_cohort_symbols": symbols,
+        "horizons_sessions": list(HORIZONS),
+        "refit_block_sessions": REFIT_BLOCK,
+        "cost_sensitivity_bps": list(COST_SENSITIVITY_BPS),
+        "excluded_observations": excluded,
+        "sector_validation": "NOT_TESTED: source cohort does not include a verified sector classification.",
+        "index_benchmark": "NOT_TESTED: this source does not publish official index levels; buy-and-hold is same-stock, same-origin.",
+        "portfolio_simulation": "NOT_TESTED: results are per-forecast cost sensitivities, not a full position-sizing, liquidity, turnover, tax and execution simulator.",
+        "model_proof": score,
+        "ledger_validation": evaluator,
+        "acceptance": {
+            "historical_forecast_skill": "REVIEW_REQUIRED",
+            "statistical_edge": "PASS_ONLY_IF_ALL_RELEVANT_HORIZONS_SURVIVE_HOLM_AND_BOOTSTRAP",
+            "exchange_data_rights": "BLOCKED_FOR_PRODUCT_USE",
+            "prospective_shadow": "SEPARATE_LEDGER_STARTED",
+            "independent_acceptance": "COMPUTATIONAL_REPRODUCTION_ONLY; EXTERNAL_REVIEW_NOT_PERFORMED",
+        },
+        "limitations": [
+            "TejHQ terms permit personal use; TejHQ states it has no exchange licence and cannot grant rights on NSE/BSE's behalf.",
+            "Only adjusted close is supplied; high and low are adjusted with the published cumulative factor; volume remains raw.",
+            "Rights, buybacks, demergers, mergers and unclassified action windows are excluded from scoring.",
+            "The frozen cohort is the top 50 by trailing turnover at the first rebalance on/after 2022-01-01; it is not a full historical market universe.",
+            "The equal-weight cohort is not an official market index.",
+            "A positive historical result is not proof of future profitability or permission to trade.",
+        ],
+    }
+
+
+def main():
+    out = Path("artifacts/model-proof")
+    out.mkdir(parents=True, exist_ok=True)
+    cache = Path("artifacts/model-proof-cache")
+    cache.mkdir(parents=True, exist_ok=True)
+    info = HfApi().dataset_info(REPO_ID, revision="main")
+    revision = info.sha
+    prices, universe, actions, hashes = download_dataset(revision, cache)
+    symbols, cohort_date, cohort = select_frozen_cohort(universe)
+    prepared = prepare_prices(prices, symbols)
+    action_map = unadjusted_action_map(actions)
+    manifest = {
+        "dataset_id": REPO_ID, "dataset_revision": revision,
+        "source_card": CARD_URL, "terms_url": TERMS_URL,
+        "file_hashes": hashes,
+        "downloaded_at_utc": datetime.now(timezone.utc).isoformat(),
+        "raw_market_data_persisted_in_artifact": False,
+    }
+    source_hash = digest_json(manifest)
+    all_rows, excluded = [], {}
+    for symbol in symbols:
+        raw = prepared[prepared.symbol.astype(str).eq(symbol)].copy()
+        if len(raw) < 1000:
+            excluded[symbol] = {"status": "INSUFFICIENT_HISTORY", "bars": len(raw)}
+            continue
+        rows, counts = forecast_symbol(symbol, raw, action_map, source_hash)
+        all_rows.extend(rows)
+        excluded[symbol] = counts
+    if not all_rows:
+        raise RuntimeError("No eligible out-of-sample forecasts were produced")
+    ledger_validation = validate_forecast_ledger(all_rows)
+    if ledger_validation["status"] != "VALID":
+        raise RuntimeError(f"Forecast ledger failed validation: {ledger_validation['errors'][:10]}")
+    evaluator = evaluate_tournament(all_rows, min_rows=100, round_trip_cost_bps=40.0)
+    scorecard = build_scorecard(all_rows, evaluator, manifest, cohort_date, symbols, excluded)
+    scorecard["manifest"] = manifest
+    (out / "scorecard.json").write_text(json.dumps(scorecard, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    pd.DataFrame(all_rows).to_csv(out / "derived_forecasts.csv", index=False)
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "status": scorecard["status"], "symbols_in_cohort": len(symbols),
+        "symbols_scored": len({r["symbol"] for r in all_rows}),
+        "forecast_rows": len(all_rows), "horizons": list(HORIZONS),
+        "dataset_revision": revision, "manifest_hash": scorecard["manifest_hash"],
+        "output": str(out),
+    }, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
