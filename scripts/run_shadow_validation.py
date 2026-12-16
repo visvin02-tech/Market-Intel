@@ -274,10 +274,11 @@ def settlement_event(forecast, frame, actions):
         end_price = float(frame.iloc[target_index].close)
         actual_return = end_price / start_price - 1.0
         status = "MATURED_PRICE_RETURN"
+    action_hash = canonical_hash(actions.to_dict("records"))
     settle_hash = canonical_hash({
         "symbol": forecast["symbol"], "origin": origin, "target": target_date,
         "horizon": horizon, "actual_return": actual_return,
-        "status": status,
+        "status": status, "action_history_hash": action_hash,
     })
     settlement_id = canonical_hash({"forecast_id": forecast["forecast_id"], "settlement_hash": settle_hash})
     return {
