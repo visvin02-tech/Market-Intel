@@ -59,3 +59,7 @@ setting them true is not evidence.
 Passing this framework permits only a research finding. It does not authorize live
 trading. Any missing data, invalid provenance, incomplete benchmark or failed test
 means NOT PROVEN / NO TRADE.
+
+
+## Source-rights gate (added 2026-12-16)
+A dataset is eligible only where the exact source terms explicitly permit the intended automated access, retention, commercial/product context and backtesting/simulation use. Publicly viewable or downloadable is not equivalent to a license for automated collection or simulation. NSE's current Data for Research page limits research data access to academic/non-commercial use and requires a request; its disclaimer limits eligibility to specified research institutions and may require an NDA; its Terms of Use prohibit systematic automated collection and simulation use. Therefore NSE data must remain excluded from this MarketIntel model-proof programme unless separate rights are established. The user's current no-authorization decision means no NSE request or gated access is to be attempted. A legacy artifact containing NSE data is quarantined and is not eligible model evidence.
