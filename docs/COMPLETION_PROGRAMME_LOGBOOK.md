@@ -1066,3 +1066,14 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 ## Correction — 2026-12-17 01:45 IST candidate diagnostic aggregation
 
 - Correction addendum: [finite-denominator recomputation](completion_programme_addenda/2026-12-17-0145-IST-correction.md). The first 252-session mean treated one missing metric as zero. Correct finite-case n=9 means are Brier skill -0.06750 and ROC-AUC 0.35667; mean OOS=10. The other horizons' means are unchanged. This append-only correction supersedes only the 252-session means in the immediately preceding entry; no source rows were modified.
+
+
+## Hourly control-loop record — 2026-12-17 02:42 IST
+
+- Full evidence: [dated addendum](completion_programme_addenda/2026-12-17-0242-IST.md).
+- PR #155 OPEN / UNMERGED; exact head observed before this documentation commit `42720597d600ef4f5cc20aef5ab37c8f2abbe2a1`; main `62c1b52488922173495cfd00c9edd06d38bdc3e2`; mergeable=true. Framework CI run 49895066314 SUCCESS (deterministic proof-tests job success).
+- Historical tournament 49829522382 remains SUCCESS; artifact SHA-256 `fa5fe19acce3cc28412a092330490be872cf0b09fc6707ca386a931cc36974fd`; dataset revision `36fc5ca4be05034869dd093ff4b765b3fc15c115`; 213,057 rows, 50 frozen cohort / 49 scored / 18 groups; independent audit zero errors. No unchanged rerun. Predictive superiority NOT PROVEN.
+- Shadow latest_run remains source date 2026-12-16; 60 forecasts / 160 gate audits / 0 settlements; independent ledger audit PASS, zero errors/mismatches; SHA-256 `6d1a0356ecbf2ebb5fb90e8b3f80a977a3984e5a8097fe76fab360c8927e0218`. TejHQ status URL direct open inaccessible; source trading date unknown; no trigger issued.
+- Runner candidate validation labels row provenance USER_SUPPLIED_NOT_INDEPENDENTLY_AUTHENTICATED despite declared TejHQ source; treat as diagnostic, not authenticated provenance.
+- Render live forecast deploy `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636` (deploy `dep-dce26ogn74is738pe56g`); main app `8cb3cd113dd94df99a8ac8cf12649f8c6135974d` (deploy `dep-dcfrpi6gekts73e5vq40`). No deploy or config changes.
+- TejHQ terms updated 2026-11-26; personal research only; no exchange licence. No new data, $0 spend, no authorization. External human review NOT PERFORMED; product rights BLOCKED; full portfolio economics/holdout NOT TESTED; long horizons BLOCKED until matured. All decisions NO_TRADE.
