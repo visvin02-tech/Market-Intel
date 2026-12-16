@@ -74,7 +74,8 @@ def main():
 
     overlap_errors = 0
     if not errors:
-        unique_targets = rows.drop_duplicates(target_key)\n        for (_, _), group in unique_targets.groupby(["symbol", "horizon"]):
+        unique_targets = rows.drop_duplicates(target_key)
+        for (_, _), group in unique_targets.groupby(["symbol", "horizon"]):
             g = group.sort_values("target_start_utc")
             if len(g) > 1 and (g.target_start_utc.iloc[1:].to_numpy() < g.target_end_utc.iloc[:-1].to_numpy()).any():
                 overlap_errors += 1
