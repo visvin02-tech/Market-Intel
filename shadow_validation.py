@@ -45,7 +45,7 @@ def parse_ledger(text: str) -> list[dict]:
 
 def verify_ledger(events: Iterable[dict]) -> dict:
     events = list(events)
-    ids, forecasts, settlements = set(), {}, set()
+    ids, forecasts, settlements, gate_audits = set(), {}, set(), set()
     errors = []
     for index, event in enumerate(events):
         event_id = event.get("event_id")
@@ -65,11 +65,18 @@ def verify_ledger(events: Iterable[dict]) -> dict:
             if fid in settlements:
                 errors.append({"index": index, "error": "DUPLICATE_SETTLEMENT"})
             settlements.add(fid)
+        elif kind == "GATE_AUDIT":
+            fid = event.get("forecast_id")
+            if not fid or fid not in forecasts:
+                errors.append({"index": index, "error": "ORPHAN_GATE_AUDIT"})
+            if fid in gate_audits:
+                errors.append({"index": index, "error": "DUPLICATE_GATE_AUDIT"})
+            gate_audits.add(fid)
         else:
             errors.append({"index": index, "error": "UNKNOWN_EVENT_TYPE"})
     return {"status": "VALID" if not errors else "BLOCKED",
             "events": len(events), "forecasts": len(forecasts),
-            "settlements": len(settlements), "errors": errors}
+            "settlements": len(settlements), "gate_audits": len(gate_audits), "errors": errors}
 
 
 def append_events(existing_text: str, new_events: Iterable[dict]) -> tuple[str, int]:
@@ -78,6 +85,7 @@ def append_events(existing_text: str, new_events: Iterable[dict]) -> tuple[str, 
     current = {e.get("event_id"): e for e in existing}
     forecast_ids = {e.get("forecast_id"): e for e in existing if e.get("event_type") == "FORECAST"}
     settlement_ids = {e.get("forecast_id") for e in existing if e.get("event_type") == "SETTLEMENT"}
+    gate_audit_ids = {e.get("forecast_id") for e in existing if e.get("event_type") == "GATE_AUDIT"}
     appended = []
     for raw in new_events:
         event = make_event(raw)
@@ -102,8 +110,15 @@ def append_events(existing_text: str, new_events: Iterable[dict]) -> tuple[str, 
             if fid in settlement_ids:
                 raise ValueError("A forecast may be settled only once")
             settlement_ids.add(fid)
+        elif event.get("event_type") == "GATE_AUDIT":
+            fid = event.get("forecast_id")
+            if fid not in forecast_ids:
+                raise ValueError("Gate audit must reference an existing forecast")
+            if fid in gate_audit_ids:
+                raise ValueError("A forecast may have only one gate audit")
+            gate_audit_ids.add(fid)
         else:
-            raise ValueError("Only FORECAST and SETTLEMENT events are accepted")
+            raise ValueError("Only FORECAST, SETTLEMENT and GATE_AUDIT events are accepted")
         current[event_id] = event
         appended.append(event)
     all_events = existing + appended
