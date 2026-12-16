@@ -944,3 +944,33 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Neon Oregon PostgreSQL 16.16 read-only inventory confirms schema v3, 13 public tables, canonical development_logbook 22 rows, exchange bars/evidence 0. Schema v4/data manifests absent. No DB writes. Independent encrypted backup/restore remains blocked.
 - NSE collection remains blocked pending owner-managed Actions secret MARKETINTEL_API_TOKEN and explicit source-rights approval. Model validation remains blocked by incomplete PIT/adjusted total-return history, exact holdout coverage and probability-metric separation; no predictive edge accepted.
 - Competitive finding: LEAN period end-time availability semantics support explicit observation-availability/future-perturbation tests; no dependency added. Outcome PARTIAL; production readiness NOT ACCEPTED; RESEARCH ONLY / NO TRADE.
+
+
+## 2026-12-16 07:16 IST / 01:46 UTC — hourly completion control-loop recheck
+
+- Full evidence and acceptance matrix: [dated addendum](completion_programme_addenda/2026-12-16-0716-IST.md).
+- Main HEAD `619c3d0139d93e70f398f763c027cc88c099e2f0`; exact-main three-barrier run `49686962739` / #618 PASS.
+- PR #144 exact-head three-barrier CI `49631877622`, forecast smoke `49631877585`, and IPO smoke `49631877489` PASS; production live acceptance smoke `49631877510` CANCELLED. Rebase PR #144 on current main and obtain a non-cancelled live smoke before merge.
+- Render main LIVE deployment `dep-dcfrpi6gekts73e5vq40` remains at app SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`, 58 commits behind main with runtime changes since deployment. Fresh logs show recovered instance `/api/health 200` through 01:45:58Z; this is health-only, not expanded readiness. Forecast current liveness/auth NOT TESTED.
+- Neon Oregon PostgreSQL 16.16 read-only inventory: schema v3; `development_logbook` 22; exchange bars/evidence 0/0; `mi_data_manifests` absent. Same-region DB PASS; schema v4/ingestion BLOCKED.
+- PIT-adjusted total returns, predictive edge, intelligence E2E, independent encrypted backup/restore, and forecast ingress/auth remain NOT ACCEPTED. Keep RESEARCH ONLY / NO TRADE and $0 spend.
+- No secrets, production writes/migrations, deploys, merges, paid services, network changes or trading actions. Next: rebase PR #144, rerun exact-head gates and non-cancelled live smoke; only then deploy/verify exact release SHA.
+
+
+## Hourly control-loop record — 2026-12-16 08:16 IST / 02:46 UTC
+
+- Full evidence and acceptance matrix: [dated addendum](completion_programme_addenda/2026-12-16-0816-IST.md), committed on PR #148 branch as `36d31bf10ec4c09d9249232ab1eace8e6572c66f`.
+- Current main SHA `619c3d0139d93e70f398f763c027cc88c099e2f0`; exact-main three-barrier run `49686962739` PASS. PR #148 checks: three-barrier `49695900430` PASS, forecast smoke `49695900446` PASS, IPO smoke `49695900466` PASS, but production live smoke `49695900489` FAIL due to forecast proxy HTTP 503 timeout. Forecast logs show service startup 10 seconds after the failing request and subsequent /health 200; treat as cold-start/smoke-sequencing failure, not a passed smoke. Proposed bounded warm-up + retry and delayed-upstream regression test.
+- Main Render LIVE app remains `dep-dcfrpi6gekts73e5vq40` / SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`, 58 commits behind main with runtime changes. Health logs 200 through 02:42:21Z then orderly shutdown 02:42:22Z; no later startup log through 02:47Z. Service config not suspended; current liveness NOT VERIFIED, not confirmed outage. Do not blindly deploy.
+- Neon Oregon primary remains schema v3, canonical logbook 22, exchange bars/evidence 0/0, no `mi_data_manifests`. Newly inspected separate Oregon backup project `marketintel-encrypted-backup-oregon` has DB `marketintel_backup` with zero public tables; it is not a production backup. Legacy Render Singapore DB expiry is 2027-01-01 06:14 UTC and is not the application DB; do not delete/cut over.
+- Owner dependency reconfirmed: monitor `49701598863` HTTP 200 but Actions token MISSING; source refresh `49703341089` SUCCESS only because source refresh safely skipped for missing `MARKETINTEL_API_TOKEN`. Owner must configure the already-authorised token under that exact Actions secret name and complete the separate NSE source-rights approval. No secret values accessed/requested.
+- LEAN (Apache-2.0) event-time/bar-end semantics and MLflow (Apache-2.0) local tracking/lineage reviewed; adapt PIT availability-time tests and a lightweight deterministic run manifest, no new dependency. PIT total returns, untouched holdout, calibrated/net-cost edge, ingestion, module E2E and independent encrypted restore remain blocked. RESEARCH ONLY / NO TRADE.
+- Outcome PARTIAL; production readiness NOT ACCEPTED. No production, DB, auth/network, billing or trading changes.
+
+
+## Live production smoke recovery — 2026-12-16 08:19 IST / 02:49 UTC
+
+- Follow-up addendum: [live smoke recovery](completion_programme_addenda/2026-12-16-0819-LIVE-SMOKE-RECOVERY.md), first committed as `110a928e9896bbb6f239fa04f1ca3f08926a269e`.
+- Main Render app restarted and completed startup at 02:48:47Z; health 200 and route logs show readiness/storage/market data/exchange/backtest/forecast/historical/IPO health 200. Production smoke `49704663104` PASS; forecast smoke `49704663139` PASS; IPO smoke `49704663182` PASS. Historical decision returned expected 422 and unauthenticated historical/admin writes returned 401.
+- Forecast service cold-start completed at 02:49:12Z; /health 200 at 02:49:15Z; main proxy returned 200 at 02:49:16Z. Earlier 503 was transient cold-start; explicit warm-up remains a reliability improvement. Three-barrier run `49704663160` still in progress at 02:49:23Z (barrier 1 PASS, barrier 2 validations PASS, cleanup pending).
+- Production smoke validates currently deployed SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`, not latest main `619c3d0139d93e70f398f763c027cc88c099e2f0` (58 commits ahead). Deployment parity and full platform readiness remain BLOCKED. Actions token missing, source rights pending, DB bars/evidence 0/0, independent backup empty, PIT/model acceptance not passed. RESEARCH ONLY / NO TRADE.
