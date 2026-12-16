@@ -968,3 +968,13 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Neon Oregon PostgreSQL read-only inventory: schema v3, development_logbook 22 rows, exchange bars/evidence 0/0, IPO lifecycle/outcomes 0/0. Schema v4 absent. No DB writes; independent encrypted backup/restore remains blocked.
 - Authenticated source refresh skipped because Actions secret `MARKETINTEL_API_TOKEN` is missing; separate NSE source-rights approval is also required. PIT adjusted data, complete untouched holdout and predictive edge remain blocked. Production readiness NOT ACCEPTED; RESEARCH ONLY / NO TRADE.
 - Competitive finding: LEAN period end-time availability semantics reinforce separate observation-availability timestamps and future-perturbation tests; no dependency added.
+
+
+## Hourly control-loop record — 2026-12-16 17:11 IST / 11:41 UTC
+
+- Full evidence and rights review: [dated addendum](completion_programme_addenda/2026-12-16-1711-IST.md).
+- PR #155 model-proof evaluator changes are present on `research/model-proof-framework-2026-12-16`; exact-head isolated CI run 49770998245 completed SUCCESS on commit `77f1112850f981a7c9120e2041e892b30bd1b020`. This validates compile/unit tests only, not real forecasts or model accuracy.
+- Recovered historical tournament artifact 16646300009 from run 49012836046 before its 2026-12-26 expiry. ZIP integrity test passed; 33 members; SHA-256 `d65f7099d3cdefb532da647ba371185c1d94a52924aa79bbaf3b6cd9114c5c2c` matches GitHub digest. Metadata: 1,521,671 NSE equity rows, 3,151 symbols, 95,808 index rows, 173 indices, zero macro series, 54 collection failures and 3,228 scorecard rows. It is `COLLECTED_WITH_GAPS`; top-five raw-price winners were selected using the evaluation period, invalidating those stock results through look-ahead.
+- Fresh official NSE terms review finds research data access is limited to academic/non-commercial users, may require institutional eligibility/NDA, and website terms prohibit systematic automated collection and use for simulation. Under the user's no-authorization constraint, existing NSE-containing artifact is quarantined for diagnostics only and must not be used for model training/backtesting/simulation absent independently established rights. No further NSE collection performed.
+- Acceptance: evaluator CI PASS; real eligible data/provenance BLOCKED; corrected historical tournament BLOCKED; adjusted total returns/frozen universe BLOCKED; statistical/economic acceptance BLOCKED; prospective shadow testing NOT STARTED; predictive edge NOT PROVEN. No merge/deploy/DB changes/trades/spend.
+- Outcome PARTIAL ENGINEERING PASS; RESEARCH ONLY / NO TRADE.
