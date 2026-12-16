@@ -102,5 +102,5 @@ The action-history API returned HTTP 429 for five symbols during one run. The ru
 - Historical tournament: `.github/workflows/model-proof-historical-tournament.yml`.
 - Immutable ledger: `data/shadow/shadow_predictions.jsonl`.
 - Latest run status: `data/shadow/latest_run.json`.
-- Independent recomputation: `scripts/independent_model_proof_audit.py`.
+- Independent recomputation: `scripts/independent_model_proof_audit.py` for the historical scorecard and `scripts/independent_shadow_ledger_audit.py` for prospective event-ledger integrity. Both are separate computations; neither is an external human review.
 - All changes remain in research PR #155; no merge, production deployment, database mutation or trading action is performed.
