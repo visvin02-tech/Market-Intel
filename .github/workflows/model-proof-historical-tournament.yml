@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      FORECAST_ENGINE_COMMIT: c3996aaa2f3e4e586370525f525a7081d82f80c3
+      FORECAST_ENGINE_COMMIT: 5ec59e3fe2bdebb43c0f015242fbcf5c701e5636
       FORECAST_ENGINE_SOURCE: /tmp/forecast_engine_src
       HF_HUB_DISABLE_TELEMETRY: "1"
     steps:
@@ -32,11 +32,11 @@ jobs:
         with:
           ref: ${{ github.ref_name }}
 
-      - name: Fetch pinned MarketIntel forecast implementation
+      - name: Fetch exact deployed MarketIntel forecast implementation
         shell: bash
         run: |
           set -euo pipefail
-          git fetch --no-tags --depth=1 origin marketintel-forecast-engine-deploy
+          git fetch --no-tags --depth=1 origin "$FORECAST_ENGINE_COMMIT"
           actual="$(git rev-parse FETCH_HEAD)"
           test "$actual" = "$FORECAST_ENGINE_COMMIT"
           mkdir -p "$FORECAST_ENGINE_SOURCE"
