@@ -178,33 +178,38 @@ def paired_block_bootstrap(loss_model: Iterable[float], loss_base: Iterable[floa
 def required_date_clusters(sigma_loss_difference: float, minimum_effect: float,
                            alpha: float = 0.05, power: float = 0.80,
                            family_size: int = 1, design_effect: float = 1.0) -> dict:
-    \"\"\"Conservative two-sided paired-mean sample-size plan, in independent date clusters.
+    """Conservative two-sided paired-mean sample-size plan in independent date clusters.
 
-    sigma_loss_difference and minimum_effect must be frozen from a development/training
-    sample before opening the evaluation holdout. Bonferroni alpha is used for planning
-    across the declared family; Holm remains the final step-down test.
-    \"\"\"
+    sigma_loss_difference and minimum_effect must be frozen from development data
+    before the evaluation holdout is opened. Bonferroni alpha is used for conservative
+    planning across the declared family; Holm remains the final step-down test.
+    """
     values = (sigma_loss_difference, minimum_effect, alpha, power, design_effect)
     if not all(np.isfinite(float(x)) for x in values):
-        raise ValueError(\"power-planning inputs must be finite\")
+        raise ValueError("power-planning inputs must be finite")
     if sigma_loss_difference <= 0 or minimum_effect <= 0:
-        raise ValueError(\"sigma_loss_difference and minimum_effect must be positive\")
+        raise ValueError("sigma_loss_difference and minimum_effect must be positive")
     if not 0 < alpha < 1 or not 0.5 < power < 1 or family_size < 1 or design_effect < 1:
-        raise ValueError(\"invalid alpha, power, family_size or design_effect\")
+        raise ValueError("invalid alpha, power, family_size or design_effect")
     per_test_alpha = alpha / family_size
     z_alpha = NormalDist().inv_cdf(1 - per_test_alpha / 2)
     z_power = NormalDist().inv_cdf(power)
     raw_n = int(np.ceil(((z_alpha + z_power) * sigma_loss_difference / minimum_effect) ** 2
                         * design_effect))
     required = max(30, raw_n)
-    return {\"status\": \"PLANNING_ONLY\", \"required_date_clusters\": required,
-            \"sigma_loss_difference\": float(sigma_loss_difference),
-            \"minimum_effect\": float(minimum_effect), \"alpha\": float(alpha),
-            \"per_test_alpha_for_planning\": float(per_test_alpha),
-            \"power\": float(power), \"family_size\": int(family_size),
-            \"design_effect\": float(design_effect),
-            \"method\": \"two_sided_normal_approximation_bonferroni_planning_floor_30\",
-            \"inputs_must_come_from_pre_holdout_development_data\": True}
+    return {
+        "status": "PLANNING_ONLY",
+        "required_date_clusters": required,
+        "sigma_loss_difference": float(sigma_loss_difference),
+        "minimum_effect": float(minimum_effect),
+        "alpha": float(alpha),
+        "per_test_alpha_for_planning": float(per_test_alpha),
+        "power": float(power),
+        "family_size": int(family_size),
+        "design_effect": float(design_effect),
+        "method": "two_sided_normal_approximation_bonferroni_planning_floor_30",
+        "inputs_must_come_from_pre_holdout_development_data": True,
+    }
 
 
 def evaluate_tournament(rows: Iterable[dict], min_rows: int = 100,
@@ -244,9 +249,10 @@ def evaluate_tournament(rows: Iterable[dict], min_rows: int = 100,
             mase_scale = np.asarray(scale_values, dtype=float)
         boot = paired_block_bootstrap(model_loss, base_loss)
         forecast_dates = [str(r["forecast_origin"])[:10] for r in group]
+        unique_dates = len(set(forecast_dates))
         date_boot = date_cluster_block_bootstrap(
             forecast_dates, model_loss, base_loss,
-            block_size=max(1, min(5, len(set(forecast_dates)) // 6)),
+            block_size=max(1, min(5, unique_dates // 6)),
             draws=4000,
         )
         ordered_dates = sorted(set(forecast_dates))
@@ -256,49 +262,66 @@ def evaluate_tournament(rows: Iterable[dict], min_rows: int = 100,
                           for day in ordered_dates]
         dm_hac = diebold_mariano_hac(
             date_model_loss, date_base_loss,
-            horizon=max(1, int(\"\".join(c for c in horizon if c.isdigit()) or \"1\")))
+            horizon=max(1, int("".join(c for c in horizon if c.isdigit()) or "1")))
         power = (required_date_clusters(**power_plan) if power_plan is not None else
-                 {\"status\": \"NOT_TESTED_MISSING_PREDECLARED_POWER_PLAN\"})
-        power_ok = (power.get(\"required_date_clusters\") is not None
-                    and len(set(forecast_dates)) >= power[\"required_date_clusters\"])
+                 {"status": "NOT_TESTED_MISSING_PREDECLARED_POWER_PLAN"})
+        power_ok = (power.get("required_date_clusters") is not None
+                    and unique_dates >= power["required_date_clusters"])
+        power_record = {
+            **power,
+            "observed_date_clusters": unique_dates,
+            "status": ("PASS" if power_ok else
+                       ("LOW_POWER_NOT_PROVEN" if power.get("required_date_clusters") is not None
+                        else power.get("status"))),
+        }
         cost = round_trip_cost_bps/10000
         position = np.where(prob >= .55, 1, np.where(prob <= .45, -1, 0))
         net = position*actual - (np.abs(position)*cost)
         results.append({
             "horizon": horizon, "sector": sector, "model": model,
             "benchmark": benchmark, "status": "SCORED", "n": len(group),
+            "n_date_clusters": unique_dates,
             "model_metrics": _metrics(actual, pred, prob, mase_scale),
             "benchmark_metrics": _metrics(actual, base_pred, base_prob, mase_scale),
             "paired_loss_bootstrap": boot,
             "date_cluster_block_bootstrap": date_boot,
             "diebold_mariano_hac": dm_hac,
+            "sample_power_plan": power_record,
             "economic_proxy": {"cost_bps_round_trip": round_trip_cost_bps,
                 "mean_net_return": float(net.mean()),
                 "positive_net_observation_pct": float(np.mean(net > 0)*100),
                 "active_fraction_pct": float(np.mean(position != 0)*100)},
             "beats_benchmark_on_rmse": bool(np.sqrt(model_loss.mean()) < np.sqrt(base_loss.mean())),
-            "statistically_supported_loss_improvement": bool(
-                boot.get("status") == "SCORED" and boot["ci95"][0] > 0),
+            "statistically_supported_loss_improvement": False,
         })
     scored = [r for r in results if r["status"] == "SCORED"]
-    inferential = [(i, r["date_cluster_block_bootstrap"].get("p_value_one_sided"))
+    # The confirmatory family is the complete set of scored comparisons in this call.
+    # Holm uses the two-sided date-cluster bootstrap p-values, not row-level or
+    # directional one-sided diagnostics.
+    inferential = [(i, r["date_cluster_block_bootstrap"].get("approx_two_sided_p"))
                    for i, r in enumerate(results)
                    if r["status"] == "SCORED"
                    and r["date_cluster_block_bootstrap"].get("status") == "SCORED"]
     if inferential:
         correction = holm_step_down([p for _, p in inferential])
         for (idx, _), corrected in zip(inferential, correction):
-            results[idx]["holm_correction"] = corrected
+            group_result = results[idx]
+            group_result["holm_correction"] = corrected
+            group_result["statistically_supported_loss_improvement"] = bool(
+                group_result["sample_power_plan"]["status"] == "PASS"
+                and group_result["date_cluster_block_bootstrap"].get(
+                    "confidence_interval_above_zero") is True
+                and corrected["significant_5pct"] is True
+            )
     return {"status": "SCORED" if scored else "INSUFFICIENT_SAMPLE",
             "decision": "RESEARCH_ONLY" if scored else "NOT_PROVEN",
             "groups": results, "scored_groups": len(scored),
             "limitations": [
                 "This is not a full portfolio backtest or a live trading authorization.",
                 "Caller must supply authentic, point-in-time forecasts and benchmark outputs.",
-                "Statistical inference is per group; multiple-testing correction is still required.",
+                "Superiority requires a pre-holdout power plan, date-cluster interval and Holm-adjusted two-sided p-value.",
                 "Corporate actions, delistings, taxes, spread, market impact and capacity require separate validation."
             ]}
-
 
 
 def holm_step_down(p_values: Iterable[float]) -> list[dict]:
