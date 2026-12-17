@@ -254,8 +254,12 @@ def main():
     family_p = []
     for horizon, benchmark in family_keys:
         group = rows[(rows.horizon.astype(str) == horizon) & (rows.benchmark == benchmark)]
-        boot = independent_bootstrap(group) if not group.empty else {"status": "NOT_TESTED"}
+        boot = independent_bootstrap(group, loss_kind="brier") if not group.empty else {"status": "NOT_TESTED"}
+        return_boot = independent_bootstrap(group, loss_kind="return_mse") if not group.empty else {"status": "NOT_TESTED"}
         bootstrap_recomputed[f"{horizon}:{benchmark}"] = boot
+        if "return_bootstrap_recomputed" not in locals():
+            return_bootstrap_recomputed = {}
+        return_bootstrap_recomputed[f"{horizon}:{benchmark}"] = return_boot
         recorded = score.get("model_proof", {}).get(horizon, {}).get(
             "model_vs_benchmark", {}).get(benchmark)
         if recorded is not None:
