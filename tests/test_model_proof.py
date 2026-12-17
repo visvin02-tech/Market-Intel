@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 from model_proof import (
     artifact_manifest, evaluate_tournament, paired_block_bootstrap,
     purged_walk_forward_indices, validate_forecast_ledger,
+    holm_step_down, date_cluster_block_bootstrap, diebold_mariano_hac,
 )
 
 
@@ -102,3 +103,46 @@ def test_bootstrap_insufficient_sample_is_not_scored():
 
 def test_artifact_hash_is_deterministic():
     assert artifact_manifest({"b": 2, "a": 1}) == artifact_manifest({"a": 1, "b": 2})
+
+
+
+def test_holm_step_down_controls_familywise_error():
+    result = holm_step_down([.01, .04, .03, .20])
+    assert [round(x["holm_adjusted_p_value"], 3) for x in result] == [.04, .09, .09, .20]
+    assert result[0]["significant_5pct"]
+    assert not result[1]["significant_5pct"]
+
+
+def test_date_cluster_bootstrap_keeps_same_date_observations_together():
+    dates = [f"2026-01-{i:02d}" for i in range(1, 41) for _ in range(3)]
+    model = [0.1] * len(dates)
+    base = [0.2] * len(dates)
+    result = date_cluster_block_bootstrap(dates, model, base, block_size=5, draws=1000)
+    assert result["status"] == "SCORED"
+    assert result["n_rows"] == 120
+    assert result["n_date_clusters"] == 40
+    assert result["confidence_interval_above_zero"]
+
+
+def test_date_cluster_bootstrap_blocks_low_cluster_count():
+    dates = [f"2026-01-{i:02d}" for i in range(1, 11) for _ in range(5)]
+    result = date_cluster_block_bootstrap(dates, [0.1]*50, [0.2]*50, draws=1000)
+    assert result["status"] == "LOW_POWER_NOT_PROVEN"
+
+
+def test_diebold_mariano_hac_reports_diagnostic():
+    result = diebold_mariano_hac([0.1]*80, [0.2]*80, horizon=5)
+    assert result["status"] == "SCORED"
+    assert result["mean_loss_improvement"] > 0
+    assert 0 <= result["p_value_one_sided"] <= 1
+
+
+def test_tournament_includes_date_cluster_and_holm_fields():
+    rows = make_rows(120)
+    # Use a unique date for each forecast origin, preserving repeated cross-section
+    # in a separate fixture is covered by the direct cluster test above.
+    result = evaluate_tournament(rows, min_rows=100)
+    group = result["groups"][0]
+    assert "date_cluster_block_bootstrap" in group
+    assert "diebold_mariano_hac" in group
+    assert "holm_correction" in group
