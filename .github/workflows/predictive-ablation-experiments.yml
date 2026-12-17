@@ -32,7 +32,7 @@ jobs:
           git show "$FORECAST_ENGINE_COMMIT:forecast_api.py" > "$FORECAST_ENGINE_SOURCE/forecast_api.py"
           git show "$FORECAST_ENGINE_COMMIT:forecast_validation.py" > "$FORECAST_ENGINE_SOURCE/forecast_validation.py"
       - name: Install free research dependencies
-        run: python -m pip install numpy pandas scikit-learn fastapi pydantic huggingface_hub pyarrow scipy
+        run: python -m pip install numpy pandas scikit-learn fastapi pydantic huggingface_hub pyarrow scipy pytest
       - name: Compile and test experiment runner
         run: |
           python -m py_compile scripts/run_predictive_ablation_experiments.py tests/test_predictive_ablation.py
