@@ -43,7 +43,7 @@ def test_insufficient_calibration_partition_fails_closed():
 
 from scripts.run_predictive_ablation_experiments import expected_calibration_error
 
-def test_weighted_ece_is_zero_for_perfectly_calibrated_bins():
+def test_weighted_ece_matches_bin_weighted_gap():
     p=np.array([.1,.1,.9,.9])
     y=np.array([0,0,1,1],dtype=float)
     assert expected_calibration_error(p,y,10) == 0.1
