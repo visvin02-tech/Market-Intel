@@ -178,3 +178,40 @@ def test_mase_is_not_fabricated_when_training_scale_is_absent():
     metrics = result["groups"][0]["model_metrics"]
     assert metrics["mase"] is None
     assert metrics["mase_status"] == "NOT_TESTED_MISSING_TRAINING_SCALE"
+
+
+
+def test_required_date_clusters_uses_predeclared_power_and_family_size():
+    from model_proof import required_date_clusters
+    plan = required_date_clusters(
+        sigma_loss_difference=0.005, minimum_effect=0.01,
+        alpha=0.05, power=0.80, family_size=18, design_effect=1.0,
+    )
+    assert plan["status"] == "PLANNING_ONLY"
+    assert plan["required_date_clusters"] >= 30
+    assert plan["per_test_alpha_for_planning"] < 0.05
+    assert plan["inputs_must_come_from_pre_holdout_development_data"]
+
+
+def test_tournament_holm_uses_two_sided_cluster_p_and_requires_power_plan():
+    rows = make_rows(120, skill=True)
+    plan = {
+        "sigma_loss_difference": 0.005,
+        "minimum_effect": 0.01,
+        "alpha": 0.05,
+        "power": 0.80,
+        "family_size": 1,
+        "design_effect": 1.0,
+    }
+    result = evaluate_tournament(rows, min_rows=100, power_plan=plan)
+    group = result["groups"][0]
+    assert group["sample_power_plan"]["status"] == "PASS"
+    assert group["holm_correction"]["p_value"] == group["date_cluster_block_bootstrap"]["approx_two_sided_p"]
+    assert group["statistically_supported_loss_improvement"] is True
+
+
+def test_tournament_without_predeclared_power_plan_cannot_claim_superiority():
+    result = evaluate_tournament(make_rows(120, skill=True), min_rows=100)
+    group = result["groups"][0]
+    assert group["sample_power_plan"]["status"] == "NOT_TESTED_MISSING_PREDECLARED_POWER_PLAN"
+    assert group["statistically_supported_loss_improvement"] is False
