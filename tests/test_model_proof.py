@@ -146,3 +146,22 @@ def test_tournament_includes_date_cluster_and_holm_fields():
     assert "date_cluster_block_bootstrap" in group
     assert "diebold_mariano_hac" in group
     assert "holm_correction" in group
+
+
+def test_mase_requires_training_only_scale_and_classification_metrics():
+    rows = make_rows(120, skill=True)
+    for row in rows:
+        row["training_naive_mae"] = .01
+    result = evaluate_tournament(rows, min_rows=100)
+    metrics = result["groups"][0]["model_metrics"]
+    assert metrics["mase"] is not None
+    assert metrics["mase_status"] == "SCORED_TRAINING_ONLY_SCALE"
+    assert metrics["balanced_accuracy_pct"] == 100.0
+    assert metrics["mcc"] == 1.0
+
+
+def test_mase_is_not_fabricated_when_training_scale_is_absent():
+    result = evaluate_tournament(make_rows(120), min_rows=100)
+    metrics = result["groups"][0]["model_metrics"]
+    assert metrics["mase"] is None
+    assert metrics["mase_status"] == "NOT_TESTED_MISSING_TRAINING_SCALE"
