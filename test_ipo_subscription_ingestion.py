@@ -5,7 +5,7 @@ from ipo_subscription_ingestion import SubscriptionRecord
 
 def payload():
  return {"issuer":"Example Ltd","issue_id":"EXAMPLE-IPO","stage":"DAY1","qib_x":1.2,
-  "observed_at":datetime.now(timezone.utc).isoformat(),"source_url":"https://www.nseindia.com/api/ipo-test"}
+  "observed_at":datetime.now(timezone.utc).isoformat(),"source_url":"https://www.nseindia.in/market-data/all-upcoming-issues-ipo"}
 
 def test_official_subscription_record_accepted():
  r=SubscriptionRecord(**payload())
