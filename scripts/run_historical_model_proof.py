@@ -31,7 +31,7 @@ ENGINE_SOURCE = Path(os.getenv("FORECAST_ENGINE_SOURCE", "/tmp/forecast_engine_s
 sys.path.insert(0, str(ENGINE_SOURCE))
 import forecast_api
 from model_proof import (date_cluster_block_bootstrap as date_cluster_block_bootstrap_core,
-                        evaluate_tournament, validate_forecast_ledger)
+                        evaluate_tournament, validate_forecast_ledger, required_date_clusters)
 
 REPO_ID = "tejhq/indian-markets"
 TERMS_URL = "https://tejhq.dev/data-terms"
@@ -40,6 +40,11 @@ EXCHANGE_TERMS_STATUS = "PERSONAL_USE_ONLY_EXCHANGE_RIGHTS_UNCONFIRMED"
 TZ = ZoneInfo("Asia/Kolkata")
 HORIZONS = (1, 5, 21, 63, 126, 252)
 HOLDOUT_START = "2022-01-01"
+DEVELOPMENT_START = "2014-01-01"
+MDE_RELATIVE_LOSS = 0.01
+POWER_TARGET = 0.80
+FAMILY_ALPHA = 0.05
+PRIMARY_FAMILY_SIZE = len(HORIZONS) * 3
 COHORT_RANK = 50
 REFIT_BLOCK = 63
 COST_SENSITIVITY_BPS = (20, 40, 60)
@@ -163,7 +168,8 @@ def fit_model(train, features):
     return clf, reg
 
 
-def forecast_symbol(symbol, raw, action_map, source_hash):
+def forecast_symbol(symbol, raw, action_map, source_hash,
+                    evaluation_start=HOLDOUT_START, evaluation_end=None):
     frame = raw.sort_values("date").reset_index(drop=True).copy()
     model_input = pd.DataFrame({
         "close": frame.model_close.astype(float),
@@ -174,15 +180,18 @@ def forecast_symbol(symbol, raw, action_map, source_hash):
     features_frame = forecast_api.features(model_input)
     features = forecast_api.FEATURES
     output_rows, excluded = [], {"unadjusted_action": 0, "insufficient_train": 0, "invalid_fold": 0}
-    holdout_index = int(np.searchsorted(frame.date.values, np.datetime64(HOLDOUT_START)))
+    evaluation_start_index = int(np.searchsorted(frame.date.values, np.datetime64(evaluation_start)))
+    evaluation_end_index = (len(frame) if evaluation_end is None else
+                            int(np.searchsorted(frame.date.values, np.datetime64(evaluation_end))))
     for horizon in HORIZONS:
         features_frame["forward_return"] = (
             features_frame.close.shift(-horizon) / features_frame.close - 1.0
         )
         features_frame["target_up"] = (features_frame.forward_return > 0).astype(int)
-        next_origin = holdout_index
-        for fold_start in range(holdout_index, max(holdout_index, len(frame) - horizon), REFIT_BLOCK):
-            fold_end = min(fold_start + REFIT_BLOCK, len(frame) - horizon)
+        next_origin = evaluation_start_index
+        last_valid_end = min(evaluation_end_index, len(frame) - horizon)
+        for fold_start in range(evaluation_start_index, max(evaluation_start_index, last_valid_end), REFIT_BLOCK):
+            fold_end = min(fold_start + REFIT_BLOCK, last_valid_end)
             train_end = fold_start - horizon
             if train_end <= 0:
                 continue
@@ -193,7 +202,7 @@ def forecast_symbol(symbol, raw, action_map, source_hash):
                 excluded["insufficient_train"] += 1
                 continue
             candidates = list(range(max(fold_start, next_origin), fold_end, horizon))
-            candidates = [i for i in candidates if i + horizon < len(frame)]
+            candidates = [i for i in candidates if i + horizon < last_valid_end]
             if not candidates:
                 continue
             try:
