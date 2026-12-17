@@ -236,7 +236,7 @@ def forecast_symbol(symbol, raw, action_map, source_hash,
                 momentum_up = momentum > 0
                 cond = train[train.ret_20 > 0] if momentum_up else train[train.ret_20 <= 0]
                 momentum_pred = float(cond.forward_return.mean()) if len(cond) >= 20 else base_return
-                momentum_prob = 0.55 if momentum_up else 0.45
+                momentum_prob = float(cond.target_up.mean()) if len(cond) >= 20 else base_prob
                 origin_ts = ist_stamp(target_start_day, 8, 30)
                 feature_cutoff = ist_stamp(origin_day, 15, 30)
                 target_start = ist_stamp(target_start_day, 9, 15)
@@ -432,13 +432,23 @@ def build_scorecard(rows, ledger_validation, tournament_evaluation, manifest, co
                 "mcc": float(matthews_corrcoef(truth, direction)) if len(np.unique(truth)) > 1 else None,
                 "brier": float(np.mean((prob - truth) ** 2)),
                 "benchmark_brier": float(np.mean((base_prob - truth) ** 2)),
+                "brier_skill_vs_benchmark": float(1.0 - np.mean((prob-truth)**2) / np.mean((base_prob-truth)**2))
+                    if np.mean((base_prob-truth)**2) > 0 else None,
                 "log_loss": float(-np.mean(truth*np.log(np.clip(prob,1e-12,1)) + (1-truth)*np.log(np.clip(1-prob,1e-12,1)))),
+                "benchmark_log_loss": float(-np.mean(truth*np.log(np.clip(base_prob,1e-12,1)) + (1-truth)*np.log(np.clip(1-base_prob,1e-12,1)))),
                 "calibration_bins": [
                     {"lower": float(lo), "count": int(((prob >= lo) & (prob < lo + .1)).sum()),
                      "mean_probability": float(prob[(prob >= lo) & (prob < lo + .1)].mean()),
                      "observed_frequency": float(truth[(prob >= lo) & (prob < lo + .1)].mean())}
                     for lo in np.arange(0, 1, .1) if ((prob >= lo) & (prob < lo + .1)).sum() >= 10
                 ],
+                "log_loss_skill_vs_benchmark": float(1.0 - (
+                    -np.mean(truth*np.log(np.clip(prob,1e-12,1)) + (1-truth)*np.log(np.clip(1-prob,1e-12,1)))
+                ) / (
+                    -np.mean(truth*np.log(np.clip(base_prob,1e-12,1)) + (1-truth)*np.log(np.clip(1-base_prob,1e-12,1)))
+                )) if (
+                    -np.mean(truth*np.log(np.clip(base_prob,1e-12,1)) + (1-truth)*np.log(np.clip(1-base_prob,1e-12,1)))
+                ) > 0 else None,
                 "ece_10_bins": float(sum(
                     ((prob >= lo) & (prob < lo + .1)).sum() * abs(
                         float(prob[(prob >= lo) & (prob < lo + .1)].mean()) -
