@@ -145,6 +145,7 @@ def test_tournament_includes_date_cluster_and_holm_fields():
     group = result["groups"][0]
     assert "date_cluster_block_bootstrap" in group
     assert "diebold_mariano_hac" in group
+    assert group["diebold_mariano_hac"]["n"] == 120  # one observation per date, not per symbol
     assert "holm_correction" in group
 
 
