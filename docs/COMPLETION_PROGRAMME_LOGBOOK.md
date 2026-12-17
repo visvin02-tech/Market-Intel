@@ -1199,3 +1199,14 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Render deploys freshly inspected: forecast engine remains LIVE at `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636` (deploy `dep-dce26ogn74is738pe56g`); main app remains LIVE at `8cb3cd113dd94df99a8ac8cf12649f8c6135974d` (deploy `dep-dcfrpi6gekts73e5vq40`). Both services are on Free plan; no deploy triggered. Current deployed API max horizon remains 60 sessions; hard-coded test_size=80 inadequacy for 21/60 horizons remains an engine defect, not changed.
 - Source screen refreshed: TejHQ terms dated 2026-11-26 explicitly limit free use to personal research and state TejHQ has no NSE/BSE/NSE Indices licence; dataset code MIT does not cover data. NSE terms retrieved 2026-12-17 prohibit systematic automated collection and virtual trading/simulation use of website content. OGD GODL is broad only for qualifying shareable datasets with attribution; no specific Indian equity/index series with verified timestamps has been approved. No new data source integrated.
 - Overall: engineering/test PASS for the current corrected run; historical predictive skill FAIL/NOT PROVEN; extended independent audit OPEN; rights-cleared data/holdout BLOCKED; shadow integrity PASS but outcomes NOT MATURED; external review NOT PERFORMED. Every decision remains NO_TRADE; $0 spend; PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED.
+
+
+## 2026-12-17 10:46 IST — hourly control-loop record
+
+- Full evidence: [dated addendum](completion_programme_addenda/2026-12-17-1046-IST-hourly-control-loop.md).
+- Current TejHQ terms and NSE website terms were rechecked; TejHQ data remains personal research only and not product-cleared; NSE terms prohibit automated website collection and virtual-trading/simulation use. No prohibited source access occurred.
+- TejHQ status lookup failed in this run (endpoint inaccessible); source trading date remains unknown. latest_run.json still records 2026-12-16, 60 forecasts, 160 gate audits, 220 events, zero settlements, audit VALID. No trigger or settlement appended; retry next run.
+- PR #155 open/unmerged; branch exists. Latest historical tournament and deterministic proof tests remain successful at run IDs 49967244466 and 49967244442; artifact 17078060776 digest sha256:9b68bd9792dd5cb9344baaced7a8528815ee4786610bc77ffce65dee7dede525. No unchanged workflow rerun.
+- Render live commits reconfirmed: forecast engine 5ec59e3fe2bdebb43c0f015242fbcf5c701e5636; main app 8cb3cd113dd94df99a8ac8cf12649f8c6135974d. No deploy/config/secrets changes.
+- Historical predictive edge remains FAIL / NOT PROVEN; full independent inferential recomputation OPEN; full portfolio, rights-cleared holdout, sector/index and external human review remain not tested/blocked/not performed. Long-horizon shadow outcomes not matured remain BLOCKED / NOT PROVEN.
+- $0 spend, no authorization request, no merge/deploy, no restricted data, no execution. Every decision NO_TRADE.
