@@ -1418,3 +1418,15 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 
 ## 2026-12-18 01:43 IST — append-only reference correction
 - Correction to the immediately preceding 01:42 IST entry: the IPO pre-listing smoke run ID is `50135428877` (not `50135428754`). The run list returned this exact ID on the research branch at commit `db4aa897577da73b7b8ae899499d1c7493cf2b12`. The earlier line is retained unchanged to preserve append-only history; this correction supersedes only that run-ID reference.
+
+
+## 2026-12-18 02:46 IST — surveillance evidence
+- Dated addendum: `docs/addenda/2026-12-18-0246-IST-model-proof.md`, committed at `5582ed4bb9af82ba3277d922705cf37355431f15`; addendum was fetched after creation for verification.
+- PR #155 remains OPEN/UNMERGED at inspected head `457c3f3f0caa0a655961a2b8f87337779d2eb876`; main `62c1b52488922173495cfd00c9edd06d38bdc3e2`. Six research CI/smoke jobs on that head passed; these are engineering checks only.
+- Historical tournament 50135428706 reports SUCCESS but its official EOD 2025–2026 holdout collection step was SKIPPED by the explicit source-rights approval gate. Holdout = BLOCKED/NOT TESTED, not PASS.
+- Source refresh 50151981779 reports SUCCESS but logs show MARKETINTEL_API_TOKEN missing and refresh adapter step SKIPPED. This is a successful no-op; no secret was read or changed.
+- Render read-only deploy list: forecast LIVE `dep-dce26ogn74is738pe56g` at `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; main LIVE `dep-dcfrpi6gekts73e5vq40` at `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`. No deployment performed.
+- Shadow `latest_run.json` remains 2026-12-16: 60 forecasts, 160 gate audits, 220 events, zero settlements, ledger audit VALID, no raw market data persisted, trading_authorized=false. Current TejHQ live status endpoint could not be retrieved; no new trading date inferred, no trigger/settlement created.
+- TejHQ terms revision 2026-11-26 reconfirmed personal-use-only and raw-data non-redistribution restrictions; TejHQ has no exchange licence and MIT covers code, not market data. Source docs and exact evidence URLs are in the dated addendum.
+- Acceptance: PASS — listed engineering checks, prior historical mechanical reproducibility (50040612285), recorded ledger integrity, Render SHA verification. BLOCKED — strict EOD holdout, source freshness/action completeness, adapter refresh. FAIL/NOT ACCEPTED — predictive ablation independent audit (73 errors; previously diagnosed bootstrap schema and overlapping target windows). NOT PROVEN — predictive superiority and unmatured long horizons. NOT TESTED/INCOMPLETE — full portfolio economics, verified sector/index validation, external human review (NOT PERFORMED).
+- No spend, credentials, restricted data, merge, deploy, secret changes, trading or investment execution. Every decision remains NO_TRADE.
