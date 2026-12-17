@@ -328,8 +328,9 @@ def development_power_plans(development_rows):
                 plans[key] = {"status": "NOT_TESTED_NO_DEVELOPMENT_FORECASTS"}
                 continue
             group["forecast_date"] = group.forecast_origin.map(lambda x: str(x)[:10])
-            group["model_loss"] = (group.actual_return - group.predicted_return) ** 2
-            group["benchmark_loss"] = (group.actual_return - group.benchmark_predicted_return) ** 2
+            truth = (group.actual_return.to_numpy(dtype=float) > 0).astype(float)
+            group["model_loss"] = (group.probability_up.to_numpy(dtype=float) - truth) ** 2
+            group["benchmark_loss"] = (group.benchmark_probability_up.to_numpy(dtype=float) - truth) ** 2
             group["loss_improvement"] = group.benchmark_loss - group.model_loss
             date = group.groupby("forecast_date", sort=True).agg(
                 loss_improvement=("loss_improvement", "mean"),
@@ -347,8 +348,8 @@ def development_power_plans(development_rows):
                 }
                 continue
             sigma = float(np.std(values, ddof=1))
-            baseline_mse = float(date.benchmark_loss.mean())
-            minimum_effect = float(MDE_RELATIVE_LOSS * baseline_mse)
+            baseline_brier = float(date.benchmark_loss.mean())
+            minimum_effect = float(MDE_RELATIVE_LOSS * baseline_brier)
             centered = values - values.mean()
             gamma0 = float(np.dot(centered, centered) / n_dates)
             long_run = gamma0
@@ -376,7 +377,7 @@ def development_power_plans(development_rows):
                 **plan,
                 "development_date_clusters": n_dates,
                 "development_period": [DEVELOPMENT_START, HOLDOUT_START],
-                "benchmark_development_mse": baseline_mse,
+                "benchmark_development_brier": baseline_brier,
                 "mde_relative_loss": MDE_RELATIVE_LOSS,
                 "design_effect_estimation": "Newey-West/Bartlett long-run variance ratio, floored at 1",
             }
@@ -469,10 +470,13 @@ def build_scorecard(rows, ledger_validation, tournament_evaluation, manifest, co
                     "active_fraction": float(position.mean()),
                     "not_a_full_portfolio_backtest": True,
                 }
-            boot = date_cluster_bootstrap(group)
-            result["date_cluster_bootstrap"] = boot
+            brier_boot = date_cluster_bootstrap(group, loss_kind="brier")
+            return_boot = date_cluster_bootstrap(group, loss_kind="return_mse")
+            result["brier_date_cluster_bootstrap"] = brier_boot
+            result["date_cluster_bootstrap"] = brier_boot
+            result["return_mse_date_cluster_bootstrap"] = return_boot
             test_key = f"{horizon}:{benchmark}"
-            tests[test_key] = boot
+            tests[test_key] = brier_boot
             plan = power_plans.get(test_key, {"status": "NOT_TESTED_MISSING_POWER_PLAN"})
             observed_dates = int(boot.get("date_clusters", len(set(
                 group.forecast_origin.map(lambda x: str(x)[:10])
@@ -493,8 +497,8 @@ def build_scorecard(rows, ledger_validation, tournament_evaluation, manifest, co
             key = f"{horizon}:{benchmark}"
             result["holm_adjusted_p"] = adjusted.get(key)
             result["statistically_supported"] = bool(
-                result["date_cluster_bootstrap"].get("status") == "SCORED"
-                and result["date_cluster_bootstrap"]["ci95"][0] > 0
+                result["brier_date_cluster_bootstrap"].get("status") == "SCORED"
+                and result["brier_date_cluster_bootstrap"]["ci95"][0] > 0
                 and result.get("sample_power_plan", {}).get("status") == "PASS"
                 and adjusted.get(key, 1.0) <= 0.05
             )
@@ -532,7 +536,7 @@ def build_scorecard(rows, ledger_validation, tournament_evaluation, manifest, co
             "power_target": POWER_TARGET,
             "family_alpha": FAMILY_ALPHA,
             "mde_relative_loss": MDE_RELATIVE_LOSS,
-            "statistical_edge": "PASS_ONLY_IF_DATE_CLUSTER_CI_HOLM_AND_PREHOLDOUT_POWER_PLAN_ALL_PASS",
+            "statistical_edge": "PROBABILITY_HEAD_PASS_ONLY_IF_BRIER_DATE_CLUSTER_CI_HOLM_AND_PREHOLDOUT_POWER_PLAN_ALL_PASS",
             "exchange_data_rights": "BLOCKED_FOR_PRODUCT_USE",
             "prospective_shadow": "SEPARATE_LEDGER_STARTED",
             "independent_acceptance": "COMPUTATIONAL_REPRODUCTION_ONLY; EXTERNAL_REVIEW_NOT_PERFORMED",
@@ -544,7 +548,8 @@ def build_scorecard(rows, ledger_validation, tournament_evaluation, manifest, co
             "The frozen cohort is the top 50 by trailing turnover at the first rebalance on/after 2022-01-01; it is not a full historical market universe.",
             "The equal-weight cohort is not an official market index.",
             "The 2022+ historical evaluation has already been inspected in earlier programme runs; it is exploratory and not an untouched confirmatory holdout.",
-            "The 1% relative MSE minimum-effect threshold is a provisional planning parameter; report 0.5%, 1% and 2% sensitivity and freeze the final value before a genuinely untouched holdout.",
+            "The 1% relative Brier-loss minimum-effect threshold is a provisional planning parameter; report 0.5%, 1% and 2% sensitivity and freeze the final value before a genuinely untouched holdout.",
+            "Ridge return-regression RMSE is a research-only auxiliary head; the deployed forecast API's direct output is LogisticRegression probability_up. Probability superiority is therefore the primary endpoint; return-MSE diagnostics are secondary.",
             "The declared 18-test family covers six horizons by three benchmarks in this run; it does not reconstruct every model/feature experiment previously attempted by the researcher.",
             "A positive historical result is not proof of future profitability or permission to trade.",
         ],
