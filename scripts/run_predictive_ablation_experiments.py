@@ -223,7 +223,7 @@ def score_experiments(rows):
         )
         pvals[key]=float(boot.get("approx_two_sided_p",1.0)) if boot.get("status")=="SCORED" else 1.0
         score[key]={
-            "status":"SCORED","horizon":int(horizon),"variant":variant,"benchmark":benchmark,
+            "status":"SCORED","horizon":int(horizon),"feature_set":feature_set,"variant":variant,"benchmark":benchmark,
             "observations":int(len(group)),"symbols":int(group.symbol.nunique()),
             "date_clusters":int(group.forecast_origin.map(lambda x:str(x)[:10]).nunique()),
             "direction_accuracy":float(np.mean((prob>=.5)==(truth==1))),
@@ -248,6 +248,7 @@ def score_experiments(rows):
         "benchmark_groups":list(BENCHMARKS),"predeclared_test_family_size":FAMILY_SIZE,
         "tested_family_size":len(expected_keys),
         "calibration":"chronological 80/20 training/calibration split within each expanding fold; calibration labels are not used to fit the base classifier",
+        "sample_market_proxy":"equal-weight daily return, breadth, dispersion and 20-session return calculated from the same frozen 20-stock sample; no official index data is used",
         "metrics":score,
         "selection_rule":"Use development-only evidence to nominate a candidate; do not select on this already-inspected 2022+ period.",
         "rights":"PERSONAL_USE_ONLY_EXCHANGE_RIGHTS_UNCONFIRMED",
