@@ -15,7 +15,7 @@ router=APIRouter(prefix="/api/ipo/filings",tags=["IPO official filing ingestion"
 MAX_BYTES=20_000_000
 MAX_PAGES=500
 MAX_TEXT_CHARS=500_000
-DEFAULT_HOSTS={"nseindia.com","bseindia.com","sebi.gov.in"}
+DEFAULT_HOSTS={"nseindia.com","nseindia.in","bseindia.com","bsesme.com","sebi.gov.in"}
 METRIC_PATTERNS={
  "revenue":r"(?i)\b(revenue from operations|total income|revenue)\b",
  "ebitda":r"(?i)\b(ebitda|earnings before interest,? tax,? depreciation and amorti[sz]ation)\b",
