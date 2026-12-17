@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime
-from statistics import mean
+from statistics import mean, NormalDist
 from typing import Iterable
 import hashlib
 import json
@@ -175,8 +175,41 @@ def paired_block_bootstrap(loss_model: Iterable[float], loss_base: Iterable[floa
             "probability_improvement_positive": float(np.mean(np.asarray(samples) > 0))}
 
 
+def required_date_clusters(sigma_loss_difference: float, minimum_effect: float,
+                           alpha: float = 0.05, power: float = 0.80,
+                           family_size: int = 1, design_effect: float = 1.0) -> dict:
+    \"\"\"Conservative two-sided paired-mean sample-size plan, in independent date clusters.
+
+    sigma_loss_difference and minimum_effect must be frozen from a development/training
+    sample before opening the evaluation holdout. Bonferroni alpha is used for planning
+    across the declared family; Holm remains the final step-down test.
+    \"\"\"
+    values = (sigma_loss_difference, minimum_effect, alpha, power, design_effect)
+    if not all(np.isfinite(float(x)) for x in values):
+        raise ValueError(\"power-planning inputs must be finite\")
+    if sigma_loss_difference <= 0 or minimum_effect <= 0:
+        raise ValueError(\"sigma_loss_difference and minimum_effect must be positive\")
+    if not 0 < alpha < 1 or not 0.5 < power < 1 or family_size < 1 or design_effect < 1:
+        raise ValueError(\"invalid alpha, power, family_size or design_effect\")
+    per_test_alpha = alpha / family_size
+    z_alpha = NormalDist().inv_cdf(1 - per_test_alpha / 2)
+    z_power = NormalDist().inv_cdf(power)
+    raw_n = int(np.ceil(((z_alpha + z_power) * sigma_loss_difference / minimum_effect) ** 2
+                        * design_effect))
+    required = max(30, raw_n)
+    return {\"status\": \"PLANNING_ONLY\", \"required_date_clusters\": required,
+            \"sigma_loss_difference\": float(sigma_loss_difference),
+            \"minimum_effect\": float(minimum_effect), \"alpha\": float(alpha),
+            \"per_test_alpha_for_planning\": float(per_test_alpha),
+            \"power\": float(power), \"family_size\": int(family_size),
+            \"design_effect\": float(design_effect),
+            \"method\": \"two_sided_normal_approximation_bonferroni_planning_floor_30\",
+            \"inputs_must_come_from_pre_holdout_development_data\": True}
+
+
 def evaluate_tournament(rows: Iterable[dict], min_rows: int = 100,
-                        round_trip_cost_bps: float = 40.0) -> dict:
+                        round_trip_cost_bps: float = 40.0,
+                        power_plan: dict | None = None) -> dict:
     """Compare model predictions with supplied benchmark predictions by horizon/sector.
 
     Each row represents one paired model-vs-benchmark forecast on the same
@@ -223,7 +256,11 @@ def evaluate_tournament(rows: Iterable[dict], min_rows: int = 100,
                           for day in ordered_dates]
         dm_hac = diebold_mariano_hac(
             date_model_loss, date_base_loss,
-            horizon=max(1, int("".join(c for c in horizon if c.isdigit()) or "1")))
+            horizon=max(1, int(\"\".join(c for c in horizon if c.isdigit()) or \"1\")))
+        power = (required_date_clusters(**power_plan) if power_plan is not None else
+                 {\"status\": \"NOT_TESTED_MISSING_PREDECLARED_POWER_PLAN\"})
+        power_ok = (power.get(\"required_date_clusters\") is not None
+                    and len(set(forecast_dates)) >= power[\"required_date_clusters\"])
         cost = round_trip_cost_bps/10000
         position = np.where(prob >= .55, 1, np.where(prob <= .45, -1, 0))
         net = position*actual - (np.abs(position)*cost)
