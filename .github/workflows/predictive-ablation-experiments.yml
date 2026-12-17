@@ -2,7 +2,7 @@ name: MarketIntel predictive accuracy ablation experiments
 on:
   push:
     branches:
-      - research/predictive-accuracy-experiments-2026-12-17
+      - research/predictive-accuracy-ablation-clean-2026-12-17
     paths:
       - "scripts/run_predictive_ablation_experiments.py"
       - ".github/workflows/predictive-ablation-experiments.yml"
