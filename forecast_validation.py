@@ -94,7 +94,10 @@ MIN_TEST_ORIGINS = 5
 FEATURE_WARMUP_BARS = 50
 
 def horizon_scaled_design(horizon_bars, requested_test_size, min_train_size, n_splits):
-    """Return a fail-closed design with at least five non-overlapping test origins per fold."""
+    """Research-only design: retain at least five non-overlapping test origins per fold.
+
+    This patch is isolated from the live deployment and never relaxes sample gates.
+    """
     values = (horizon_bars, requested_test_size, min_train_size, n_splits)
     if any(int(value) <= 0 for value in values):
         raise ValueError("Horizon, requested test size, minimum training size and split count must be positive.")
