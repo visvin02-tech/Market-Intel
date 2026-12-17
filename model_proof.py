@@ -213,6 +213,107 @@ def evaluate_tournament(rows: Iterable[dict], min_rows: int = 100,
             ]}
 
 
+
+def holm_step_down(p_values: Iterable[float]) -> list[dict]:
+    """Holm-Bonferroni family-wise correction; preserves input order."""
+    values = [float(x) for x in p_values]
+    if any(not np.isfinite(x) or x < 0 or x > 1 for x in values):
+        raise ValueError("p-values must be finite and in [0,1]")
+    order = sorted(range(len(values)), key=lambda i: values[i])
+    adjusted = [None] * len(values)
+    running = 0.0
+    m = len(values)
+    for rank, idx in enumerate(order):
+        running = max(running, min(1.0, (m-rank) * values[idx]))
+        adjusted[idx] = running
+    return [{"p_value": values[i], "holm_adjusted_p_value": adjusted[i],
+             "significant_5pct": bool(adjusted[i] <= .05)}
+            for i in range(m)]
+
+
+def date_cluster_block_bootstrap(forecast_dates: Iterable[str],
+                                 loss_model: Iterable[float],
+                                 loss_base: Iterable[float],
+                                 block_size: int = 5, draws: int = 4000,
+                                 seed: int = 20261217) -> dict:
+    """Paired circular block bootstrap after clustering cross-section by date.
+
+    Positive improvement means baseline loss minus model loss is positive.
+    All instruments sharing a forecast date stay in the same resampled cluster.
+    """
+    dates = list(map(str, forecast_dates))
+    lm, lb = np.asarray(list(loss_model), float), np.asarray(list(loss_base), float)
+    if len(dates) != len(lm) or len(lm) != len(lb):
+        raise ValueError("dates and paired losses must have equal lengths")
+    if not np.isfinite(lm).all() or not np.isfinite(lb).all():
+        raise ValueError("losses must be finite")
+    clusters = sorted(set(dates))
+    if len(clusters) < 30:
+        return {"status": "LOW_POWER_NOT_PROVEN", "n_rows": len(dates),
+                "n_date_clusters": len(clusters)}
+    if block_size < 1 or draws < 1000:
+        raise ValueError("block_size >= 1 and draws >= 1000 required")
+    per_date = []
+    for day in clusters:
+        mask = np.asarray([d == day for d in dates])
+        per_date.append(float(np.mean(lb[mask] - lm[mask])))
+    d = np.asarray(per_date, float)
+    observed = float(d.mean())
+    rng = np.random.default_rng(seed)
+    n = len(d)
+    blocks = int(np.ceil(n / block_size))
+    samples = np.empty(draws, dtype=float)
+    centered = d - observed
+    for j in range(draws):
+        starts = rng.integers(0, n, size=blocks)
+        idx = np.concatenate([(start + np.arange(block_size)) % n
+                              for start in starts])[:n]
+        samples[j] = float(centered[idx].mean())
+    lo, hi = np.quantile(samples + observed, [.025, .975])
+    p_one_sided = float((1 + np.sum(samples >= observed)) / (draws + 1))
+    return {"status": "SCORED", "n_rows": len(dates),
+            "n_date_clusters": n, "block_size_dates": block_size,
+            "draws": draws, "mean_loss_improvement": observed,
+            "ci95": [float(lo), float(hi)],
+            "p_value_one_sided": p_one_sided,
+            "confidence_interval_above_zero": bool(lo > 0)}
+
+
+def diebold_mariano_hac(loss_model: Iterable[float],
+                        loss_base: Iterable[float],
+                        horizon: int = 1) -> dict:
+    """One-sided Diebold-Mariano test with Newey-West HAC variance.
+
+    Positive differential is benchmark loss minus model loss. The normal
+    approximation is reported as a diagnostic; clustered bootstrap remains
+    the primary interval for dependent cross-sectional observations.
+    """
+    a, b = np.asarray(list(loss_model), float), np.asarray(list(loss_base), float)
+    if len(a) != len(b):
+        raise ValueError("paired loss arrays must have equal lengths")
+    if len(a) < 30:
+        return {"status": "LOW_POWER_NOT_PROVEN", "n": min(len(a), len(b))}
+    if horizon < 1 or not np.isfinite(a).all() or not np.isfinite(b).all():
+        raise ValueError("invalid horizon or non-finite loss")
+    d = b - a
+    n = len(d)
+    mean_d = float(d.mean())
+    centered = d - mean_d
+    lag_max = min(horizon - 1, n - 1)
+    long_run_var = float(np.dot(centered, centered) / n)
+    for lag in range(1, lag_max + 1):
+        gamma = float(np.dot(centered[lag:], centered[:-lag]) / n)
+        weight = 1.0 - lag / (lag_max + 1.0)
+        long_run_var += 2.0 * weight * gamma
+    if not np.isfinite(long_run_var) or long_run_var <= 0:
+        return {"status": "DEGENERATE_VARIANCE", "n": n,
+                "mean_loss_improvement": mean_d}
+    statistic = mean_d / np.sqrt(long_run_var / n)
+    p_one_sided = 0.5 * __import__("math").erfc(statistic / np.sqrt(2.0))
+    return {"status": "SCORED", "n": n, "hac_lags": lag_max,
+            "mean_loss_improvement": mean_d, "dm_statistic": float(statistic),
+            "p_value_one_sided": float(p_one_sided)}
+
 def ablation_summary(rows: Iterable[dict]) -> dict:
     """Summarize already-scored feature-set comparisons without ranking missing groups."""
     output = defaultdict(list)
