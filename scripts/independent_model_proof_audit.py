@@ -78,7 +78,8 @@ def independent_power_plan(frame, horizon, benchmark, family_size, alpha, power,
     group["benchmark_loss"] = (group.benchmark_probability_up.to_numpy(dtype=float) - truth) ** 2
     group["loss_improvement"] = group.benchmark_loss - group.model_loss
     date = group.groupby("forecast_date", sort=True).agg(
-        loss_improvement=("loss_improvement", "mean")
+        loss_improvement=("loss_improvement", "mean"),
+        benchmark_loss=("benchmark_loss", "mean"),
     )
     values = date.loss_improvement.to_numpy(dtype=float)
     n_dates = len(values)
@@ -343,7 +344,7 @@ def main():
                         errors.append({"error": "POWER_PLAN_RECOMPUTE_MISMATCH",
                                        "key": key, "metric": metric})
                 for metric in ("sigma_loss_difference", "minimum_effect", "design_effect",
-                               "benchmark_development_mse", "mde_relative_loss"):
+                               "benchmark_development_brier", "mde_relative_loss"):
                     if not np.isclose(float(recomputed_plan[metric]),
                                       float(recorded_plan.get(metric, np.nan)),
                                       rtol=1e-8, atol=1e-10):
