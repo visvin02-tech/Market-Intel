@@ -478,9 +478,13 @@ def build_scorecard(rows, ledger_validation, tournament_evaluation, manifest, co
             test_key = f"{horizon}:{benchmark}"
             tests[test_key] = brier_boot
             plan = power_plans.get(test_key, {"status": "NOT_TESTED_MISSING_POWER_PLAN"})
-            observed_dates = int(brier_boot.get("date_clusters", len(set(
-                group.forecast_origin.map(lambda x: str(x)[:10])
-            ))))
+            # `group` is a list of forecast dictionaries, not a DataFrame.
+            # Keep the fallback date-cluster count on the same row representation
+            # so low-power groups can be reported instead of aborting scorecard build.
+            observed_dates = int(brier_boot.get(
+                "date_clusters",
+                len({str(row["forecast_origin"])[:10] for row in group}),
+            ))
             power_ok = (plan.get("required_date_clusters") is not None
                         and observed_dates >= int(plan["required_date_clusters"]))
             result["sample_power_plan"] = {
