@@ -46,7 +46,7 @@ from scripts.run_predictive_ablation_experiments import expected_calibration_err
 def test_weighted_ece_matches_bin_weighted_gap():
     p=np.array([.1,.1,.9,.9])
     y=np.array([0,0,1,1],dtype=float)
-    assert expected_calibration_error(p,y,10) == 0.1
+    assert np.isclose(expected_calibration_error(p,y,10), 0.1)
 
 def test_ece_rejects_invalid_probability():
     try:
@@ -54,3 +54,18 @@ def test_ece_rejects_invalid_probability():
         assert False, "invalid probability must fail"
     except ValueError:
         pass
+
+from scripts.run_predictive_ablation_experiments import build_sample_market_features
+
+def test_sample_market_context_is_date_aligned_and_uses_prior_close_returns():
+    rows=[]
+    for symbol,scale in (("A",1.0),("B",1.2),("C",0.8)):
+        for day in pd.date_range("2024-01-01",periods=25,freq="B"):
+            close=100.0*scale*(1.001**((day-pd.Timestamp("2024-01-01")).days))
+            rows.append({"symbol":symbol,"date":day,"model_close":close})
+    panel=pd.DataFrame(rows)
+    factors=build_sample_market_features(panel,["A","B","C"])
+    assert len(factors)==25
+    assert factors.sample_market_coverage.iloc[-1] == 3
+    assert factors.sample_market_breadth.iloc[-1] > 0.5
+    assert np.isfinite(factors.sample_market_ret_20.iloc[-1])
