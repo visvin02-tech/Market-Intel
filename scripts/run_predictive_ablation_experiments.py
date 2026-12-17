@@ -145,6 +145,23 @@ def run_symbol(symbol, raw, action_map, source_hash):
     return rows
 
 
+def expected_calibration_error(probabilities, outcomes, bins=10):
+    """Weighted equal-width ECE; empty bins contribute zero."""
+    p=np.asarray(probabilities,dtype=float)
+    y=np.asarray(outcomes,dtype=float)
+    if len(p)!=len(y) or len(p)==0 or not np.isfinite(p).all() or not np.isfinite(y).all():
+        raise ValueError("ECE requires equal-length, non-empty finite arrays")
+    if ((p<0)|(p>1)).any() or ((y<0)|(y>1)).any():
+        raise ValueError("ECE inputs must be probabilities/outcomes in [0,1]")
+    total=len(p); error=0.0
+    for i in range(bins):
+        lo=i/bins; hi=(i+1)/bins
+        mask=(p>=lo)&((p<hi) if i<bins-1 else (p<=hi))
+        if mask.any():
+            error += mask.sum()/total * abs(float(p[mask].mean())-float(y[mask].mean()))
+    return float(error)
+
+
 def score_experiments(rows):
     frame = pd.DataFrame(rows)
     score, pvals = {}, {}
@@ -172,7 +189,7 @@ def score_experiments(rows):
             "brier_skill":float(1-brier/base_brier) if base_brier>0 else None,
             "log_loss":ll,"benchmark_log_loss":base_ll,
             "log_loss_skill":float(1-ll/base_ll) if base_ll>0 else None,
-            "ece_10_bins":float(abs(prob.mean()-truth.mean())),
+            "ece_10_bins":expected_calibration_error(prob,truth,10),
             "date_cluster_bootstrap":boot,
             "statistical_power":"NOT_ESTABLISHED_BY_ABLATION_SAMPLE",
         }
