@@ -62,6 +62,11 @@ def _persist(row):
  try:
   with c:
    pg=not isinstance(c,sqlite3.Connection)
+   c.execute("""CREATE TABLE IF NOT EXISTS ipo_filing_documents(
+    document_id TEXT PRIMARY KEY,issuer TEXT NOT NULL,filing_type TEXT NOT NULL,
+    source_url TEXT NOT NULL,source_host TEXT NOT NULL,captured_at TEXT NOT NULL,
+    published_at TEXT,content_sha256 TEXT NOT NULL,page_count INTEGER NOT NULL,
+    extracted_text TEXT NOT NULL,extraction_status TEXT NOT NULL)""")
    sql="""INSERT INTO ipo_filing_documents
     (document_id,issuer,filing_type,source_url,source_host,captured_at,published_at,content_sha256,page_count,extracted_text,extraction_status)
     VALUES(?,?,?,?,?,?,?,?,?,?,?)
