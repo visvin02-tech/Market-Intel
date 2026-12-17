@@ -183,6 +183,7 @@ def forecast_symbol(symbol, raw, action_map, source_hash,
     evaluation_start_index = int(np.searchsorted(frame.date.values, np.datetime64(evaluation_start)))
     evaluation_end_index = (len(frame) if evaluation_end is None else
                             int(np.searchsorted(frame.date.values, np.datetime64(evaluation_end))))
+    target_boundary_index = (len(frame) if evaluation_end is None else evaluation_end_index)
     for horizon in HORIZONS:
         features_frame["forward_return"] = (
             features_frame.close.shift(-horizon) / features_frame.close - 1.0
@@ -202,7 +203,7 @@ def forecast_symbol(symbol, raw, action_map, source_hash,
                 excluded["insufficient_train"] += 1
                 continue
             candidates = list(range(max(fold_start, next_origin), fold_end, horizon))
-            candidates = [i for i in candidates if i + horizon < last_valid_end]
+            candidates = [i for i in candidates if i + horizon < target_boundary_index]
             if not candidates:
                 continue
             try:
