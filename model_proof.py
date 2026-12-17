@@ -321,7 +321,7 @@ def date_cluster_block_bootstrap(forecast_dates: Iterable[str],
         samples[j] = float(centered[idx].mean())
     lo, hi = np.quantile(samples + observed, [.025, .975])
     p_one_sided = float((1 + np.sum(samples >= observed)) / (draws + 1))
-    p_two_sided = float(min(1.0, 2.0 * min(p_one_sided, 1.0 - p_one_sided)))
+    p_two_sided = float((1 + np.sum(np.abs(samples) >= abs(observed))) / (draws + 1))
     bootstrap_probability_positive = float(np.mean((samples + observed) > 0))
     return {"status": "SCORED", "n_rows": len(dates),
             "n_date_clusters": n, "block_size_dates": block_size,
