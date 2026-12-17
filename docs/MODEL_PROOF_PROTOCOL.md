@@ -70,7 +70,7 @@ A dataset is eligible only where the exact source terms explicitly permit the in
 The evaluator now includes:
 - Date-cluster paired circular block bootstrap: all instruments sharing a forecast date are resampled as one cluster, preserving cross-sectional dependence. Fewer than 30 distinct date clusters is LOW_POWER_NOT_PROVEN.
 - Holm step-down family-wise error correction across scored date-cluster group tests.
-- Diebold-Mariano loss-differential diagnostic with Newey-West HAC variance and horizon-based lag truncation. Treat this as a diagnostic, not the sole acceptance test.
+- Diebold-Mariano loss-differential diagnostic with Newey-West HAC variance and horizon-based lag truncation, computed after aggregating paired losses by forecast date to avoid cross-sectional pseudo-replication. Treat this as a diagnostic, not the sole acceptance test.
 - Balanced accuracy and Matthews correlation coefficient for directional classification.
 - MASE only when a positive, finite, row-aligned training-only naive MAE scale is supplied. Otherwise MASE is explicitly NOT_TESTED; do not derive the scale from the test outcomes.
 - Existing row-level circular bootstrap is retained as a secondary diagnostic, not a substitute for date clustering.
