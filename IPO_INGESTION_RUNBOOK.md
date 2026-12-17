@@ -2,7 +2,9 @@
 
 ## 1. Official filing ingestion
 
-Endpoint: `POST /api/ipo/filings/ingest`
+Endpoints: `POST /api/ipo/filings/ingest`, `POST /api/ipo/filings/ingest-discovered`, and `GET /api/ipo/filings/{document_id}`.
+
+The discovered-ingestion route forces an exchange-feed refresh and attempts only filing URLs explicitly returned by that feed. Missing URLs and disallowed hosts are reported separately; it does not search arbitrary issuer websites.
 
 Required JSON fields:
 - `issuer`
