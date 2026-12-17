@@ -216,8 +216,14 @@ def evaluate_tournament(rows: Iterable[dict], min_rows: int = 100,
             block_size=max(1, min(5, len(set(forecast_dates)) // 6)),
             draws=4000,
         )
-        dm_hac = diebold_mariano_hac(model_loss, base_loss,
-                                     horizon=max(1, int("".join(c for c in horizon if c.isdigit()) or "1")))
+        ordered_dates = sorted(set(forecast_dates))
+        date_model_loss = [float(np.mean(model_loss[np.asarray(forecast_dates) == day]))
+                           for day in ordered_dates]
+        date_base_loss = [float(np.mean(base_loss[np.asarray(forecast_dates) == day]))
+                          for day in ordered_dates]
+        dm_hac = diebold_mariano_hac(
+            date_model_loss, date_base_loss,
+            horizon=max(1, int("".join(c for c in horizon if c.isdigit()) or "1")))
         cost = round_trip_cost_bps/10000
         position = np.where(prob >= .55, 1, np.where(prob <= .45, -1, 0))
         net = position*actual - (np.abs(position)*cost)
