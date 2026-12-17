@@ -10,6 +10,11 @@ on:
       - ".github/workflows/model-proof-historical-tournament.yml"
       - "model_proof.py"
   workflow_dispatch:
+    inputs:
+      dataset_revision:
+        description: "Optional exact 40-character Hugging Face dataset commit SHA; leave blank to resolve and record the current main revision."
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -26,6 +31,7 @@ jobs:
       FORECAST_ENGINE_COMMIT: 5ec59e3fe2bdebb43c0f015242fbcf5c701e5636
       FORECAST_ENGINE_SOURCE: /tmp/forecast_engine_src
       HF_HUB_DISABLE_TELEMETRY: "1"
+      TEJHQ_DATASET_REVISION: ${{ inputs.dataset_revision }}
     steps:
       - name: Checkout research branch
         uses: actions/checkout@v4

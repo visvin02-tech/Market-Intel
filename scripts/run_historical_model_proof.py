@@ -565,8 +565,17 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     cache = Path("artifacts/model-proof-cache")
     cache.mkdir(parents=True, exist_ok=True)
-    info = HfApi().dataset_info(REPO_ID, revision="main")
-    revision = info.sha
+    requested_revision = os.getenv("TEJHQ_DATASET_REVISION", "").strip()
+    if requested_revision:
+        if len(requested_revision) != 40 or any(c not in "0123456789abcdefABCDEF" for c in requested_revision):
+            raise ValueError("TEJHQ_DATASET_REVISION must be an exact 40-character dataset commit SHA")
+        info = HfApi().dataset_info(REPO_ID, revision=requested_revision)
+        revision = info.sha
+        if revision.lower() != requested_revision.lower():
+            raise RuntimeError("Resolved TejHQ dataset revision does not match the requested immutable commit SHA")
+    else:
+        info = HfApi().dataset_info(REPO_ID, revision="main")
+        revision = info.sha
     prices, universe, actions, hashes = download_dataset(revision, cache)
     symbols, cohort_date, cohort = select_frozen_cohort(universe)
     prepared = prepare_prices(prices, symbols)
