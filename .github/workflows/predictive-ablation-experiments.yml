@@ -1,0 +1,52 @@
+name: MarketIntel predictive accuracy ablation experiments
+on:
+  push:
+    branches:
+      - research/predictive-accuracy-experiments-2026-12-17
+    paths:
+      - "scripts/run_predictive_ablation_experiments.py"
+      - ".github/workflows/predictive-ablation-experiments.yml"
+      - "scripts/run_historical_model_proof.py"
+permissions:
+  contents: read
+concurrency:
+  group: marketintel-predictive-ablation
+  cancel-in-progress: true
+jobs:
+  ablation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      FORECAST_ENGINE_COMMIT: 5ec59e3fe2bdebb43c0f015242fbcf5c701e5636
+      FORECAST_ENGINE_SOURCE: /tmp/forecast_engine_src
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      TEJHQ_DATASET_REVISION: 36fc5ca4be05034869dd093ff4b765b3fc15c115
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Fetch exact deployed forecast engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$FORECAST_ENGINE_COMMIT"
+          test "$(git rev-parse FETCH_HEAD)" = "$FORECAST_ENGINE_COMMIT"
+          mkdir -p "$FORECAST_ENGINE_SOURCE"
+          git show "$FORECAST_ENGINE_COMMIT:forecast_api.py" > "$FORECAST_ENGINE_SOURCE/forecast_api.py"
+          git show "$FORECAST_ENGINE_COMMIT:forecast_validation.py" > "$FORECAST_ENGINE_SOURCE/forecast_validation.py"
+      - name: Install free research dependencies
+        run: python -m pip install numpy pandas scikit-learn fastapi pydantic huggingface_hub pyarrow scipy
+      - name: Compile experiment runner
+        run: python -m py_compile scripts/run_predictive_ablation_experiments.py
+      - name: Run real-data ablation experiments
+        run: PYTHONPATH="$FORECAST_ENGINE_SOURCE" python scripts/run_predictive_ablation_experiments.py
+      - name: Publish derived results only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marketintel-predictive-ablation-${{ github.run_id }}
+          path: |
+            artifacts/model-proof-ablation/ablation_scorecard.json
+            artifacts/model-proof-ablation/ablation_forecasts.csv
+          if-no-files-found: warn
+          retention-days: 30
