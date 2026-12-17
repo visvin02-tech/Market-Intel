@@ -12,7 +12,7 @@ import requests
 from fastapi import APIRouter,HTTPException
 from pydantic import BaseModel,Field,model_validator
 router=APIRouter(prefix="/api/ipo/subscriptions",tags=["IPO official subscription ingestion"])
-OFFICIAL_HOSTS={"nseindia.com","bseindia.com"}
+OFFICIAL_HOSTS={"nseindia.com","nseindia.in","bseindia.com","bsesme.com"}
 class SubscriptionRecord(BaseModel):
  issuer:str=Field(min_length=2,max_length=180)
  issue_id:str=Field(min_length=1,max_length=120)
@@ -141,5 +141,5 @@ def latest_subscription(issue_id:str):
 
 @router.get("/health")
 def subscription_health():
- return {"status":"ready","configured_sources":len(_configured_sources()),"source_policy":"official NSE/BSE HTTPS JSON only",
+ return {"status":"ready","configured_sources":len(_configured_sources()),"source_policy":"official NSE/BSE HTTPS JSON only","official_source_directory":"https://www.sebi.gov.in/Curation_Links_for_Securities_Market_Data.html",
   "polling":"CONFIGURATION_REQUIRED","schema":"strict; unknown records rejected","gmp":"NOT_ACCEPTED"}
