@@ -18,6 +18,8 @@ from ipo_intelligence_v2 import router as ipo_v2_router
 from ipo_lifecycle_ledger import router as ipo_lifecycle_router
 from ipo_orchestration import router as ipo_orchestration_router
 from ipo_financial_analysis import router as ipo_financial_router
+from ipo_filing_ingestion import router as ipo_filing_router
+from ipo_subscription_ingestion import router as ipo_subscription_router
 from market_data_sources import router as market_data_router
 from market_open_verification import router as market_open_router
 from readiness import router as readiness_router
@@ -41,6 +43,8 @@ app.include_router(ipo_v2_router)
 app.include_router(ipo_lifecycle_router)
 app.include_router(ipo_orchestration_router)
 app.include_router(ipo_financial_router)
+app.include_router(ipo_filing_router)
+app.include_router(ipo_subscription_router)
 app.include_router(market_data_router)
 app.include_router(market_open_router)
 app.include_router(readiness_router)
