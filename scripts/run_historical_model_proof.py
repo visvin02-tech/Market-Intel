@@ -330,7 +330,8 @@ def development_power_plans(development_rows):
             group["benchmark_loss"] = (group.actual_return - group.benchmark_predicted_return) ** 2
             group["loss_improvement"] = group.benchmark_loss - group.model_loss
             date = group.groupby("forecast_date", sort=True).agg(
-                loss_improvement=("loss_improvement", "mean")
+                loss_improvement=("loss_improvement", "mean"),
+                benchmark_loss=("benchmark_loss", "mean"),
             )
             values = date.loss_improvement.to_numpy(dtype=float)
             n_dates = len(values)
@@ -344,7 +345,7 @@ def development_power_plans(development_rows):
                 }
                 continue
             sigma = float(np.std(values, ddof=1))
-            baseline_mse = float(group.benchmark_loss.mean())
+            baseline_mse = float(date.benchmark_loss.mean())
             minimum_effect = float(MDE_RELATIVE_LOSS * baseline_mse)
             centered = values - values.mean()
             gamma0 = float(np.dot(centered, centered) / n_dates)
@@ -519,7 +520,7 @@ def build_scorecard(rows, ledger_validation, tournament_evaluation, manifest, co
             "power_target": POWER_TARGET,
             "family_alpha": FAMILY_ALPHA,
             "mde_relative_loss": MDE_RELATIVE_LOSS,
-            "statistical_edge": "PASS_ONLY_IF_ALL_RELEVANT_HORIZONS_SURVIVE_HOLM_AND_BOOTSTRAP",
+            "statistical_edge": "PASS_ONLY_IF_DATE_CLUSTER_CI_HOLM_AND_PREHOLDOUT_POWER_PLAN_ALL_PASS",
             "exchange_data_rights": "BLOCKED_FOR_PRODUCT_USE",
             "prospective_shadow": "SEPARATE_LEDGER_STARTED",
             "independent_acceptance": "COMPUTATIONAL_REPRODUCTION_ONLY; EXTERNAL_REVIEW_NOT_PERFORMED",
@@ -530,6 +531,9 @@ def build_scorecard(rows, ledger_validation, tournament_evaluation, manifest, co
             "Rights, buybacks, demergers, mergers and unclassified action windows are excluded from scoring.",
             "The frozen cohort is the top 50 by trailing turnover at the first rebalance on/after 2022-01-01; it is not a full historical market universe.",
             "The equal-weight cohort is not an official market index.",
+            "The 2022+ historical evaluation has already been inspected in earlier programme runs; it is exploratory and not an untouched confirmatory holdout.",
+            "The 1% relative MSE minimum-effect threshold is a provisional planning parameter; report 0.5%, 1% and 2% sensitivity and freeze the final value before a genuinely untouched holdout.",
+            "The declared 18-test family covers six horizons by three benchmarks in this run; it does not reconstruct every model/feature experiment previously attempted by the researcher.",
             "A positive historical result is not proof of future profitability or permission to trade.",
         ],
     }
