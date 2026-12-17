@@ -400,6 +400,7 @@ def main():
         "holm_tests_recomputed": len(holm_recomputed),
         "power_plans_recomputed": len(power_recomputed),
         "recomputed_date_cluster_bootstrap": bootstrap_recomputed,
+        "recomputed_return_mse_bootstrap": return_bootstrap_recomputed,
         "recomputed_holm_adjusted_p": holm_recomputed,
         "recomputed_power_plans": power_recomputed,
         "errors": errors,
