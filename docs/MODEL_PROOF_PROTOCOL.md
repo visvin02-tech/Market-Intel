@@ -76,3 +76,10 @@ The evaluator now includes:
 - Existing row-level circular bootstrap is retained as a secondary diagnostic, not a substitute for date clustering.
 
 These additions improve the statistical test harness but do not make an existing historical result pass retroactively. They require rerunning the same frozen data revision and independently recomputing the new metrics. The evaluator still does not establish source rights, exchange licensing, publication timestamps, point-in-time delisted-universe completeness, a genuinely untouched holdout, or full portfolio economics. Those remain separate gates. No data source or threshold may be changed to manufacture a favourable result.
+
+
+## Bootstrap p-value implementation correction (2026-12-17)
+
+The primary scorecard must use a null-centred paired date-cluster circular block bootstrap. Compute the date-level paired loss differential (benchmark squared error minus model squared error), centre it under the null, and resample whole date clusters in circular blocks. Use a plus-one Monte Carlo correction for the one-sided p-value and a separate two-sided absolute-tail probability:
+`p_two_sided = (1 + count(abs(bootstrap_null_mean) >= abs(observed_mean))) / (draws + 1)`.
+Keep the empirical probability that the uncentred bootstrap improvement is positive as a separate descriptive field; it is not a p-value. Never report a zero Monte-Carlo p-value. Apply Holm step-down to the corrected two-sided p-values across all scored groups. Fewer than 30 date clusters remains LOW_POWER_NOT_PROVEN. The independently maintained audit must recompute this calculation without importing `model_proof.py`.
