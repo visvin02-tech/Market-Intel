@@ -76,19 +76,24 @@ def sample_symbols(symbols):
 
 
 def build_sample_market_features(prepared: pd.DataFrame, symbols: list[str]):
-    """Construct an equal-weight market breadth proxy from the frozen research sample only."""
+    """Build leave-one-stock-out breadth/market context from the frozen sample."""
     panel=prepared[prepared.symbol.astype(str).isin(symbols)].copy()
     panel=panel.sort_values(["symbol","date"])
     panel["daily_return"]=panel.groupby("symbol").model_close.pct_change()
-    daily=panel.groupby("date").daily_return.agg(
-        sample_market_ret_1="mean",
-        sample_market_breadth=lambda x: float((x.dropna()>0).mean()) if x.notna().any() else np.nan,
-        sample_market_dispersion="std",
-        sample_market_coverage="count",
-    ).reset_index()
-    daily["sample_market_ret_20"]=(1+daily.sample_market_ret_1).rolling(20,min_periods=20).apply(np.prod,raw=True)-1
-    daily["sample_market_coverage"]=daily.sample_market_coverage.astype(int)
-    return daily
+    outputs=[]
+    for symbol in sorted(set(map(str,symbols))):
+        peers=panel[panel.symbol.astype(str)!=symbol]
+        daily=peers.groupby("date").daily_return.agg(
+            sample_market_ret_1="mean",
+            sample_market_breadth=lambda x: float((x.dropna()>0).mean()) if x.notna().any() else np.nan,
+            sample_market_dispersion="std",
+            sample_market_coverage="count",
+        ).reset_index()
+        daily["sample_market_ret_20"]=(1+daily.sample_market_ret_1).rolling(20,min_periods=20).apply(np.prod,raw=True)-1
+        daily["sample_market_coverage"]=daily.sample_market_coverage.astype(int)
+        daily["symbol"]=symbol
+        outputs.append(daily)
+    return pd.concat(outputs,ignore_index=True) if outputs else pd.DataFrame()
 
 
 def run_symbol(symbol, raw, action_map, source_hash, market_features):
@@ -99,7 +104,7 @@ def run_symbol(symbol, raw, action_map, source_hash, market_features):
     })
     ff=forecast_api.features(model_input)
     ff["date"]=frame.date
-    ff=ff.merge(market_features,on="date",how="left",validate="one_to_one")
+    ff=ff.merge(market_features[market_features.symbol.astype(str)==str(symbol)].drop(columns=["symbol"]),on="date",how="left",validate="one_to_one")
     ff["relative_strength_20"]=ff.ret_20-ff.sample_market_ret_20
     feature_sets={
         "TECHNICAL_ONLY":list(forecast_api.FEATURES),
