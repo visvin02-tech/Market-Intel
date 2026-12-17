@@ -1210,3 +1210,13 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Render live commits reconfirmed: forecast engine 5ec59e3fe2bdebb43c0f015242fbcf5c701e5636; main app 8cb3cd113dd94df99a8ac8cf12649f8c6135974d. No deploy/config/secrets changes.
 - Historical predictive edge remains FAIL / NOT PROVEN; full independent inferential recomputation OPEN; full portfolio, rights-cleared holdout, sector/index and external human review remain not tested/blocked/not performed. Long-horizon shadow outcomes not matured remain BLOCKED / NOT PROVEN.
 - $0 spend, no authorization request, no merge/deploy, no restricted data, no execution. Every decision NO_TRADE.
+
+
+## 2026-12-17 11:44 IST — hourly control-loop record
+
+- Full evidence: [dated addendum](completion_programme_addenda/2026-12-17-1144-IST-hourly-control-loop.md).
+- Reconfirmed PR #155 exact head `18b88cd6b8035b3ce838bfd880aa64a43f121863`, open/unmerged; base/main SHA `62c1b52488922173495cfd00c9edd06d38bdc3e2`. Historical tournament 49967244466 and artifact 17078060776 remain verified; no unchanged rerun.
+- Re-read latest_run.json: trading date 2026-12-16, 220 events, 60 forecasts, 160 gate audits, zero settlements, audit VALID. Direct TejHQ status URL inaccessible in this run; no trigger or settlement; retry next run.
+- Render engine remains on `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; main service remains live on `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`. Current main SHA is `62c1b52488922173495cfd00c9edd06d38bdc3e2`, so the main deployment lags main; recorded as a release synchronization gap. No deployment authorized or performed.
+- Predictive superiority FAIL / NOT PROVEN; extended independent statistical audit OPEN; portfolio/sector/index tests NOT TESTED; rights-cleared holdout BLOCKED; external human review NOT PERFORMED. Long-horizon shadow outcomes not matured remain BLOCKED / NOT PROVEN.
+- $0 spend; no authorization request, merge, deploy, restricted data access or execution. Every decision NO_TRADE.
