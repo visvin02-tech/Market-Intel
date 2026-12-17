@@ -275,29 +275,31 @@ def forecast_symbol(symbol, raw, action_map, source_hash,
     return output_rows, excluded
 
 
-def date_cluster_bootstrap(rows, draws=4000, block_size=5, seed=20261217):
-    """Score paired loss improvement with a null-centred date-cluster bootstrap.
-
-    The previous implementation used the fraction of uncentred resamples above
-    zero as if it were a two-sided p-value. That is a confidence probability,
-    not a null p-value, and could report an impossible exact zero. The shared
-    tested implementation centres the date-cluster differential under the null
-    and applies the plus-one Monte Carlo correction.
-    """
+def date_cluster_bootstrap(rows, loss_kind="brier", draws=4000, block_size=5, seed=20261217):
+    """Score paired Brier or return-MSE loss improvement by forecast-date cluster."""
     frame = pd.DataFrame(rows)
     if frame.empty:
         return {"status": "INSUFFICIENT_SAMPLE"}
     dates = frame.forecast_origin.map(lambda x: str(x)[:10]).tolist()
-    model_loss = ((frame.actual_return - frame.predicted_return) ** 2).to_numpy(dtype=float)
-    base_loss = ((frame.actual_return - frame.benchmark_predicted_return) ** 2).to_numpy(dtype=float)
+    if loss_kind == "brier":
+        truth = (frame.actual_return.to_numpy(dtype=float) > 0).astype(float)
+        model_loss = (frame.probability_up.to_numpy(dtype=float) - truth) ** 2
+        base_loss = (frame.benchmark_probability_up.to_numpy(dtype=float) - truth) ** 2
+    elif loss_kind == "return_mse":
+        model_loss = ((frame.actual_return - frame.predicted_return) ** 2).to_numpy(dtype=float)
+        base_loss = ((frame.actual_return - frame.benchmark_predicted_return) ** 2).to_numpy(dtype=float)
+    else:
+        raise ValueError("loss_kind must be brier or return_mse")
     result = date_cluster_block_bootstrap_core(
         dates, model_loss, base_loss, block_size=block_size, draws=draws, seed=seed
     )
     if result.get("status") != "SCORED":
         return {"status": result.get("status", "NOT_SCORED"),
-                "date_clusters": result.get("n_date_clusters", 0)}
+                "date_clusters": result.get("n_date_clusters", 0),
+                "loss_kind": loss_kind.upper()}
     return {
         "status": "SCORED",
+        "loss_kind": loss_kind.upper(),
         "date_clusters": result["n_date_clusters"],
         "mean_loss_improvement": result["mean_loss_improvement"],
         "ci95": result["ci95"],
@@ -308,7 +310,6 @@ def date_cluster_bootstrap(rows, draws=4000, block_size=5, seed=20261217):
         "draws": result["draws"],
         "p_value_method": "NULL_CENTRED_DATE_CLUSTER_CIRCULAR_BOOTSTRAP_PLUS_ONE",
     }
-
 
 
 def development_power_plans(development_rows):
