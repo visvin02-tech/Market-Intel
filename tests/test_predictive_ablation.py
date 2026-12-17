@@ -57,15 +57,17 @@ def test_ece_rejects_invalid_probability():
 
 from scripts.run_predictive_ablation_experiments import build_sample_market_features
 
-def test_sample_market_context_is_date_aligned_and_uses_prior_close_returns():
+def test_sample_market_context_is_leave_one_stock_out():
     rows=[]
-    for symbol,scale in (("A",1.0),("B",1.2),("C",0.8)):
-        for day in pd.date_range("2024-01-01",periods=25,freq="B"):
-            close=100.0*scale*(1.001**((day-pd.Timestamp("2024-01-01")).days))
-            rows.append({"symbol":symbol,"date":day,"model_close":close})
-    panel=pd.DataFrame(rows)
-    factors=build_sample_market_features(panel,["A","B","C"])
-    assert len(factors)==25
-    assert factors.sample_market_coverage.iloc[-1] == 3
-    assert factors.sample_market_breadth.iloc[-1] > 0.5
-    assert np.isfinite(factors.sample_market_ret_20.iloc[-1])
+    for day in pd.date_range("2024-01-01",periods=25,freq="B"):
+        step=(day-pd.Timestamp("2024-01-01")).days
+        rows.append({"symbol":"A","date":day,"model_close":100.0*(1.02**step)})
+        rows.append({"symbol":"B","date":day,"model_close":100.0})
+        rows.append({"symbol":"C","date":day,"model_close":100.0})
+    factors=build_sample_market_features(pd.DataFrame(rows),["A","B","C"])
+    a=factors[factors.symbol=="A"].sort_values("date")
+    assert len(a)==25
+    assert a.sample_market_coverage.iloc[-1] == 2
+    assert np.isclose(a.sample_market_ret_1.iloc[-1],0.0)
+    assert np.isclose(a.sample_market_breadth.iloc[-1],0.0)
+    assert np.isfinite(a.sample_market_ret_20.iloc[-1])
