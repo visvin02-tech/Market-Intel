@@ -307,10 +307,13 @@ def main():
             if recomputed_plan.get("required_date_clusters") is not None:
                 for metric in ("required_date_clusters", "development_date_clusters",
                                "family_size", "power"):
-                    if int(recomputed_plan[metric]) != int(recorded_plan.get(metric, -1)) if metric in (
-                            "required_date_clusters", "development_date_clusters", "family_size") else not np.isclose(
-                                float(recomputed_plan[metric]), float(recorded_plan.get(metric, np.nan)),
-                                rtol=1e-8, atol=1e-10):
+                    if metric in ("required_date_clusters", "development_date_clusters", "family_size"):
+                        equal = int(recomputed_plan[metric]) == int(recorded_plan.get(metric, -1))
+                    else:
+                        equal = np.isclose(float(recomputed_plan[metric]),
+                                           float(recorded_plan.get(metric, np.nan)),
+                                           rtol=1e-8, atol=1e-10)
+                    if not equal:
                         errors.append({"error": "POWER_PLAN_RECOMPUTE_MISMATCH",
                                        "key": key, "metric": metric})
                 for metric in ("sigma_loss_difference", "minimum_effect", "design_effect",
