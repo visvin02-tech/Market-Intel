@@ -38,13 +38,13 @@ The join must be backward as-of on available_at. It must never use a later filin
 ## 4. Feature integration sequence
 
 1. Price/volume technical features — current baseline.
-2. Sample-derived market breadth and equal-weight sample-market return — research proxy only, explicitly not an official index.
+2. Sample-derived leave-one-stock-out market breadth, equal-weight sample-market return, dispersion and relative strength — included in the research ablation only; explicitly not an official index or production integration.
 3. Official benchmark/sector index features — only after rights/use validation.
 4. Macro factors from RBI DBIE — release-time and vintage checks first.
 5. Fundamentals from MCA XBRL and exchange/company filings — filing-time joins and restatement handling.
 6. FII/DII, delivery, derivatives and corporate events — only with verifiable source timestamps and usage rights.
 
-## 5. Acceptance and safety gates
+## 5. Current experiment integration\n\nThe current ablation runner compares technical-only features with technical plus a leave-one-stock-out market-context proxy derived from the same deterministic 20-stock sample. Each target stock is excluded from its own proxy to avoid mechanical self-inclusion. It also compares balanced and unweighted logistic models, with and without fold-local Platt calibration, against 50% / expanding-base-rate / momentum probability baselines. This remains a research branch and is not deployed.\n\n## 6. Acceptance and safety gates
 
 - Preserve source revision, file hashes, schema version and retrieval time.
 - Exclude unadjusted corporate-action windows or validate adjusted series independently.
