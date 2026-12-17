@@ -1273,3 +1273,19 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Rights review: TejHQ terms last updated 2026-11-26 allow personal research per provider terms but state no exchange licence; exchange reuse rights remain unconfirmed. HF README notes adjusted prices/symbol history require a free key; no key or authorization requested. All outputs remain PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED.
 - Acceptance: engineering CI PASS; shadow ledger integrity PASS; historical holdout BLOCKED/NOT ACCEPTED; prospective settlements NOT MATURED; predictive edge NOT PROVEN; external human review NOT PERFORMED; all decisions NO_TRADE; $0 spend.
 - Next action: retry keyless source status next run; run/inspect the dedicated historical tournament only under the personal-use boundary; preserve all action exclusions and independent scorecard checks.
+
+
+## 2026-12-17 15:41 IST — hourly model-proof control-loop check
+
+- Status: PARTIAL; no completion percentage claimed.
+- Prospective shadow: latest_run.json still records source trading date 2026-12-16; 60 forecasts, 160 gate audits, 220 events, zero settlements; ledger audit VALID with zero errors. Forecast engine commit remains 5ec59e3fe2bdebb43c0f015242fbcf5c701e5636; model-code SHA-256 ee4264a1408e5ae48f538e8806bc786e3817bd78ff6e6ace808ef1c4a91315f7. Raw market data persistence asserted false; every event NO_TRADE. The official gate abstained/returned input-rejected for some 21/60-session cases; 126/252 remain unsupported by deployed engine.
+- Source status: attempted https://api.tejhq.dev/v1/status via public web retrieval and direct fetch; both unavailable in this run. No trading-date advancement inferred; no trigger written. Corporate-action absence not inferred.
+- Historical tournament: workflow run 50007860255 job 154149738861 completed SUCCESS only because the guarded collection step was skipped. Nine tests passed; MARKETINTEL_NSE_DATA_RIGHTS_APPROVED=false; exact log says no external data collection attempted. Artifact 17094756440 is 816 bytes, SHA-256 98af16acc182f02375a6fd70795e4cb474fda66773489b8bd198fa3d1bc9aa3f; diagnostic-only, not a tournament result.
+- Render: forecast engine service srv-dcai65p7lnhs73bkr7ng remains LIVE at 5ec59e3fe2bdebb43c0f015242fbcf5c701e5636; main app srv-dc7rcbvlk1mc73fk1j1g remains LIVE at 8cb3cd113dd94df99a8ac8cf12649f8c6135974d. No deploy or configuration changes.
+- TejHQ terms reviewed: https://tejhq.dev/data-terms, updated 2026-11-26; personal research only, no exchange licence, raw data not redistributable. All outputs PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED.
+- Independent audit limitation: inspected scripts/independent_shadow_ledger_audit.py; it recomputes event hashes and append-only relationships, not forecast accuracy or external human acceptance.
+- PASS: latest recorded ledger audit; Render live deployment inventory; deterministic tests in run 50007860255 (9 passed).
+- BLOCKED: current source status refresh; historical data collection/holdout due explicitly closed rights gate; statistical superiority; full portfolio economics; external human review.
+- NOT TESTED: fresh independent recomputation of historical metrics, full scorecard/bootstrap/Holm/calibration/cost and portfolio simulation on this run; sector/index tests without verified licensed sources.
+- Next action: retry source status on next hourly run; inspect updated branch head and new workflows; keep rights gate closed and use no restricted dataset; continue prospective observation without rewriting forecasts.
+- Decision: RESEARCH ONLY / NO_TRADE. $0 spend. No merge/deploy/authorization/execution.
