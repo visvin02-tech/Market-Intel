@@ -1178,3 +1178,11 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Shadow ledger remains 220 events (60 forecasts, 160 gate audits), zero settlements, integrity PASS; source trading date remains 2026-12-16. Direct TejHQ status request failed DNS resolution, so no new date was inferred and no trigger was pushed.
 - Main API health HTTP 200; PostgreSQL configured; market data NOT CONNECTED. Live app and forecast engine remain on `8cb3cd113dd94df99a8ac8cf12649f8c6135974d` and `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`, respectively. No deployment or secret changes.
 - Historical scorecard remains exploratory and does not show positive forecast skill. Exchange rights, portfolio economics, sectors/index, holdout, source publication timestamps, symbol/delisting completeness and external review remain open. All decisions NO_TRADE.
+
+
+## 2026-12-17 09:00 IST — rights-gate artifact and current-head smoke correction
+- Public-source tournament workflow `49967262626` completed SUCCESS but correctly produced `BLOCKED_DATA_RIGHTS_REVIEW`; no external collection was attempted. Artifact ID `17076122910`, SHA-256 `dabe3ca52113900a4eb0cb8b0055297ac6a0499addd40f6133dc53a61974d26b`. This is a rights-gate pass, not a historical holdout result.
+- Current-head run `49967262349` (proof tests), `49967262312` (production read-only smoke), `49967262331` (isolated forecast service smoke), `49967262339` (three-barrier checks) all completed SUCCESS at `9aaf0f980619d96a6f2e36e66795fc1811206b87`.
+- One earlier production smoke on an intermediate research commit failed because `/api/forecast-engine/health` returned HTTP 503 after a read timeout. The subsequent current-head production smoke passed; treat the earlier failure as transient, not a code acceptance pass.
+- Corrected historical tournament `49967244466` remains IN_PROGRESS at trigger head `e289f78bdcabb97aae9d576bf472f75e22b1a811`; checkout and dependency installation completed, and the chronological tournament step is still running. Do not count a result until independent audit and artifact publication complete.
+- No change to rights gate, trading permission, production deployment or spend. All decisions NO_TRADE.
