@@ -165,12 +165,26 @@ def expected_calibration_error(probabilities, outcomes, bins=10):
 def score_experiments(rows):
     frame = pd.DataFrame(rows)
     score, pvals = {}, {}
-    for (horizon, variant, benchmark), group in frame.groupby(["horizon","variant","benchmark"], sort=True):
-        truth = (group.actual_return.to_numpy(float) > 0).astype(float)
-        prob = group.probability_up.to_numpy(float)
-        base = group.benchmark_probability_up.to_numpy(float)
-        brier = float(np.mean((prob-truth)**2))
-        base_brier = float(np.mean((base-truth)**2))
+    expected_keys = [
+        (str(h), variant, benchmark)
+        for h in HORIZONS for variant in VARIANTS for benchmark in BENCHMARKS
+    ]
+    for horizon, variant, benchmark in expected_keys:
+        key=f"{horizon}:{variant}:{benchmark}"
+        group=frame[(frame.horizon.astype(str)==horizon)
+                    &(frame.variant==variant)&(frame.benchmark==benchmark)] if not frame.empty else frame
+        if group.empty:
+            score[key]={"status":"NOT_TESTED_NO_ELIGIBLE_FORECASTS",
+                        "horizon":int(horizon),"variant":variant,"benchmark":benchmark,
+                        "observations":0,"date_clusters":0,
+                        "statistical_power":"NOT_ESTABLISHED"}
+            pvals[key]=1.0
+            continue
+        truth=(group.actual_return.to_numpy(float)>0).astype(float)
+        prob=group.probability_up.to_numpy(float)
+        base=group.benchmark_probability_up.to_numpy(float)
+        brier=float(np.mean((prob-truth)**2))
+        base_brier=float(np.mean((base-truth)**2))
         eps=1e-12
         ll=float(-np.mean(truth*np.log(np.clip(prob,eps,1))+(1-truth)*np.log(np.clip(1-prob,eps,1))))
         base_ll=float(-np.mean(truth*np.log(np.clip(base,eps,1))+(1-truth)*np.log(np.clip(1-base,eps,1))))
@@ -178,10 +192,9 @@ def score_experiments(rows):
             group.forecast_origin.map(lambda x:str(x)[:10]).tolist(),
             (prob-truth)**2,(base-truth)**2,block_size=5,draws=4000,seed=20261217
         )
-        key=f"{horizon}:{variant}:{benchmark}"
         pvals[key]=float(boot.get("approx_two_sided_p",1.0)) if boot.get("status")=="SCORED" else 1.0
         score[key]={
-            "horizon":int(horizon),"variant":variant,"benchmark":benchmark,
+            "status":"SCORED","horizon":int(horizon),"variant":variant,"benchmark":benchmark,
             "observations":int(len(group)),"symbols":int(group.symbol.nunique()),
             "date_clusters":int(group.forecast_origin.map(lambda x:str(x)[:10]).nunique()),
             "direction_accuracy":float(np.mean((prob>=.5)==(truth==1))),
@@ -201,14 +214,18 @@ def score_experiments(rows):
     return {
         "status":"EXPLORATORY_ABLATION_NOT_CONFIRMATORY",
         "dataset":"TejHQ Indian markets; private personal research only",
-        "sample_size_stocks":int(frame.symbol.nunique()),
+        "sample_size_stocks":int(frame.symbol.nunique()) if not frame.empty else 0,
         "horizons":list(HORIZONS),"variants":list(VARIANTS),
         "benchmark_groups":list(BENCHMARKS),"predeclared_test_family_size":FAMILY_SIZE,
+        "tested_family_size":len(expected_keys),
         "calibration":"chronological 80/20 training/calibration split within each expanding fold; calibration labels are not used to fit the base classifier",
         "metrics":score,
         "selection_rule":"Use development-only evidence to nominate a candidate; do not select on this already-inspected 2022+ period.",
         "rights":"PERSONAL_USE_ONLY_EXCHANGE_RIGHTS_UNCONFIRMED",
-        "limitations":["No sector/index/macro/fundamental factors in this ablation.","20 stocks are a deterministic random sample of the frozen 50-stock cohort.","No portfolio simulation, execution costs or prospective confirmation.","This sample does not certify predictive superiority or permit live trading."]
+        "limitations":["No sector/index/macro/fundamental factors in this ablation.",
+                       "20 stocks are a deterministic random sample of the frozen 50-stock cohort.",
+                       "No portfolio simulation, execution costs or prospective confirmation.",
+                       "This sample does not certify predictive superiority or permit live trading."]
     }
 
 
