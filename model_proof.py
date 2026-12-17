@@ -103,8 +103,26 @@ def purged_walk_forward_indices(n: int, min_train: int, test_size: int,
     return folds
 
 
-def _metrics(actual: np.ndarray, predicted: np.ndarray, probability: np.ndarray) -> dict:
+def _metrics(actual: np.ndarray, predicted: np.ndarray, probability: np.ndarray,
+             training_naive_mae: np.ndarray | None = None) -> dict:
     up = (actual > 0).astype(float)
+    predicted_up = (predicted > 0).astype(float)
+    tp = float(np.sum((up == 1) & (predicted_up == 1)))
+    tn = float(np.sum((up == 0) & (predicted_up == 0)))
+    fp = float(np.sum((up == 0) & (predicted_up == 1)))
+    fn = float(np.sum((up == 1) & (predicted_up == 0)))
+    sensitivity = tp / (tp + fn) if tp + fn else None
+    specificity = tn / (tn + fp) if tn + fp else None
+    balanced_accuracy = ((sensitivity + specificity) / 2
+                         if sensitivity is not None and specificity is not None else None)
+    mcc_den = np.sqrt((tp+fp)*(tp+fn)*(tn+fp)*(tn+fn))
+    mcc = ((tp*tn-fp*fn)/mcc_den) if mcc_den else None
+    mase = None
+    if training_naive_mae is not None:
+        scale = np.asarray(training_naive_mae, dtype=float)
+        if len(scale) != len(actual) or not np.isfinite(scale).all() or np.any(scale <= 0):
+            raise ValueError("training-only naive MAE scales must be finite, positive and row-aligned")
+        mase = float(np.mean(np.abs(actual-predicted) / scale))
     brier = float(np.mean((probability - up) ** 2))
     eps = 1e-12
     logloss = float(-np.mean(up*np.log(np.clip(probability, eps, 1)) +
@@ -123,7 +141,11 @@ def _metrics(actual: np.ndarray, predicted: np.ndarray, probability: np.ndarray)
     return {
         "mae": float(np.mean(np.abs(actual-predicted))),
         "rmse": float(np.sqrt(np.mean((actual-predicted)**2))),
-        "direction_accuracy_pct": float(np.mean((predicted > 0) == (actual > 0))*100),
+        "direction_accuracy_pct": float(np.mean(predicted_up == up)*100),
+        "balanced_accuracy_pct": (float(balanced_accuracy*100) if balanced_accuracy is not None else None),
+        "mcc": (float(mcc) if mcc is not None else None),
+        "mase": mase,
+        "mase_status": ("SCORED_TRAINING_ONLY_SCALE" if mase is not None else "NOT_TESTED_MISSING_TRAINING_SCALE"),
         "brier": brier, "log_loss": logloss,
         "brier_skill_vs_50pct": float(1-brier/.25),
         "calibration_bins": bins, "ece": ece,
@@ -183,6 +205,10 @@ def evaluate_tournament(rows: Iterable[dict], min_rows: int = 100,
         base_pred = np.asarray([float(r["benchmark_predicted_return"]) for r in group])
         base_prob = np.asarray([float(r["benchmark_probability_up"]) for r in group])
         model_loss, base_loss = (actual-pred)**2, (actual-base_pred)**2
+        scale_values = [r.get("training_naive_mae") for r in group]
+        mase_scale = None
+        if all(v is not None for v in scale_values):
+            mase_scale = np.asarray(scale_values, dtype=float)
         boot = paired_block_bootstrap(model_loss, base_loss)
         forecast_dates = [str(r["forecast_origin"])[:10] for r in group]
         date_boot = date_cluster_block_bootstrap(
@@ -198,8 +224,8 @@ def evaluate_tournament(rows: Iterable[dict], min_rows: int = 100,
         results.append({
             "horizon": horizon, "sector": sector, "model": model,
             "benchmark": benchmark, "status": "SCORED", "n": len(group),
-            "model_metrics": _metrics(actual, pred, prob),
-            "benchmark_metrics": _metrics(actual, base_pred, base_prob),
+            "model_metrics": _metrics(actual, pred, prob, mase_scale),
+            "benchmark_metrics": _metrics(actual, base_pred, base_prob, mase_scale),
             "paired_loss_bootstrap": boot,
             "date_cluster_block_bootstrap": date_boot,
             "diebold_mariano_hac": dm_hac,
