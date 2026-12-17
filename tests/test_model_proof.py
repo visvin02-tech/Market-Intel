@@ -122,6 +122,9 @@ def test_date_cluster_bootstrap_keeps_same_date_observations_together():
     assert result["n_rows"] == 120
     assert result["n_date_clusters"] == 40
     assert result["confidence_interval_above_zero"]
+    assert 0 < result["p_value_one_sided"] < 1
+    assert 0 < result["approx_two_sided_p"] <= 1
+    assert 0 <= result["bootstrap_probability_positive"] <= 1
 
 
 def test_date_cluster_bootstrap_blocks_low_cluster_count():
