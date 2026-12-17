@@ -90,16 +90,42 @@ def _ece(y,p,bins=10):
         m=(p>=edges[i])&(p<(edges[i+1]) if i<bins-1 else p<=edges[i+1])
         if m.any(): err+=m.sum()/len(y)*abs(float(y[m].mean())-float(p[m].mean()))
     return float(err)
+MIN_TEST_ORIGINS = 5
+FEATURE_WARMUP_BARS = 50
+
+def horizon_scaled_design(horizon_bars, requested_test_size, min_train_size, n_splits):
+    """Return a fail-closed design with at least five non-overlapping test origins per fold."""
+    values = (horizon_bars, requested_test_size, min_train_size, n_splits)
+    if any(int(value) <= 0 for value in values):
+        raise ValueError("Horizon, requested test size, minimum training size and split count must be positive.")
+    horizon = int(horizon_bars)
+    effective_test_size = max(int(requested_test_size), MIN_TEST_ORIGINS * horizon)
+    # After the horizon purge and 50-bar feature warm-up, retain at least 200 train rows.
+    effective_min_train_size = max(int(min_train_size), 200 + FEATURE_WARMUP_BARS + horizon)
+    minimum_bars = effective_min_train_size + int(n_splits) * effective_test_size + horizon
+    return {
+        "requested_test_size": int(requested_test_size),
+        "effective_test_size": effective_test_size,
+        "effective_min_train_size": effective_min_train_size,
+        "minimum_bars_required": minimum_bars,
+        "minimum_test_origins_per_fold": MIN_TEST_ORIGINS,
+    }
+
 def evaluate_walk_forward(req):
-    minimum=req.min_train_size+req.n_splits*req.test_size+req.horizon_bars
-    if len(req.bars)<minimum: raise ValueError(f"Need at least {minimum} bars for this walk-forward design.")
+    design = horizon_scaled_design(
+        req.horizon_bars, req.test_size, req.min_train_size, req.n_splits
+    )
+    effective_test_size = design["effective_test_size"]
+    effective_min_train_size = design["effective_min_train_size"]
+    minimum = design["minimum_bars_required"]
+    if len(req.bars)<minimum: raise ValueError(f"Need at least {minimum} bars for this walk-forward design (effective test size {effective_test_size}; minimum {MIN_TEST_ORIGINS} origins per fold).")
     df=_validate_input(req.bars); f=_features(df)
     f,factor_features=_attach_factors(f,req.factor_rows)
     feature_cols=FEATURES+factor_features
     f["forward_return"]=df.close.shift(-req.horizon_bars)/df.close-1; f["target_up"]=(f.forward_return>0).astype(int)
     rows=[]; folds=[]; cost=req.transaction_cost_bps/10000
     for k in range(req.n_splits):
-        start=req.min_train_size+k*req.test_size; end=min(start+req.test_size,len(f)-req.horizon_bars)
+        start=effective_min_train_size+k*effective_test_size; end=min(start+effective_test_size,len(f)-req.horizon_bars)
         train=f.iloc[:start-req.horizon_bars].dropna(subset=feature_cols+["forward_return"])
         test=f.iloc[list(range(start,end,req.horizon_bars))].dropna(subset=feature_cols+["forward_return"])
         if len(train)<200 or train.target_up.nunique()<2 or len(test)<5: raise ValueError(f"Fold {k+1} has insufficient train/test observations or target classes.")
@@ -128,7 +154,7 @@ def evaluate_walk_forward(req):
     passed=all(checks.values())
     return {"status":"EVALUATED","validation_decision":"PASS_RESEARCH_BENCHMARKS" if passed else "FAIL_OR_INCONCLUSIVE","eligible_for_live_trading":False,"data_provenance":"USER_SUPPLIED_NOT_INDEPENDENTLY_AUTHENTICATED","data_source_declared":req.data_source,"factor_features_used":factor_features,"factor_catalog_fields_missing":[x for x in FACTOR_FIELDS if x not in factor_features],"factor_features_used":factor_features,"factor_catalog_fields_missing":[x for x in FACTOR_FIELDS if x not in factor_features],
       "observations":{"bars":len(df),"oos_forecasts":len(rows),"folds":len(folds)},
-      "design":{"method":"expanding_window_walk_forward","horizon_bars":req.horizon_bars,"forecast_step_and_label_gap":req.horizon_bars,"round_trip_cost_bps":req.transaction_cost_bps,"features":feature_cols,"technical_features":FEATURES,"point_in_time_factor_features":factor_features,"classification":"LogisticRegression with fold-local preprocessing","return_regression":"Ridge with fold-local preprocessing","baselines":["expanding positive-rate classifier","zero-return regression","buy-and-hold on identical origins"]},
+      "design":{"method":"expanding_window_walk_forward","horizon_bars":req.horizon_bars,"forecast_step_and_label_gap":req.horizon_bars,"round_trip_cost_bps":req.transaction_cost_bps,**design,"features":feature_cols,"technical_features":FEATURES,"point_in_time_factor_features":factor_features,"classification":"LogisticRegression with fold-local preprocessing","return_regression":"Ridge with fold-local preprocessing","baselines":["expanding positive-rate classifier","zero-return regression","buy-and-hold on identical origins"]},
       "classification_metrics":{"accuracy":float(accuracy_score(y,cls)),"balanced_accuracy":float(balanced_accuracy_score(y,cls)),"precision":float(precision_score(y,cls,zero_division=0)),"recall":float(recall_score(y,cls,zero_division=0)),"f1":float(f1_score(y,cls,zero_division=0)),"roc_auc":auc,"brier":brier,"baseline_brier":bb,"brier_skill":float(1-brier/bb) if bb>0 else None,"log_loss":float(log_loss(y,np.clip(p,1e-6,1-1e-6),labels=[0,1])),"ece_10_bins":_ece(y,p)},
       "return_regression_metrics":{"mae":mae,"rmse":float(np.sqrt(mean_squared_error(a,q))),"r2":float(1-np.sum((a-q)**2)/max(np.sum((a-a.mean())**2),1e-15)),"skill_vs_zero":skill,"zero_baseline_mae":zero,"mean_residual":float(residual.mean()),"residual_lag1_autocorrelation":lag},
       "strategy_diagnostic":{"type":"long_only_thresholded","trades":int(active.sum()),"win_rate_after_cost":float((a[active]>cost).mean()) if active.any() else None,"compounded_strategy_return":sr,"compounded_buy_hold_same_origins":br,"max_drawdown":dd},
