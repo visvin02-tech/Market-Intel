@@ -184,6 +184,14 @@ def evaluate_tournament(rows: Iterable[dict], min_rows: int = 100,
         base_prob = np.asarray([float(r["benchmark_probability_up"]) for r in group])
         model_loss, base_loss = (actual-pred)**2, (actual-base_pred)**2
         boot = paired_block_bootstrap(model_loss, base_loss)
+        forecast_dates = [str(r["forecast_origin"])[:10] for r in group]
+        date_boot = date_cluster_block_bootstrap(
+            forecast_dates, model_loss, base_loss,
+            block_size=max(1, min(5, len(set(forecast_dates)) // 6)),
+            draws=4000,
+        )
+        dm_hac = diebold_mariano_hac(model_loss, base_loss,
+                                     horizon=max(1, int("".join(c for c in horizon if c.isdigit()) or "1")))
         cost = round_trip_cost_bps/10000
         position = np.where(prob >= .55, 1, np.where(prob <= .45, -1, 0))
         net = position*actual - (np.abs(position)*cost)
@@ -193,6 +201,8 @@ def evaluate_tournament(rows: Iterable[dict], min_rows: int = 100,
             "model_metrics": _metrics(actual, pred, prob),
             "benchmark_metrics": _metrics(actual, base_pred, base_prob),
             "paired_loss_bootstrap": boot,
+            "date_cluster_block_bootstrap": date_boot,
+            "diebold_mariano_hac": dm_hac,
             "economic_proxy": {"cost_bps_round_trip": round_trip_cost_bps,
                 "mean_net_return": float(net.mean()),
                 "positive_net_observation_pct": float(np.mean(net > 0)*100),
@@ -202,6 +212,14 @@ def evaluate_tournament(rows: Iterable[dict], min_rows: int = 100,
                 boot.get("status") == "SCORED" and boot["ci95"][0] > 0),
         })
     scored = [r for r in results if r["status"] == "SCORED"]
+    inferential = [(i, r["date_cluster_block_bootstrap"].get("p_value_one_sided"))
+                   for i, r in enumerate(results)
+                   if r["status"] == "SCORED"
+                   and r["date_cluster_block_bootstrap"].get("status") == "SCORED"]
+    if inferential:
+        correction = holm_step_down([p for _, p in inferential])
+        for (idx, _), corrected in zip(inferential, correction):
+            results[idx]["holm_correction"] = corrected
     return {"status": "SCORED" if scored else "INSUFFICIENT_SAMPLE",
             "decision": "RESEARCH_ONLY" if scored else "NOT_PROVEN",
             "groups": results, "scored_groups": len(scored),
