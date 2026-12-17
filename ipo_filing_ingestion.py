@@ -174,7 +174,7 @@ def ingest_discovered_filings():
   except Exception as exc:
    rejected.append({"issuer":row.get("name"),"url":str(url),"reason":getattr(exc,"detail",type(exc).__name__)})
  return {"status":"PARTIAL" if ingested and (skipped or rejected) else "OK" if ingested else "NO_FILINGS_INGESTED",
-  "feed_status":feed.get("status),"discovered":len(records),"ingested":len(ingested),
+  "feed_status":feed.get("status"),"discovered":len(records),"ingested":len(ingested),
   "skipped":len(skipped),"rejected":len(rejected),"ingested_filings":ingested,
   "skipped_filings":skipped,"rejected_filings":rejected,
   "policy":"Only document URLs supplied by the exchange discovery feed are attempted; host allowlisting, PDF validation and manual claim review still apply."}
