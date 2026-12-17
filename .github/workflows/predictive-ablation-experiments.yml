@@ -8,6 +8,7 @@ on:
       - ".github/workflows/predictive-ablation-experiments.yml"
       - "scripts/run_historical_model_proof.py"
       - "model_proof.py"
+      - "tests/test_predictive_ablation.py"
 permissions:
   contents: read
 jobs:
