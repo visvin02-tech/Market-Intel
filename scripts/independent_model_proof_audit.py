@@ -19,16 +19,24 @@ import pandas as pd
 
 
 
-def independent_bootstrap(frame, draws=4000, block_size=5, seed=20261217):
+def independent_bootstrap(frame, loss_kind="brier", draws=4000, block_size=5, seed=20261217):
     """Independent null-centred date-cluster circular bootstrap; no model code imported."""
     dates = frame.forecast_origin.map(lambda x: str(x)[:10]).to_numpy()
-    model_loss = (frame.actual_return.to_numpy(dtype=float)
-                  - frame.predicted_return.to_numpy(dtype=float)) ** 2
-    base_loss = (frame.actual_return.to_numpy(dtype=float)
-                 - frame.benchmark_predicted_return.to_numpy(dtype=float)) ** 2
+    if loss_kind == "brier":
+        truth = (frame.actual_return.to_numpy(dtype=float) > 0).astype(float)
+        model_loss = (frame.probability_up.to_numpy(dtype=float) - truth) ** 2
+        base_loss = (frame.benchmark_probability_up.to_numpy(dtype=float) - truth) ** 2
+    elif loss_kind == "return_mse":
+        model_loss = (frame.actual_return.to_numpy(dtype=float)
+                      - frame.predicted_return.to_numpy(dtype=float)) ** 2
+        base_loss = (frame.actual_return.to_numpy(dtype=float)
+                     - frame.benchmark_predicted_return.to_numpy(dtype=float)) ** 2
+    else:
+        raise ValueError("loss_kind must be brier or return_mse")
     unique = sorted(set(dates))
     if len(unique) < 30:
-        return {"status": "LOW_POWER_NOT_PROVEN", "date_clusters": len(unique)}
+        return {"status": "LOW_POWER_NOT_PROVEN", "date_clusters": len(unique),
+                "loss_kind": loss_kind.upper()}
     date_diff = np.asarray([
         float(np.mean((base_loss - model_loss)[dates == day])) for day in unique
     ], dtype=float)
@@ -48,7 +56,7 @@ def independent_bootstrap(frame, draws=4000, block_size=5, seed=20261217):
     p_one = float((1 + np.sum(samples >= observed)) / (draws + 1))
     p_two = float((1 + np.sum(np.abs(samples) >= abs(observed))) / (draws + 1))
     return {
-        "status": "SCORED", "date_clusters": n,
+        "status": "SCORED", "loss_kind": loss_kind.upper(), "date_clusters": n,
         "mean_loss_improvement": observed,
         "ci95": [float(ci[0]), float(ci[1])],
         "bootstrap_probability_positive": float(np.mean(samples + observed > 0)),
@@ -65,8 +73,9 @@ def independent_power_plan(frame, horizon, benchmark, family_size, alpha, power,
     if group.empty:
         return {"status": "NOT_TESTED_NO_DEVELOPMENT_FORECASTS"}
     group["forecast_date"] = group.forecast_origin.map(lambda x: str(x)[:10])
-    group["model_loss"] = (group.actual_return - group.predicted_return) ** 2
-    group["benchmark_loss"] = (group.actual_return - group.benchmark_predicted_return) ** 2
+    truth = (group.actual_return.to_numpy(dtype=float) > 0).astype(float)
+    group["model_loss"] = (group.probability_up.to_numpy(dtype=float) - truth) ** 2
+    group["benchmark_loss"] = (group.benchmark_probability_up.to_numpy(dtype=float) - truth) ** 2
     group["loss_improvement"] = group.benchmark_loss - group.model_loss
     date = group.groupby("forecast_date", sort=True).agg(
         loss_improvement=("loss_improvement", "mean")
@@ -77,8 +86,8 @@ def independent_power_plan(frame, horizon, benchmark, family_size, alpha, power,
         return {"status": "NOT_TESTED_INSUFFICIENT_DEVELOPMENT_DATE_CLUSTERS",
                 "development_date_clusters": n_dates}
     sigma = float(np.std(values, ddof=1))
-    baseline_mse = float(group.benchmark_loss.mean())
-    minimum_effect = float(mde_relative * baseline_mse)
+    baseline_brier = float(date.benchmark_loss.mean())
+    minimum_effect = float(mde_relative * baseline_brier)
     centered = values - values.mean()
     gamma0 = float(np.dot(centered, centered) / n_dates)
     long_run = gamma0
@@ -102,7 +111,7 @@ def independent_power_plan(frame, horizon, benchmark, family_size, alpha, power,
         "sigma_loss_difference": sigma, "minimum_effect": minimum_effect,
         "alpha": alpha, "per_test_alpha_for_planning": per_test_alpha,
         "power": power, "family_size": family_size, "design_effect": design_effect,
-        "development_date_clusters": n_dates, "benchmark_development_mse": baseline_mse,
+        "development_date_clusters": n_dates, "benchmark_development_brier": baseline_brier,
         "mde_relative_loss": mde_relative,
     }
 
