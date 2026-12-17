@@ -41,16 +41,22 @@ def _connect():
 
 def _save(record):
  payload=record.model_dump(); key=hashlib.sha256((record.issuer.lower()+"|"+record.issue_id+"|"+record.stage+"|"+record.observed_at+"|"+record.source_url).encode()).hexdigest()
- with _connect() as c:
-  c.execute("""CREATE TABLE IF NOT EXISTS ipo_subscription_observations(
-   observation_id TEXT PRIMARY KEY,issuer TEXT NOT NULL,issue_id TEXT NOT NULL,stage TEXT NOT NULL,
-   qib_x DOUBLE PRECISION,nii_x DOUBLE PRECISION,retail_x DOUBLE PRECISION,observed_at TEXT NOT NULL,
-   source_url TEXT NOT NULL,source_record_id TEXT,raw_json TEXT NOT NULL)""")
-  c.execute("""INSERT INTO ipo_subscription_observations
-   (observation_id,issuer,issue_id,stage,qib_x,nii_x,retail_x,observed_at,source_url,source_record_id,raw_json)
-   VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(observation_id) DO NOTHING""",
-   (key,record.issuer,record.issue_id,record.stage,record.qib_x,record.nii_x,record.retail_x,
-    record.observed_at,record.source_url,record.source_record_id,json.dumps(payload)))
+ c=_connect()
+ try:
+  with c:
+   pg=not isinstance(c,sqlite3.Connection)
+   c.execute("""CREATE TABLE IF NOT EXISTS ipo_subscription_observations(
+    observation_id TEXT PRIMARY KEY,issuer TEXT NOT NULL,issue_id TEXT NOT NULL,stage TEXT NOT NULL,
+    qib_x DOUBLE PRECISION,nii_x DOUBLE PRECISION,retail_x DOUBLE PRECISION,observed_at TEXT NOT NULL,
+    source_url TEXT NOT NULL,source_record_id TEXT,raw_json TEXT NOT NULL)""")
+   sql="""INSERT INTO ipo_subscription_observations
+    (observation_id,issuer,issue_id,stage,qib_x,nii_x,retail_x,observed_at,source_url,source_record_id,raw_json)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(observation_id) DO NOTHING"""
+   c.execute(sql.replace("?","%s") if pg else sql,
+    (key,record.issuer,record.issue_id,record.stage,record.qib_x,record.nii_x,record.retail_x,
+     record.observed_at,record.source_url,record.source_record_id,json.dumps(payload)))
+ finally:
+  c.close()
  return key
 
 def _configured_sources():
@@ -109,13 +115,16 @@ def poll_configured():
 
 @router.get("/latest/{issue_id}")
 def latest_subscription(issue_id:str):
- with _connect() as c:
-  c.row_factory=sqlite3.Row if isinstance(c,sqlite3.Connection) else None
-  cur=c.execute("SELECT issuer,issue_id,stage,qib_x,nii_x,retail_x,observed_at,source_url,source_record_id FROM ipo_subscription_observations WHERE issue_id=? ORDER BY observed_at DESC",(issue_id,))
+ c=_connect()
+ try:
+  if isinstance(c,sqlite3.Connection): c.row_factory=sqlite3.Row
+  sql="SELECT issuer,issue_id,stage,qib_x,nii_x,retail_x,observed_at,source_url,source_record_id FROM ipo_subscription_observations WHERE issue_id=? ORDER BY observed_at DESC"
+  cur=c.execute(sql if isinstance(c,sqlite3.Connection) else sql.replace("?","%s"),(issue_id,))
   rows=cur.fetchall()
+ finally:
+  c.close()
  if not rows: return {"status":"NO_OBSERVATIONS","issue_id":issue_id}
- if isinstance(rows[0],dict): values=rows
- else: values=[dict(zip(["issuer","issue_id","stage","qib_x","nii_x","retail_x","observed_at","source_url","source_record_id"],r)) for r in rows]
+ values=[dict(r) for r in rows]
  return {"status":"OBSERVATIONS_AVAILABLE","issue_id":issue_id,"observations":values}
 
 @router.get("/health")
