@@ -1249,3 +1249,15 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - **IN PROGRESS — historical rerun:** Workflow [50001240186](https://github.com/visvin02-tech/Market-Intel/actions/runs/50001240186), latest tournament code commit `88892b507bcd7aa0a261159b23e84f621a840bdd`; result and independent audit not yet available at this logbook entry.
 - **SOURCE/RIGHTS:** TejHQ remains personal-research-only; exchange-level reuse rights are unconfirmed. No raw bars/parquet may be retained in repository or artifacts. No spending, authorization request, merge, deployment, broker execution or live trade.
 - **DECISION:** NO_TRADE. Predictive superiority remains NOT PROVEN pending completed rerun, power sufficiency, independent recomputation and a genuinely untouched confirmatory sample.
+
+
+## 2026-12-17 13:40 IST — hourly control-loop record
+
+- Full evidence: [dated addendum](docs/completion_programme_addenda/2026-12-17-1340-IST-hourly-control-loop.md).
+- PR #155 remains open/unmerged. Research-only historical runner fix committed as `92e1cc4c12176d0f881f38b182fee2ce4ae60932`; it corrects list-vs-DataFrame date-cluster fallback. Fix is NOT YET TESTED.
+- Previous exact-head checks on `88892b507bcd7aa0a261159b23e84f621a840bdd`: model-proof tests, production read-only smoke, isolated forecast smoke, IPO smoke and three-barrier recovery all PASS. Rights-gated 2025-2026 holdout collection was SKIPPED; no holdout data/result.
+- Historical tournament run `50001240186` failed in scorecard build at `group.forecast_origin` because group is a list of dictionaries. Independent audit skipped; no artifact. Corrected code must complete a fresh bounded run before scorecard acceptance.
+- Render services remain LIVE: forecast engine `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`, main app `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`. No deploy or config changes.
+- Shadow latest date remains `2026-12-16`; 220 events, 60 forecasts, 160 gate audits, zero settlements; ledger integrity audit PASS with zero errors and zero reconstruction mismatches. TejHQ status/action feed could not be verified this run; no trigger or settlement, and no inference about corporate-action absence.
+- Historical model superiority remains FAIL / NOT PROVEN; source rights and untouched holdout BLOCKED; full portfolio and sector/index tests NOT TESTED; external human review NOT PERFORMED. Long-horizon outcomes not matured by 28 Dec remain BLOCKED / NOT PROVEN.
+- $0 spend, no authorization request, merge/deploy, restricted data access or execution. Every decision NO_TRADE.
