@@ -83,3 +83,67 @@ These additions improve the statistical test harness but do not make an existing
 The primary scorecard must use a null-centred paired date-cluster circular block bootstrap. Compute the date-level paired loss differential (benchmark squared error minus model squared error), centre it under the null, and resample whole date clusters in circular blocks. Use a plus-one Monte Carlo correction for the one-sided p-value and a separate two-sided absolute-tail probability:
 `p_two_sided = (1 + count(abs(bootstrap_null_mean) >= abs(observed_mean))) / (draws + 1)`.
 Keep the empirical probability that the uncentred bootstrap improvement is positive as a separate descriptive field; it is not a p-value. Never report a zero Monte-Carlo p-value. Apply Holm step-down to the corrected two-sided p-values across all scored groups. Fewer than 30 date clusters remains LOW_POWER_NOT_PROVEN. The independently maintained audit must recompute this calculation without importing `model_proof.py`.
+
+
+## Predictive-superiority power and inference contract — 2026-12-17
+
+A raw forecast-row count is not an inferential sample size. Cross-sectional observations
+for multiple symbols on the same forecast origin are dependent and must be aggregated
+or resampled as one date cluster. The existing 100-row floor is only an ingestion/reporting
+floor; the date-cluster bootstrap's 30-date minimum is only a screening floor, not proof
+of adequate statistical power.
+
+Before opening the untouched evaluation holdout, freeze for each primary comparison:
+- primary horizon, target definition, loss function and direction of superiority;
+- one primary model and the strongest relevant benchmark (zero, expanding training-only
+  mean/base-rate, momentum and investable index/buy-and-hold as applicable);
+- smallest practically meaningful paired loss improvement (delta);
+- standard deviation of paired date-level loss differentials, estimated on development
+  data only;
+- declared family size covering all tried models, horizons, feature sets, sectors and
+  primary outcomes; and
+- power target (default planning target 80%), family-wise alpha (default 5%), and a
+  conservative dependence design effect.
+
+The planning helper uses a two-sided normal approximation with Bonferroni alpha for
+conservative sample-size planning:
+n_dates = ceil(((z_(1-alpha/(2*m)) + z_power) * sigma / delta)^2 * design_effect).
+The returned floor is at least 30 date clusters. This is a planning estimate, not a
+guarantee; dependence, nonstationarity, heteroskedasticity, regime shifts and small
+samples require the final paired date-block bootstrap and sensitivity checks. Power
+inputs must be frozen from pre-holdout development data, never estimated from the
+holdout outcomes.
+
+The primary scorecard's Holm step-down correction uses the two-sided null-centred
+date-cluster bootstrap p-values, as specified above. A superiority flag is true only
+when (a) the date-cluster 95% interval is entirely above zero for benchmark loss minus
+model loss, (b) the Holm-adjusted two-sided p-value is at most 0.05, and (c) observed
+date clusters meet the predeclared power-plan requirement. The one-sided p-value remains
+a directional diagnostic only. The older row-level bootstrap is secondary and cannot
+satisfy the primary acceptance gate.
+
+Probability forecasts must also beat a predeclared expanding training-only empirical
+base-rate probability forecast, not merely a fixed 50% probability. Report Brier skill
+and log-loss skill against both the 50% reference and the training-only base-rate;
+report calibration intercept/slope and reliability with uncertainty. A model that
+improves point-return RMSE but fails probability calibration cannot be described as
+probabilistically superior, and vice versa.
+
+Primary acceptance is horizon-specific. Secondary horizons, sectors, feature ablations,
+model families and metrics belong to the declared multiple-testing family. Report
+MASE only with fold-specific training-only naive scales. Include balanced accuracy and
+MCC with confidence intervals; do not use accuracy alone. Require benchmark pairing
+on identical symbol/origin/target windows and identical eligible rows.
+
+A historical predictive-superiority claim requires a fully untouched chronological
+holdout, a frozen model and parameter set, 100% provenance eligibility, no overlapping
+targets across train/test, verified adjusted total-return labels and action exclusions,
+and reproducible independent recomputation. If the holdout was inspected during model
+selection or feature design, it is development data and a new untouched holdout is
+required. No result from the personal-research TejHQ dataset is product-cleared.
+
+Current research implementation correction: the evaluator now feeds two-sided
+date-cluster bootstrap p-values into Holm and requires a predeclared power plan,
+date-cluster confidence interval above zero and Holm significance before setting
+statistically_supported_loss_improvement. Missing power inputs remain
+NOT_TESTED_MISSING_PREDECLARED_POWER_PLAN and cannot pass the superiority gate.
