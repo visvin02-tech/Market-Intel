@@ -310,14 +310,86 @@ def date_cluster_bootstrap(rows, draws=4000, block_size=5, seed=20261217):
 
 
 
+def development_power_plans(development_rows):
+    """Estimate paired-loss variance and serial dependence using pre-holdout forecasts only."""
+    frame = pd.DataFrame(development_rows)
+    plans = {}
+    for horizon in HORIZONS:
+        for benchmark in ("ZERO_RETURN", "EXPANDING_HISTORICAL_MEAN", "MOMENTUM_20"):
+            key = f"{horizon}:{benchmark}"
+            if frame.empty:
+                group = frame
+            else:
+                group = frame[(frame.horizon.astype(str) == str(horizon))
+                              & (frame.benchmark == benchmark)].copy()
+            if group.empty:
+                plans[key] = {"status": "NOT_TESTED_NO_DEVELOPMENT_FORECASTS"}
+                continue
+            group["forecast_date"] = group.forecast_origin.map(lambda x: str(x)[:10])
+            group["model_loss"] = (group.actual_return - group.predicted_return) ** 2
+            group["benchmark_loss"] = (group.actual_return - group.benchmark_predicted_return) ** 2
+            group["loss_improvement"] = group.benchmark_loss - group.model_loss
+            date = group.groupby("forecast_date", sort=True).agg(
+                loss_improvement=("loss_improvement", "mean")
+            )
+            values = date.loss_improvement.to_numpy(dtype=float)
+            n_dates = len(values)
+            if n_dates < 30:
+                plans[key] = {
+                    "status": "NOT_TESTED_INSUFFICIENT_DEVELOPMENT_DATE_CLUSTERS",
+                    "development_date_clusters": n_dates,
+                    "development_period": [DEVELOPMENT_START, HOLDOUT_START],
+                    "mde_relative_loss": MDE_RELATIVE_LOSS,
+                    "family_size": PRIMARY_FAMILY_SIZE,
+                }
+                continue
+            sigma = float(np.std(values, ddof=1))
+            baseline_mse = float(group.benchmark_loss.mean())
+            minimum_effect = float(MDE_RELATIVE_LOSS * baseline_mse)
+            centered = values - values.mean()
+            gamma0 = float(np.dot(centered, centered) / n_dates)
+            long_run = gamma0
+            lag_max = min(20, max(0, int(horizon)-1), n_dates-1)
+            for lag in range(1, lag_max+1):
+                gamma = float(np.dot(centered[lag:], centered[:-lag]) / n_dates)
+                weight = 1.0 - lag / (lag_max + 1.0)
+                long_run += 2.0 * weight * gamma
+            design_effect = max(1.0, long_run/gamma0) if gamma0 > 0 else 1.0
+            if sigma <= 0 or minimum_effect <= 0:
+                plans[key] = {
+                    "status": "NOT_TESTED_DEGENERATE_DEVELOPMENT_VARIANCE",
+                    "development_date_clusters": n_dates,
+                }
+                continue
+            plan = required_date_clusters(
+                sigma_loss_difference=sigma,
+                minimum_effect=minimum_effect,
+                alpha=FAMILY_ALPHA,
+                power=POWER_TARGET,
+                family_size=PRIMARY_FAMILY_SIZE,
+                design_effect=design_effect,
+            )
+            plans[key] = {
+                **plan,
+                "development_date_clusters": n_dates,
+                "development_period": [DEVELOPMENT_START, HOLDOUT_START],
+                "benchmark_development_mse": baseline_mse,
+                "mde_relative_loss": MDE_RELATIVE_LOSS,
+                "design_effect_estimation": "Newey-West/Bartlett long-run variance ratio, floored at 1",
+            }
+    return plans
+
+
 def holm_adjust(items):
-    valid = [(key, value["approx_two_sided_p"]) for key, value in items.items()
-             if value.get("status") == "SCORED"]
+    """Holm correction across the complete predeclared family; untestable p-values are 1."""
+    valid = [(key, float(value.get("approx_two_sided_p", 1.0))
+              if value.get("status") == "SCORED" else 1.0)
+             for key, value in items.items()]
     ordered = sorted(valid, key=lambda x: x[1])
     m = len(ordered)
     adjusted, running = {}, 0.0
     for rank, (key, p) in enumerate(ordered):
-        value = min(1.0, (m - rank) * p)
+        value = min(1.0, (m-rank) * p)
         running = max(running, value)
         adjusted[key] = running
     return adjusted
