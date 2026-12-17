@@ -4,8 +4,9 @@ Polling is opt-in through explicitly configured official JSON URLs. No guessed
 exchange endpoints or third-party GMP feeds are used. Unrecognised schemas fail closed.
 """
 from __future__ import annotations
-import hashlib,json,os,sqlite3
+import hashlib,json,os,sqlite3,ipaddress,socket
 from datetime import datetime,timezone
+
 from urllib.parse import urlparse
 import requests
 from fastapi import APIRouter,HTTPException
@@ -36,7 +37,8 @@ def _connect():
  url=os.getenv("DATABASE_URL","").strip()
  if url:
   import psycopg
-  return psycopg.connect(url,sslmode="require")
+  from psycopg.rows import dict_row
+  return psycopg.connect(url,sslmode="require",row_factory=dict_row)
  return sqlite3.connect(os.getenv("MARKETINTEL_DB","marketintel_v12.db"))
 
 def _save(record):
@@ -58,6 +60,15 @@ def _save(record):
  finally:
   c.close()
  return key
+
+def _validate_official_url(url):
+ p=urlparse(url); host=(p.hostname or "").lower().rstrip(".")
+ if p.scheme!="https" or not any(host==d or host.endswith("."+d) for d in OFFICIAL_HOSTS):
+  raise ValueError("non-official HTTPS source")
+ try: ips={x[4][0] for x in socket.getaddrinfo(host,443,type=socket.SOCK_STREAM)}
+ except OSError as exc: raise ValueError("source DNS resolution failed") from exc
+ if not ips or any(not ipaddress.ip_address(x).is_global for x in ips): raise ValueError("source resolves to non-public IP")
+ return host
 
 def _configured_sources():
  raw=os.getenv("MARKETINTEL_IPO_SUBSCRIPTION_JSON_URLS","")
@@ -90,13 +101,14 @@ def poll_configured():
   "required_configuration":"MARKETINTEL_IPO_SUBSCRIPTION_JSON_URLS","note":"No exchange subscription endpoint is assumed. Configure only a reviewed public NSE/BSE JSON URL."}
  accepted=[];rejected=[]
  for url in sources:
-  p=urlparse(url);host=(p.hostname or "").lower().rstrip(".")
-  if p.scheme!="https" or not any(host==d or host.endswith("."+d) for d in OFFICIAL_HOSTS):
-   rejected.append({"url":url,"reason":"non-official URL"});continue
+  try: _validate_official_url(url)
+  except ValueError as exc:
+   rejected.append({"url":url,"reason":str(exc)});continue
   try:
    r=requests.get(url,timeout=(4,12),allow_redirects=False,headers={"User-Agent":"MarketIntel-IPO-Subscription/1.0","Accept":"application/json"})
    if r.status_code in {301,302,303,307,308}: raise ValueError("redirect blocked")
    r.raise_for_status()
+   if len(r.content)>4_000_000: raise ValueError("response exceeds 4 MB limit")
    if "json" not in r.headers.get("Content-Type","").lower(): raise ValueError("response is not JSON")
    data=r.json()
    rows=data if isinstance(data,list) else next((data[k] for k in ("data","records","issues","results") if isinstance(data,dict) and isinstance(data.get(k),list)),None)
