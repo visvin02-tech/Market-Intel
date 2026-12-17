@@ -224,6 +224,122 @@ def main():
                                        "horizon": horizon, "benchmark": benchmark,
                                        "metric": metric})
 
+    # Independently recompute the date-cluster bootstrap, full Holm family and
+    # development-only power plan. No import from model_proof.py or forecast engine.
+    bootstrap_recomputed = {}
+    family_keys = [(str(h), b) for h in score.get("horizons_sessions", [])
+                   for b in ("ZERO_RETURN", "EXPANDING_HISTORICAL_MEAN", "MOMENTUM_20")]
+    family_p = []
+    for horizon, benchmark in family_keys:
+        group = rows[(rows.horizon.astype(str) == horizon) & (rows.benchmark == benchmark)]
+        boot = independent_bootstrap(group) if not group.empty else {"status": "NOT_TESTED"}
+        bootstrap_recomputed[f"{horizon}:{benchmark}"] = boot
+        recorded = score.get("model_proof", {}).get(horizon, {}).get(
+            "model_vs_benchmark", {}).get(benchmark)
+        if recorded is not None:
+            recorded_boot = recorded.get("date_cluster_bootstrap", {})
+            if boot.get("status") != recorded_boot.get("status"):
+                errors.append({"error": "DATE_BOOTSTRAP_STATUS_MISMATCH",
+                               "horizon": horizon, "benchmark": benchmark})
+            if boot.get("status") == "SCORED":
+                for metric in ("date_clusters", "mean_loss_improvement",
+                               "bootstrap_probability_positive", "p_value_one_sided",
+                               "approx_two_sided_p", "block_size_dates", "draws"):
+                    left, right = boot.get(metric), recorded_boot.get(metric)
+                    equal = (int(left) == int(right)) if metric in ("date_clusters", "block_size_dates", "draws") else np.isclose(
+                        float(left), float(right), rtol=1e-8, atol=1e-10
+                    )
+                    if not equal:
+                        errors.append({"error": "DATE_BOOTSTRAP_RECOMPUTE_MISMATCH",
+                                       "horizon": horizon, "benchmark": benchmark,
+                                       "metric": metric})
+                if not np.allclose(boot["ci95"], recorded_boot.get("ci95", []),
+                                   rtol=1e-8, atol=1e-10):
+                    errors.append({"error": "DATE_BOOTSTRAP_CI_MISMATCH",
+                                   "horizon": horizon, "benchmark": benchmark})
+        family_p.append(float(boot.get("approx_two_sided_p", 1.0))
+                        if boot.get("status") == "SCORED" else 1.0)
+    adjusted_family = independent_holm(family_p)
+    holm_recomputed = {}
+    for (horizon, benchmark), adjusted in zip(family_keys, adjusted_family):
+        key = f"{horizon}:{benchmark}"
+        holm_recomputed[key] = adjusted
+        recorded = score.get("model_proof", {}).get(horizon, {}).get(
+            "model_vs_benchmark", {}).get(benchmark)
+        if recorded is not None and not np.isclose(
+                float(recorded.get("holm_adjusted_p", np.nan)), adjusted,
+                rtol=1e-8, atol=1e-10):
+            errors.append({"error": "HOLM_RECOMPUTE_MISMATCH",
+                           "horizon": horizon, "benchmark": benchmark})
+
+    dev_path = Path("artifacts/model-proof-cache/development_forecasts.csv")
+    power_recomputed = {}
+    if not dev_path.exists():
+        errors.append({"error": "DEVELOPMENT_FORECAST_CACHE_MISSING_FOR_POWER_AUDIT"})
+    else:
+        dev = pd.read_csv(dev_path)
+        forbidden_dev = sorted({"open", "high", "low", "close", "adj_close", "volume"}.intersection(dev.columns))
+        if forbidden_dev:
+            errors.append({"error": "RAW_MARKET_DATA_IN_DEVELOPMENT_CACHE", "columns": forbidden_dev})
+        if not dev.empty:
+            dev["feature_cutoff_utc"] = pd.to_datetime(dev.feature_cutoff, utc=True, errors="coerce")
+            dev["forecast_origin_utc"] = pd.to_datetime(dev.forecast_origin, utc=True, errors="coerce")
+            dev["target_end_utc"] = pd.to_datetime(dev.target_end, utc=True, errors="coerce")
+            holdout_ts = pd.Timestamp(score["holdout_period_start"], tz="UTC")
+            if (dev.target_end_utc >= holdout_ts).any():
+                errors.append({"error": "DEVELOPMENT_TARGET_REACHES_HOLDOUT"})
+            if not (dev.feature_cutoff_utc <= dev.forecast_origin_utc).all():
+                errors.append({"error": "DEVELOPMENT_FEATURE_CUTOFF_AFTER_ORIGIN"})
+        acceptance = score.get("acceptance", {})
+        family_size = int(acceptance.get("primary_power_family_size", len(family_keys)))
+        alpha = float(acceptance.get("family_alpha", 0.05))
+        power = float(acceptance.get("power_target", 0.80))
+        mde_relative = float(acceptance.get("mde_relative_loss", 0.01))
+        for horizon, benchmark in family_keys:
+            key = f"{horizon}:{benchmark}"
+            recomputed_plan = independent_power_plan(
+                dev, horizon, benchmark, family_size, alpha, power, mde_relative
+            ) if not dev.empty else {"status": "NOT_TESTED_NO_DEVELOPMENT_FORECASTS"}
+            power_recomputed[key] = recomputed_plan
+            recorded_plan = score.get("power_plans_by_horizon_benchmark", {}).get(key, {})
+            if recomputed_plan.get("status") != recorded_plan.get("status"):
+                errors.append({"error": "POWER_PLAN_STATUS_MISMATCH", "key": key})
+            if recomputed_plan.get("required_date_clusters") is not None:
+                for metric in ("required_date_clusters", "development_date_clusters",
+                               "family_size", "power"):
+                    if int(recomputed_plan[metric]) != int(recorded_plan.get(metric, -1)) if metric in (
+                            "required_date_clusters", "development_date_clusters", "family_size") else not np.isclose(
+                                float(recomputed_plan[metric]), float(recorded_plan.get(metric, np.nan)),
+                                rtol=1e-8, atol=1e-10):
+                        errors.append({"error": "POWER_PLAN_RECOMPUTE_MISMATCH",
+                                       "key": key, "metric": metric})
+                for metric in ("sigma_loss_difference", "minimum_effect", "design_effect",
+                               "benchmark_development_mse", "mde_relative_loss"):
+                    if not np.isclose(float(recomputed_plan[metric]),
+                                      float(recorded_plan.get(metric, np.nan)),
+                                      rtol=1e-8, atol=1e-10):
+                        errors.append({"error": "POWER_PLAN_RECOMPUTE_MISMATCH",
+                                       "key": key, "metric": metric})
+            recorded_group = score.get("model_proof", {}).get(horizon, {}).get(
+                "model_vs_benchmark", {}).get(benchmark)
+            if recorded_group is not None:
+                sample_plan = recorded_group.get("sample_power_plan", {})
+                n_obs = int(bootstrap_recomputed[key].get("date_clusters", 0))
+                required_n = recomputed_plan.get("required_date_clusters")
+                expected_power_status = ("PASS" if required_n is not None and n_obs >= required_n
+                                          else ("LOW_POWER_NOT_PROVEN" if required_n is not None
+                                                else recomputed_plan.get("status")))
+                if sample_plan.get("status") != expected_power_status:
+                    errors.append({"error": "OBSERVED_POWER_GATE_MISMATCH", "key": key})
+                expected_supported = bool(
+                    bootstrap_recomputed[key].get("status") == "SCORED"
+                    and bootstrap_recomputed[key].get("ci95", [0])[0] > 0
+                    and expected_power_status == "PASS"
+                    and holm_recomputed[key] <= 0.05
+                )
+                if bool(recorded_group.get("statistically_supported")) != expected_supported:
+                    errors.append({"error": "SUPERIORITY_FLAG_MISMATCH", "key": key})
+
     source_hashes = sorted(set(rows.source_hash.astype(str)))
     if len(source_hashes) != 1:
         errors.append({"error": "SOURCE_HASH_NOT_UNIFORM", "unique_hashes": len(source_hashes)})
@@ -250,6 +366,12 @@ def main():
         "groups_recomputed": sum(len(v) for v in recomputed.values()),
         "source_hash": source_hashes[0] if len(source_hashes) == 1 else None,
         "recomputed_metrics": recomputed,
+        "bootstrap_groups_recomputed": len(bootstrap_recomputed),
+        "holm_tests_recomputed": len(holm_recomputed),
+        "power_plans_recomputed": len(power_recomputed),
+        "recomputed_date_cluster_bootstrap": bootstrap_recomputed,
+        "recomputed_holm_adjusted_p": holm_recomputed,
+        "recomputed_power_plans": power_recomputed,
         "errors": errors,
         "not_a_model_accuracy_certificate": True,
     }
