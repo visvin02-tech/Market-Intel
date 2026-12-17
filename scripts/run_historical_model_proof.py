@@ -30,7 +30,8 @@ sys.path.insert(0, str(ROOT))
 ENGINE_SOURCE = Path(os.getenv("FORECAST_ENGINE_SOURCE", "/tmp/forecast_engine_src"))
 sys.path.insert(0, str(ENGINE_SOURCE))
 import forecast_api
-from model_proof import evaluate_tournament, validate_forecast_ledger
+from model_proof import (date_cluster_block_bootstrap as date_cluster_block_bootstrap_core,
+                        evaluate_tournament, validate_forecast_ledger)
 
 REPO_ID = "tejhq/indian-markets"
 TERMS_URL = "https://tejhq.dev/data-terms"
@@ -264,37 +265,40 @@ def forecast_symbol(symbol, raw, action_map, source_hash):
     return output_rows, excluded
 
 
-def date_cluster_bootstrap(rows, draws=2000, block_size=5, seed=20261216):
+def date_cluster_bootstrap(rows, draws=4000, block_size=5, seed=20261217):
+    """Score paired loss improvement with a null-centred date-cluster bootstrap.
+
+    The previous implementation used the fraction of uncentred resamples above
+    zero as if it were a two-sided p-value. That is a confidence probability,
+    not a null p-value, and could report an impossible exact zero. The shared
+    tested implementation centres the date-cluster differential under the null
+    and applies the plus-one Monte Carlo correction.
+    """
     frame = pd.DataFrame(rows)
     if frame.empty:
         return {"status": "INSUFFICIENT_SAMPLE"}
-    frame["origin_date"] = frame.forecast_origin.map(lambda x: str(x)[:10])
-    frame["model_loss"] = (frame.actual_return - frame.predicted_return) ** 2
-    frame["base_loss"] = (frame.actual_return - frame.benchmark_predicted_return) ** 2
-    by_date = frame.groupby("origin_date").apply(
-        lambda g: float((g.base_loss - g.model_loss).mean()),
-        include_groups=False,
-    ).to_numpy(dtype=float)
-    if len(by_date) < 30:
-        return {"status": "INSUFFICIENT_DATE_CLUSTERS", "date_clusters": int(len(by_date))}
-    rng = np.random.default_rng(seed)
-    n = len(by_date)
-    blocks = int(np.ceil(n / block_size))
-    samples = np.empty(draws, dtype=float)
-    for d in range(draws):
-        starts = rng.integers(0, n, size=blocks)
-        idx = np.concatenate([(s + np.arange(block_size)) % n for s in starts])[:n]
-        samples[d] = float(by_date[idx].mean())
-    lo, hi = np.quantile(samples, [0.025, 0.975])
-    p_positive = float(np.mean(samples > 0))
-    p_two_sided = float(min(1.0, 2 * min(p_positive, 1 - p_positive)))
+    dates = frame.forecast_origin.map(lambda x: str(x)[:10]).tolist()
+    model_loss = ((frame.actual_return - frame.predicted_return) ** 2).to_numpy(dtype=float)
+    base_loss = ((frame.actual_return - frame.benchmark_predicted_return) ** 2).to_numpy(dtype=float)
+    result = date_cluster_block_bootstrap_core(
+        dates, model_loss, base_loss, block_size=block_size, draws=draws, seed=seed
+    )
+    if result.get("status") != "SCORED":
+        return {"status": result.get("status", "NOT_SCORED"),
+                "date_clusters": result.get("n_date_clusters", 0)}
     return {
-        "status": "SCORED", "date_clusters": n,
-        "mean_loss_improvement": float(by_date.mean()),
-        "ci95": [float(lo), float(hi)],
-        "bootstrap_probability_positive": p_positive,
-        "approx_two_sided_p": p_two_sided,
+        "status": "SCORED",
+        "date_clusters": result["n_date_clusters"],
+        "mean_loss_improvement": result["mean_loss_improvement"],
+        "ci95": result["ci95"],
+        "bootstrap_probability_positive": result["bootstrap_probability_positive"],
+        "p_value_one_sided": result["p_value_one_sided"],
+        "approx_two_sided_p": result["approx_two_sided_p"],
+        "block_size_dates": result["block_size_dates"],
+        "draws": result["draws"],
+        "p_value_method": "NULL_CENTRED_DATE_CLUSTER_CIRCULAR_BOOTSTRAP_PLUS_ONE",
     }
+
 
 
 def holm_adjust(items):
