@@ -147,3 +147,49 @@ date-cluster bootstrap p-values into Holm and requires a predeclared power plan,
 date-cluster confidence interval above zero and Holm significance before setting
 statistically_supported_loss_improvement. Missing power inputs remain
 NOT_TESTED_MISSING_PREDECLARED_POWER_PLAN and cannot pass the superiority gate.
+
+
+## Deployed probability-head confirmatory parameterization — 2026-12-17
+
+The primary output of the pinned deployed forecast API is probability_up from the
+LogisticRegression classifier. Therefore the primary historical predictive-superiority
+endpoint is the paired Brier loss differential:
+benchmark Brier loss minus MarketIntel Brier loss, clustered by forecast-origin date.
+Log loss and calibration are secondary proper-scoring/calibration diagnostics.
+The Ridge forward-return regression head is research-only and is not a deployed API
+output; its MAE/RMSE and return-MSE bootstrap are reported separately and cannot alone
+establish superiority of the deployed probability engine.
+
+The primary benchmark family for this research run is six horizons (1, 5, 21, 63, 126,
+252 sessions) crossed with three probability benchmarks (fixed 50% zero-return,
+expanding training-only empirical base rate, and momentum-conditional training-only
+empirical base rate): 18 predeclared comparisons. Holm uses two-sided date-cluster
+Brier bootstrap p-values for all 18; a group without a valid p-value is retained in the
+family with p=1 rather than silently removed.
+
+Current planning parameters: family-wise alpha 0.05, target power 0.80, minimum date
+cluster floor 30, and provisional MDE equal to 1% of the corresponding development
+benchmark Brier loss. Development-only paired Brier-loss variance is estimated from
+2014-01-01 through 2021-12-31 forecasts, with a Newey-West/Bartlett long-run variance
+ratio (lag capped at 20 and floored at one) used as a conservative design effect.
+The sample-size helper uses a two-sided normal approximation and Bonferroni alpha
+for planning; final inference uses the null-centred circular date-block bootstrap and
+Holm step-down correction.
+
+The 2014-2021 power-development forecasts are conditional on the frozen 2022 cohort
+and are used only to estimate nuisance variance and sample size. They are not a
+point-in-time market-wide universe test. The 1% MDE is provisional, selected after
+earlier exploratory review, and is not a valid pre-registration for the already
+inspected 2022+ historical evaluation. The 2022+ evaluation is therefore
+EXPLORATORY_ONLY_PREVIOUSLY_INSPECTED_NOT_UNTOUCHED_CONFIRMATORY. A fresh untouched
+forward holdout with the model frozen before observations is required for a
+confirmatory historical-superiority claim. The complete count of all prior exploratory
+model/feature trials is not known; the 18-test correction covers only this declared
+current comparison family and must not be represented as correcting unknown prior trials.
+
+The historical runner stores development-derived forecasts only in the ephemeral
+model-proof cache for independent audit, then deletes that cache before artifact
+publication. The final artifact contains no raw bars, parquet or development forecast
+rows. The independent audit independently recomputes Brier/date-cluster bootstrap,
+the 18-test Holm family, development power-plan arithmetic, Brier/log-loss skill and
+the secondary return-MSE bootstrap without importing model_proof.py or forecast_api.
