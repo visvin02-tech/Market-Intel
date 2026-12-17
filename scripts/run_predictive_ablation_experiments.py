@@ -140,7 +140,7 @@ def run_symbol(symbol, raw, action_map, source_hash):
                             "source_hash": source_hash, "train_rows": int(len(train)),
                             "fit_rows": int(len(train)*(1-CALIBRATION_FRACTION)),
                             "calibration_rows": int(len(train)-int(len(train)*(1-CALIBRATION_FRACTION))),
-                            "point_in_time_verified": True, "universe_frozen": True,
+                            "point_in_time_verified": False, "point_in_time_assumption": "EOD close treated as available next session 08:30 IST; source row has no publication timestamp", "universe_frozen": True,
                         })
     return rows
 
@@ -223,6 +223,7 @@ def score_experiments(rows):
         "selection_rule":"Use development-only evidence to nominate a candidate; do not select on this already-inspected 2022+ period.",
         "rights":"PERSONAL_USE_ONLY_EXCHANGE_RIGHTS_UNCONFIRMED",
         "limitations":["No sector/index/macro/fundamental factors in this ablation.",
+                       "Daily EOD bars have no per-row publication timestamp; next-session availability is assumed, not independently verified.",
                        "20 stocks are a deterministic random sample of the frozen 50-stock cohort.",
                        "No portfolio simulation, execution costs or prospective confirmation.",
                        "This sample does not certify predictive superiority or permit live trading."]
@@ -246,6 +247,7 @@ def main():
     manifest={"dataset_id":REPO_ID,"dataset_revision":revision,"file_hashes":hashes,
               "sample_symbols":sample,"cohort_date":cohort_date,
               "downloaded_at_utc":datetime.now(timezone.utc).isoformat(),
+              "price_timestamp_precision":"EOD trading date only; next-session 08:30 IST availability is an explicit assumption, not source-authenticated",
               "raw_market_data_persisted_in_artifact":False}
     source_hash=digest_json(manifest)
     rows=[]
