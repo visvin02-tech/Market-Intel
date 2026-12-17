@@ -478,7 +478,7 @@ def build_scorecard(rows, ledger_validation, tournament_evaluation, manifest, co
             test_key = f"{horizon}:{benchmark}"
             tests[test_key] = brier_boot
             plan = power_plans.get(test_key, {"status": "NOT_TESTED_MISSING_POWER_PLAN"})
-            observed_dates = int(boot.get("date_clusters", len(set(
+            observed_dates = int(brier_boot.get("date_clusters", len(set(
                 group.forecast_origin.map(lambda x: str(x)[:10])
             ))))
             power_ok = (plan.get("required_date_clusters") is not None
