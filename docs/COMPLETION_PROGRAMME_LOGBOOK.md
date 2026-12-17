@@ -1169,3 +1169,12 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Important limitation unchanged: run head `d448b4cbd2ca90bcbed64d9bc7735ce2fa9c9676` predates the final date-aggregated DM-HAC correction and latest test assertion; therefore the workflow pass is not exact-head verification of PR #155 head `8ca0df532af4295a4eaf50df12064ffc5db79978`. No final exact-head CI pass is claimed.
 - Historical holdout run `49960989225` completed SUCCESS as a workflow but explicitly skipped external collection with `BLOCKED_DATA_RIGHTS_REVIEW`; no holdout data/result was produced. Artifact `17073659800`, ZIP SHA-256 `b5901551fea420cc9b2858e5c92df24792969f256aa5addd59452638ee8ebe33`.
 - These corrections supplement, and do not overwrite, the preceding 08:07 append-only record.
+
+
+## 2026-12-17 08:55 IST — model-proof and source-rights audit
+- Added detailed append-only addendum: `docs/completion_programme_addenda/2026-12-17-0855-IST-model-proof-and-source-screen.md`. It records the historical artifact and hashes, manual independent recomputation limits, negative historical skill versus zero-return, corrected bootstrap p-value implementation, prospective ledger state, source-rights screening and residual gates.
+- Corrected research code: null-centred date-cluster bootstrap with plus-one two-sided absolute-tail p-values; runner now uses the tested helper; negative-skill regression test added. Current-head tests passed in workflow `49967262349` at `9aaf0f980619d96a6f2e36e66795fc1811206b87`.
+- Corrected historical rerun `49967244466` remains IN_PROGRESS; no result is counted until its final artifact is independently checked.
+- Shadow ledger remains 220 events (60 forecasts, 160 gate audits), zero settlements, integrity PASS; source trading date remains 2026-12-16. Direct TejHQ status request failed DNS resolution, so no new date was inferred and no trigger was pushed.
+- Main API health HTTP 200; PostgreSQL configured; market data NOT CONNECTED. Live app and forecast engine remain on `8cb3cd113dd94df99a8ac8cf12649f8c6135974d` and `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`, respectively. No deployment or secret changes.
+- Historical scorecard remains exploratory and does not show positive forecast skill. Exchange rights, portfolio economics, sectors/index, holdout, source publication timestamps, symbol/delisting completeness and external review remain open. All decisions NO_TRADE.
