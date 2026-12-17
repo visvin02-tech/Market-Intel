@@ -132,6 +132,15 @@ def test_date_cluster_bootstrap_blocks_low_cluster_count():
     result = date_cluster_block_bootstrap(dates, [0.1]*50, [0.2]*50, draws=1000)
     assert result["status"] == "LOW_POWER_NOT_PROVEN"
 
+def test_date_cluster_bootstrap_two_sided_pvalue_handles_negative_skill():
+    dates = [f"2026-02-{i:02d}" for i in range(1, 41) for _ in range(3)]
+    # Model loss exceeds benchmark loss on every observation.
+    result = date_cluster_block_bootstrap(dates, [0.2]*120, [0.1]*120,
+                                          block_size=5, draws=1000)
+    assert result["status"] == "SCORED"
+    assert result["p_value_one_sided"] > 0.5
+    assert 0 < result["approx_two_sided_p"] <= 1
+
 
 def test_diebold_mariano_hac_reports_diagnostic():
     result = diebold_mariano_hac([0.1]*80, [0.2]*80, horizon=5)
