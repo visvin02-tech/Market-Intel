@@ -1,0 +1,42 @@
+import numpy as np
+import pandas as pd
+from scripts.run_predictive_ablation_experiments import (
+    fit_variant_models, calibrated_probability, sample_symbols, VARIANTS
+)
+
+def test_sample_selection_is_deterministic_and_bounded():
+    symbols=[f"S{i:03d}" for i in range(50)]
+    first=sample_symbols(symbols)
+    second=sample_symbols(list(reversed(symbols)))
+    assert first == second
+    assert len(first) == 20
+    assert first == sorted(first)
+
+def test_platt_models_use_calibration_partition_and_return_valid_probabilities():
+    rng=np.random.default_rng(7)
+    n=500
+    x=rng.normal(size=n)
+    y=(x+rng.normal(scale=.8,size=n)>0).astype(int)
+    frame=pd.DataFrame({
+        "x":x,"target_up":y,"forward_return":x*.01,
+    })
+    fitted=fit_variant_models(frame,["x"])
+    assert fitted is not None
+    models,calibrators=fitted
+    assert set(models)=={"LOGIT_BALANCED","LOGIT_UNWEIGHTED"}
+    assert set(calibrators)=={"LOGIT_BALANCED","LOGIT_UNWEIGHTED"}
+    sample=frame[["x"]].iloc[:30]
+    for variant in VARIANTS:
+        key="LOGIT_BALANCED" if variant.endswith("BALANCED") else "LOGIT_UNWEIGHTED"
+        if variant.startswith("PLATT_"):
+            p=calibrated_probability(models[key],calibrators[key],sample)
+        else:
+            p=models[key].predict_proba(sample)[:,list(models[key].classes_).index(1)]
+        assert np.isfinite(p).all()
+        assert ((p>=0)&(p<=1)).all()
+
+def test_insufficient_calibration_partition_fails_closed():
+    frame=pd.DataFrame({"x":np.arange(30,dtype=float),
+                        "target_up":[0,1]*15,
+                        "forward_return":np.arange(30,dtype=float)})
+    assert fit_variant_models(frame,["x"]) is None
