@@ -9,10 +9,114 @@ not an external human or regulatory review.
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
+from statistics import NormalDist
 
 import numpy as np
 import pandas as pd
+
+
+
+
+def independent_bootstrap(frame, draws=4000, block_size=5, seed=20261217):
+    """Independent null-centred date-cluster circular bootstrap; no model code imported."""
+    dates = frame.forecast_origin.map(lambda x: str(x)[:10]).to_numpy()
+    model_loss = (frame.actual_return.to_numpy(dtype=float)
+                  - frame.predicted_return.to_numpy(dtype=float)) ** 2
+    base_loss = (frame.actual_return.to_numpy(dtype=float)
+                 - frame.benchmark_predicted_return.to_numpy(dtype=float)) ** 2
+    unique = sorted(set(dates))
+    if len(unique) < 30:
+        return {"status": "LOW_POWER_NOT_PROVEN", "date_clusters": len(unique)}
+    date_diff = np.asarray([
+        float(np.mean((base_loss - model_loss)[dates == day])) for day in unique
+    ], dtype=float)
+    observed = float(date_diff.mean())
+    centered = date_diff - observed
+    rng = np.random.default_rng(seed)
+    n = len(date_diff)
+    n_blocks = int(np.ceil(n / block_size))
+    samples = np.empty(draws, dtype=float)
+    for j in range(draws):
+        starts = rng.integers(0, n, size=n_blocks)
+        indices = np.concatenate([
+            (start + np.arange(block_size)) % n for start in starts
+        ])[:n]
+        samples[j] = float(centered[indices].mean())
+    ci = np.quantile(samples + observed, [.025, .975])
+    p_one = float((1 + np.sum(samples >= observed)) / (draws + 1))
+    p_two = float((1 + np.sum(np.abs(samples) >= abs(observed))) / (draws + 1))
+    return {
+        "status": "SCORED", "date_clusters": n,
+        "mean_loss_improvement": observed,
+        "ci95": [float(ci[0]), float(ci[1])],
+        "bootstrap_probability_positive": float(np.mean(samples + observed > 0)),
+        "p_value_one_sided": p_one, "approx_two_sided_p": p_two,
+        "block_size_dates": block_size, "draws": draws,
+        "p_value_method": "NULL_CENTRED_DATE_CLUSTER_CIRCULAR_BOOTSTRAP_PLUS_ONE",
+    }
+
+
+def independent_power_plan(frame, horizon, benchmark, family_size, alpha, power, mde_relative):
+    """Recompute planning inputs from ephemeral pre-holdout derived forecasts."""
+    group = frame[(frame.horizon.astype(str) == str(horizon))
+                  & (frame.benchmark == benchmark)].copy()
+    if group.empty:
+        return {"status": "NOT_TESTED_NO_DEVELOPMENT_FORECASTS"}
+    group["forecast_date"] = group.forecast_origin.map(lambda x: str(x)[:10])
+    group["model_loss"] = (group.actual_return - group.predicted_return) ** 2
+    group["benchmark_loss"] = (group.actual_return - group.benchmark_predicted_return) ** 2
+    group["loss_improvement"] = group.benchmark_loss - group.model_loss
+    date = group.groupby("forecast_date", sort=True).agg(
+        loss_improvement=("loss_improvement", "mean")
+    )
+    values = date.loss_improvement.to_numpy(dtype=float)
+    n_dates = len(values)
+    if n_dates < 30:
+        return {"status": "NOT_TESTED_INSUFFICIENT_DEVELOPMENT_DATE_CLUSTERS",
+                "development_date_clusters": n_dates}
+    sigma = float(np.std(values, ddof=1))
+    baseline_mse = float(group.benchmark_loss.mean())
+    minimum_effect = float(mde_relative * baseline_mse)
+    centered = values - values.mean()
+    gamma0 = float(np.dot(centered, centered) / n_dates)
+    long_run = gamma0
+    lag_max = min(20, max(0, int(horizon)-1), n_dates-1)
+    for lag in range(1, lag_max+1):
+        gamma = float(np.dot(centered[lag:], centered[:-lag]) / n_dates)
+        weight = 1.0 - lag / (lag_max + 1.0)
+        long_run += 2.0 * weight * gamma
+    design_effect = max(1.0, long_run/gamma0) if gamma0 > 0 else 1.0
+    if sigma <= 0 or minimum_effect <= 0:
+        return {"status": "NOT_TESTED_DEGENERATE_DEVELOPMENT_VARIANCE",
+                "development_date_clusters": n_dates}
+    per_test_alpha = alpha / family_size
+    z_alpha = NormalDist().inv_cdf(1 - per_test_alpha/2)
+    z_power = NormalDist().inv_cdf(power)
+    required = max(30, int(math.ceil(
+        ((z_alpha + z_power) * sigma / minimum_effect) ** 2 * design_effect
+    )))
+    return {
+        "status": "PLANNING_ONLY", "required_date_clusters": required,
+        "sigma_loss_difference": sigma, "minimum_effect": minimum_effect,
+        "alpha": alpha, "per_test_alpha_for_planning": per_test_alpha,
+        "power": power, "family_size": family_size, "design_effect": design_effect,
+        "development_date_clusters": n_dates, "benchmark_development_mse": baseline_mse,
+        "mde_relative_loss": mde_relative,
+    }
+
+
+def independent_holm(p_values):
+    ordered = sorted(enumerate([float(p) for p in p_values]), key=lambda x: x[1])
+    adjusted = [1.0] * len(p_values)
+    running = 0.0
+    m = len(ordered)
+    for rank, (idx, p_value) in enumerate(ordered):
+        running = max(running, min(1.0, (m-rank) * p_value))
+        adjusted[idx] = running
+    return adjusted
+
 
 
 def main():
