@@ -63,3 +63,16 @@ means NOT PROVEN / NO TRADE.
 
 ## Source-rights gate (added 2026-12-16)
 A dataset is eligible only where the exact source terms explicitly permit the intended automated access, retention, commercial/product context and backtesting/simulation use. Publicly viewable or downloadable is not equivalent to a license for automated collection or simulation. NSE's current Data for Research page limits research data access to academic/non-commercial use and requires a request; its disclaimer limits eligibility to specified research institutions and may require an NDA; its Terms of Use prohibit systematic automated collection and simulation use. Therefore NSE data must remain excluded from this MarketIntel model-proof programme unless separate rights are established. The user's current no-authorization decision means no NSE request or gated access is to be attempted. A legacy artifact containing NSE data is quarantined and is not eligible model evidence.
+
+
+## Statistical acceptance extensions — research branch, 2026-12-17
+
+The evaluator now includes:
+- Date-cluster paired circular block bootstrap: all instruments sharing a forecast date are resampled as one cluster, preserving cross-sectional dependence. Fewer than 30 distinct date clusters is LOW_POWER_NOT_PROVEN.
+- Holm step-down family-wise error correction across scored date-cluster group tests.
+- Diebold-Mariano loss-differential diagnostic with Newey-West HAC variance and horizon-based lag truncation. Treat this as a diagnostic, not the sole acceptance test.
+- Balanced accuracy and Matthews correlation coefficient for directional classification.
+- MASE only when a positive, finite, row-aligned training-only naive MAE scale is supplied. Otherwise MASE is explicitly NOT_TESTED; do not derive the scale from the test outcomes.
+- Existing row-level circular bootstrap is retained as a secondary diagnostic, not a substitute for date clustering.
+
+These additions improve the statistical test harness but do not make an existing historical result pass retroactively. They require rerunning the same frozen data revision and independently recomputing the new metrics. The evaluator still does not establish source rights, exchange licensing, publication timestamps, point-in-time delisted-universe completeness, a genuinely untouched holdout, or full portfolio economics. Those remain separate gates. No data source or threshold may be changed to manufacture a favourable result.
