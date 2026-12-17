@@ -206,13 +206,26 @@ def main():
                     "direction_accuracy": float(np.mean(((prob >= .5).astype(float)) == truth)),
                     "brier": float(np.mean((prob - truth) ** 2)),
                     "benchmark_brier": float(np.mean((base_prob - truth) ** 2)),
+                    "brier_skill_vs_benchmark": float(1.0 - np.mean((prob-truth)**2) / np.mean((base_prob-truth)**2))
+                        if np.mean((base_prob-truth)**2) > 0 else None,
+                    "log_loss": float(-np.mean(truth*np.log(np.clip(prob,1e-12,1)) + (1-truth)*np.log(np.clip(1-prob,1e-12,1)))),
+                    "benchmark_log_loss": float(-np.mean(truth*np.log(np.clip(base_prob,1e-12,1)) + (1-truth)*np.log(np.clip(1-base_prob,1e-12,1)))),
+                    "log_loss_skill_vs_benchmark": float(1.0 - (
+                        -np.mean(truth*np.log(np.clip(prob,1e-12,1)) + (1-truth)*np.log(np.clip(1-prob,1e-12,1)))
+                    ) / (
+                        -np.mean(truth*np.log(np.clip(base_prob,1e-12,1)) + (1-truth)*np.log(np.clip(1-base_prob,1e-12,1)))
+                    )) if (
+                        -np.mean(truth*np.log(np.clip(base_prob,1e-12,1)) + (1-truth)*np.log(np.clip(1-base_prob,1e-12,1)))
+                    ) > 0 else None,
                 }
                 recorded = score["model_proof"].get(horizon, {}).get("model_vs_benchmark", {}).get(benchmark)
                 if not recorded:
                     errors.append({"error": "SCORECARD_GROUP_MISSING", "horizon": horizon, "benchmark": benchmark})
                     continue
                 for metric in ("n", "mae", "rmse", "benchmark_mae", "benchmark_rmse",
-                               "direction_accuracy", "brier", "benchmark_brier"):
+                               "direction_accuracy", "brier", "benchmark_brier",
+                               "brier_skill_vs_benchmark", "log_loss", "benchmark_log_loss",
+                               "log_loss_skill_vs_benchmark"):
                     if metric == "n":
                         equal = int(recorded.get(metric, -1)) == recomputed[horizon][benchmark][metric]
                     else:
