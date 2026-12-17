@@ -395,9 +395,11 @@ def holm_adjust(items):
     return adjusted
 
 
-def build_scorecard(rows, ledger_validation, tournament_evaluation, manifest, cohort_date, symbols, excluded):
+def build_scorecard(rows, ledger_validation, tournament_evaluation, manifest, cohort_date, symbols, excluded, power_plans):
     score = {}
-    tests = {}
+    tests = {f"{h}:{b}": {"status": "NOT_TESTED"}
+             for h in HORIZONS
+             for b in ("ZERO_RETURN", "EXPANDING_HISTORICAL_MEAN", "MOMENTUM_20")}
     for horizon in HORIZONS:
         horizon_rows = [r for r in rows if r["horizon"] == str(horizon)]
         score[str(horizon)] = {
@@ -458,6 +460,19 @@ def build_scorecard(rows, ledger_validation, tournament_evaluation, manifest, co
             result["date_cluster_bootstrap"] = boot
             test_key = f"{horizon}:{benchmark}"
             tests[test_key] = boot
+            plan = power_plans.get(test_key, {"status": "NOT_TESTED_MISSING_POWER_PLAN"})
+            observed_dates = int(boot.get("date_clusters", len(set(
+                group.forecast_origin.map(lambda x: str(x)[:10])
+            ))))
+            power_ok = (plan.get("required_date_clusters") is not None
+                        and observed_dates >= int(plan["required_date_clusters"]))
+            result["sample_power_plan"] = {
+                **plan,
+                "observed_date_clusters": observed_dates,
+                "status": ("PASS" if power_ok else
+                           ("LOW_POWER_NOT_PROVEN" if plan.get("required_date_clusters") is not None
+                            else plan.get("status", "NOT_TESTED"))),
+            }
             score[str(horizon)]["model_vs_benchmark"][benchmark] = result
     adjusted = holm_adjust(tests)
     for horizon in score:
@@ -467,7 +482,8 @@ def build_scorecard(rows, ledger_validation, tournament_evaluation, manifest, co
             result["statistically_supported"] = bool(
                 result["date_cluster_bootstrap"].get("status") == "SCORED"
                 and result["date_cluster_bootstrap"]["ci95"][0] > 0
-                and adjusted.get(key, 1.0) < 0.05
+                and result.get("sample_power_plan", {}).get("status") == "PASS"
+                and adjusted.get(key, 1.0) <= 0.05
             )
     return {
         "status": "EXPLORATORY_NOT_CERTIFIED",
@@ -485,6 +501,8 @@ def build_scorecard(rows, ledger_validation, tournament_evaluation, manifest, co
         "frozen_cohort_symbols": symbols,
         "horizons_sessions": list(HORIZONS),
         "refit_block_sessions": REFIT_BLOCK,
+        "development_period_for_power_planning": [DEVELOPMENT_START, HOLDOUT_START],
+        "power_plans_by_horizon_benchmark": power_plans,
         "cost_sensitivity_bps": list(COST_SENSITIVITY_BPS),
         "mase_definition": "MAE divided by the training-only mean absolute forward return, equivalent to the zero-return naive forecast MAE for the same horizon.",
         "excluded_observations": excluded,
@@ -496,6 +514,11 @@ def build_scorecard(rows, ledger_validation, tournament_evaluation, manifest, co
         "tournament_evaluation": tournament_evaluation,
         "acceptance": {
             "historical_forecast_skill": "REVIEW_REQUIRED",
+            "historical_holdout": "EXPLORATORY_ONLY_PREVIOUSLY_INSPECTED_NOT_UNTOUCHED_CONFIRMATORY",
+            "primary_power_family_size": PRIMARY_FAMILY_SIZE,
+            "power_target": POWER_TARGET,
+            "family_alpha": FAMILY_ALPHA,
+            "mde_relative_loss": MDE_RELATIVE_LOSS,
             "statistical_edge": "PASS_ONLY_IF_ALL_RELEVANT_HORIZONS_SURVIVE_HOLM_AND_BOOTSTRAP",
             "exchange_data_rights": "BLOCKED_FOR_PRODUCT_USE",
             "prospective_shadow": "SEPARATE_LEDGER_STARTED",
@@ -532,22 +555,35 @@ def main():
         "price_adjustment": "adj_close and adj_factor_cumulative; high/low multiplied by cumulative factor; raw volume retained",
     }
     source_hash = digest_json(manifest)
-    all_rows, excluded = [], {}
+    all_rows, development_rows, excluded = [], [], {}
     for symbol in symbols:
         raw = prepared[prepared.symbol.astype(str).eq(symbol)].copy()
         if len(raw) < 1000:
             excluded[symbol] = {"status": "INSUFFICIENT_HISTORY", "bars": len(raw)}
             continue
-        rows, counts = forecast_symbol(symbol, raw, action_map, source_hash)
+        dev_rows, dev_counts = forecast_symbol(
+            symbol, raw, action_map, source_hash,
+            evaluation_start=DEVELOPMENT_START, evaluation_end=HOLDOUT_START,
+        )
+        development_rows.extend(dev_rows)
+        rows, counts = forecast_symbol(
+            symbol, raw, action_map, source_hash,
+            evaluation_start=HOLDOUT_START, evaluation_end=None,
+        )
         all_rows.extend(rows)
-        excluded[symbol] = counts
+        excluded[symbol] = {"holdout": counts, "development_power": dev_counts}
     if not all_rows:
         raise RuntimeError("No eligible out-of-sample forecasts were produced")
     ledger_validation = validate_forecast_ledger(all_rows)
     if ledger_validation["status"] != "VALID":
         raise RuntimeError(f"Forecast ledger failed validation: {ledger_validation['errors'][:10]}")
     evaluator = evaluate_tournament(all_rows, min_rows=100, round_trip_cost_bps=40.0)
-    scorecard = build_scorecard(all_rows, ledger_validation, evaluator, manifest, cohort_date, symbols, excluded)
+    power_plans = development_power_plans(development_rows)
+    pd.DataFrame(development_rows).to_csv(cache / "development_forecasts.csv", index=False)
+    scorecard = build_scorecard(
+        all_rows, ledger_validation, evaluator, manifest, cohort_date, symbols, excluded, power_plans
+    )
+    del development_rows
     scorecard["manifest"] = manifest
     (out / "scorecard.json").write_text(json.dumps(scorecard, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     pd.DataFrame(all_rows).to_csv(out / "derived_forecasts.csv", index=False)
