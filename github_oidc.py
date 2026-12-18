@@ -10,11 +10,12 @@ ISSUER = "https://token.actions.githubusercontent.com"
 AUDIENCE = "marketintel-nse-ingestion"
 REPOSITORY = "visvin02-tech/Market-Intel"
 REPOSITORY_ID = "1480302568"
-MAIN_REF = "refs/heads/main"
-WORKFLOW_REF = f"{REPOSITORY}/.github/workflows/nse-history-backfill.yml@{MAIN_REF}"
+MAIN_REF = "refs/heads/research/authenticated-continuous-ingestion-2026-12-18"
+WORKFLOW_REF = f"{REPOSITORY}/.github/workflows/exchange-ingestion.yml@{MAIN_REF}"
 ALLOWED_EVENTS = {"push", "schedule", "workflow_dispatch"}
 ALLOWED_REQUESTS = {
-    ("POST", "/api/exchange-intelligence/ingest/nse-history"),
+    ("POST", "/api/exchange-intelligence/ingest/run"),
+    ("GET", "/api/exchange-intelligence/health"),
     ("GET", "/api/admin/development-logbook"),
     ("POST", "/api/admin/development-logbook"),
 }
