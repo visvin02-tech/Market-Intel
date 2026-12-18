@@ -1,0 +1,52 @@
+name: MarketIntel walk-forward return regression
+on:
+  push:
+    branches:
+      - research/return-regression-proof-2026-12-18
+    paths:
+      - "scripts/run_return_regression_tournament.py"
+      - "tests/test_return_regression_tournament.py"
+      - ".github/workflows/return-regression-tournament.yml"
+      - "scripts/run_historical_model_proof.py"
+      - "scripts/run_predictive_ablation_experiments.py"
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      FORECAST_ENGINE_COMMIT: 5ec59e3fe2bdebb43c0f015242fbcf5c701e5636
+      FORECAST_ENGINE_SOURCE: /tmp/forecast_engine_src
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      TEJHQ_DATASET_REVISION: 36fc5ca4be05034869dd093ff4b765b3fc15c115
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Fetch pinned deployed feature engine
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$FORECAST_ENGINE_COMMIT"
+          test "$(git rev-parse FETCH_HEAD)" = "$FORECAST_ENGINE_COMMIT"
+          mkdir -p "$FORECAST_ENGINE_SOURCE"
+          git show "$FORECAST_ENGINE_COMMIT:forecast_api.py" > "$FORECAST_ENGINE_SOURCE/forecast_api.py"
+          git show "$FORECAST_ENGINE_COMMIT:forecast_validation.py" > "$FORECAST_ENGINE_SOURCE/forecast_validation.py"
+      - name: Install free research dependencies
+        run: python -m pip install numpy pandas scikit-learn fastapi pydantic huggingface_hub pyarrow scipy pytest
+      - name: Compile and test regression
+        run: |
+          python -m py_compile scripts/run_return_regression_tournament.py tests/test_return_regression_tournament.py
+          PYTHONPATH="$FORECAST_ENGINE_SOURCE:$PWD" pytest -q tests/test_return_regression_tournament.py
+      - name: Run real-data regression tournament
+        run: PYTHONPATH="$FORECAST_ENGINE_SOURCE" python scripts/run_return_regression_tournament.py
+      - name: Publish derived results only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marketintel-return-regression-${{ github.run_id }}
+          path: |
+            artifacts/model-proof-regression/regression_scorecard.json
+            artifacts/model-proof-regression/regression_forecasts.csv
+          if-no-files-found: warn
+          retention-days: 30
