@@ -16,6 +16,13 @@ Readiness: /api/system/readiness
 - Scenario probabilities must be supplied with a dated methodology and evidence references; the engine never fabricates probabilities or guarantees outcomes.
 - Trade preflight enforces fail-closed gates; it does not place orders.
 
+## IPO listing-gain probability validation (18 Dec 2026)
+- The V1 pre-listing endpoint remains an evidence-gated underwriting scorecard, not a statistical probability model.
+- A chronological board-only baseline was tested on 1,515 public historical IPO outcomes (train through 2024; holdout 2025–6 Oct 2026). It failed both actionable open-gain (>5%) and positive-close targets; Brier scores did not beat a training-period global-prior baseline. Accuracy equals the holdout positive rate because every case was classified positive.
+- No per-IPO listing probability is served. Probability inference remains NO-GO until point-in-time subscription, issue structure, valuation, RHP financial, governance, sector/peer and market-regime features are rights-cleared and the walk-forward + untouched holdout calibration gates pass.
+- Reproducible harness: `research/ipo_probability_validation.py`; tests: `tests/test_ipo_probability_validation.py`; full evidence: `research/IPO_LISTING_PROBABILITY_MODEL_2026-12-18.md`.
+- No production route or Render deployment is changed by this research branch.
+
 ## Scenario Decision API
 - GET /api/decision/health
 - POST /api/decision/scenarios (Bearer token required)
