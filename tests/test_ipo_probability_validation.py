@@ -25,6 +25,10 @@ def test_metrics_compare_against_holdout_prevalence_baseline():
     m = metrics(rows, {"Main Board": 0.5}, "open_gain_gt_5pct")
     assert m["n"] == 2
     assert m["brier"] == m["baseline_brier"]
+    assert m["confusion_matrix"] == {"tp": 1, "fp": 1, "tn": 0, "fn": 0}
+    assert m["recall"] == 1.0
+    assert m["specificity"] == 0.0
+    assert m["balanced_accuracy"] == 0.5
 
 
 def test_real_cohort_validation_fails_closed_when_predictors_are_insufficient():
