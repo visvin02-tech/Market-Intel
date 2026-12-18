@@ -37,10 +37,11 @@ Calendar cross-check: Business Standard IPO Tracker, last updated 17 Dec 2026 15
 ### Carlsberg India — strongest disclosed operating profile in the reviewed open cohort, but not a pass
 - FY24–FY26 volume growth reported at 11% CAGR, revenue at 15% CAGR to ₹3,890 crore and EBITDA at ~30% CAGR to ₹710 crore.
 - FY26 revenue per case ₹547 vs United Breweries ₹446; EBITDA per case ₹99 vs ₹39.
-- Risks: Tuborg Strong ~73% of FY26 sales; seven states ~91% of FY26 sales; Alwar brewery consent revocation affected 10.5% of FY26 volumes; raw-material/supplier and state excise exposure.
+- Official RHP: FY26 revenue from operations ₹8,708.79 crore including excise; net revenue after excise ₹3,891.96 crore, EBITDA ₹813.25 crore, PAT ₹534.51 crore. Net-revenue EBITDA margin was 20.90% and PAT margin 13.73%. At ~₹36,720 crore post-issue market cap, the rough FY26 P/E is ~68.7x and market-cap/net-revenue ~9.4x; these are simple screening multiples, not EV multiples.
+- Tuborg Strong was 72.60% of FY26 gross sales (official RHP). Seven-state concentration and Alwar brewery compliance remain risks; the RHP records consent-to-operate revocation and later conditional reopening/compliance steps. It also discloses an exclusive long-term single supplier for cans.
 - Issue is entirely OFS: ₹3,672.8 crore; issuer receives no proceeds.
 - Day 1 subscription was only 0.46x (QIB 0.04x, NII 0.75x, retail 0.58x) on 17 Dec. ET tracker showed 0.8x on 18 Dec; timestamped snapshots differ, so do not blend them.
-- Verdict from this screen: WAIT / NOT VERIFIED. Business quality merits deeper review, but OFS, concentration/regulatory risks, valuation and weak early demand need full RHP/peer work. No listing probability.
+- Verdict from this screen: WAIT / NOT VERIFIED. Business quality and margins are strong, but the ~69x FY26 P/E, 100% OFS, brand/supplier/regulatory concentration and weak early subscription make valuation and demand risk material. No listing probability.
 
 ### Anjali LabTech — high growth, demanding valuation and concentrated risk
 - RHP: revenue ₹223.19 crore FY24, ₹472.50 crore FY25, ₹615.51 crore FY26; PAT ₹90.06 crore, ₹146.79 crore and ₹200.92 crore respectively.
@@ -73,7 +74,7 @@ Calendar cross-check: Business Standard IPO Tracker, last updated 17 Dec 2026 15
 - Verdict: neither passes underwriting. Svatantra needs asset-quality/earnings-quality review; Sillverton needs debt, margin and capex returns review.
 
 ### Ujin Pharma and Hotel Polo Towers
-- Ujin Pharma: ₹293.02 crore issue, ₹181.60 crore fresh and ₹111.42 crore OFS; business is a distributor of solvents, specialty chemicals and pharma raw materials; fresh proceeds include acquisition of associate, debt repayment and general purposes. Need customer/supplier concentration, receivable days, inventory funding, working capital, margins and acquisition valuation. Early demand weak.
+- Ujin Pharma: ₹293.02 crore issue, ₹181.60 crore fresh and ₹111.42 crore OFS. Official RHP reports FY26 revenue ₹2,194.33 crore vs ₹1,628.83 crore FY25; FY26 volume rose 85% to 385,080 MT. But FY26 operating cash flow was negative ₹25.15 crore despite positive PBT, compared with positive OCF ₹36.78 crore in FY25; FY24 OCF was negative ₹42.89 crore. Borrowings were ₹299.36 crore at June 30, 2026. RHP cites working-capital movements as the reason for cash outflows and says Maharashtra/Gujarat account for a predominant portion of revenue. Need customer/supplier concentration, receivable days, inventory funding, working capital, margins and acquisition valuation. No current official subscription snapshot has been reconciled in this screen.
 - Hotel Polo Towers: ₹418 crore issue, ₹250 crore fresh and ₹168 crore OFS; hotel/resort operator in Northeast and North India. ₹125.4 crore anchor allocation to 11 institutions. Need property-level occupancy, ADR/RevPAR, ownership vs lease, seasonality, debt, capex, related parties and operating cash flow. Early public subscription was very weak.
 - Verdict: WAIT / NOT VERIFIED for both.
 
@@ -101,6 +102,8 @@ The companion test deliberately submits no analyst scores and asserts that all 1
 - Anjali LabTech RHP: https://anjalilabtech.com/wp-content/uploads/2026/12/Red-Herring-Prospectus.pdf
 - APPL Containers RHP: https://www.applcontainers.com/documents/investors-downloads/offer-documents/APPL_RHP_09.12.26_with_RFS.pdf
 - Sagar Defence RHP filed at SEBI 16 Dec 2026; the detailed figures above were checked against a secondary RHP summary, not re-extracted independently from the full prospectus in this pass.
+- Official Carlsberg RHP: https://www.sebi.gov.in/sebi_data/attachdocs/dec-2026/1797245667057.pdf
+- Official Ujin Pharma RHP: https://www.sebi.gov.in/sebi_data/attachdocs/dec-2026/1797245465831.pdf
 - Market news sources are used as secondary cross-checks, not substitutes for RHP and audited accounts.
 - Public accessibility does not imply redistribution or automated-ingestion rights. No raw exchange market data was accessed. No GMP used as a model score.
 
