@@ -21,6 +21,10 @@ MAX_BYTES = 20_000_000
 def now_utc():
     return datetime.now(timezone.utc)
 
+def _nse_collection_permitted():
+    """Fail closed unless the operator has explicitly recorded applicable data rights."""
+    return os.getenv("MARKETINTEL_NSE_DATA_RIGHTS_APPROVED", "false").strip().lower() == "true"
+
 def _db():
     url = os.getenv("DATABASE_URL", "").strip()
     if url:
@@ -53,6 +57,10 @@ def _init(c, pg):
       PRIMARY KEY(exchange,event_id))""")
     c.execute("""CREATE INDEX IF NOT EXISTS mi_bars_symbol_date ON mi_exchange_bars(exchange,symbol,trade_date)""")
     c.execute("""CREATE INDEX IF NOT EXISTS mi_evidence_symbol_date ON mi_exchange_evidence(exchange,symbol,published_at)""")
+    c.execute("""CREATE TABLE IF NOT EXISTS mi_ingestion_runs (
+      run_id TEXT PRIMARY KEY, started_at TEXT NOT NULL, finished_at TEXT NOT NULL,
+      status TEXT NOT NULL, result_json TEXT NOT NULL
+    )""")
     c.commit()
 
 def _host_ok(url, exchange):
@@ -240,16 +248,37 @@ def ingest_evidence(batch: EvidenceBatch):
 
 @router.post("/ingest/run")
 def run_ingestion():
-    """Daily job: fetch NSE official EOD bhavcopy and configured BSE/filings feeds."""
-    day = date.today()
-    output = {"started_at": now_utc().isoformat(), "sources": [], "errors": []}
-    try:
-        rows, meta = _nse_bhavcopy(day)
-        meta.update(_upsert_bars(rows))
-        output["sources"].append(meta)
-    except Exception as exc:
-        output["errors"].append({"source": "NSE_BHAVCOPY", "error": str(exc)})
-    # BSE and filing adapters require authorized, normalized JSON URLs; never scrape HTML.
+    """Authenticated incremental job; source rights are checked before any exchange fetch."""
+    started = now_utc().isoformat()
+    run_id = hashlib.sha256(started.encode("utf-8")).hexdigest()[:20]
+    output = {"run_id": run_id, "started_at": started, "sources": [], "errors": [], "mode": "INCREMENTAL_UPSERT"}
+    if not _nse_collection_permitted():
+        output["sources"].append({"source": "NSE_BHAVCOPY", "status": "BLOCKED_SOURCE_RIGHTS",
+                                  "reason": "MARKETINTEL_NSE_DATA_RIGHTS_APPROVED is not true; no NSE request was made."})
+    else:
+        # Exchange holidays/weekends are normal. Walk back a bounded seven-day window
+        # and ingest the latest available EOD session rather than failing on today's date.
+        found = False
+        for offset in range(0, 8):
+            candidate = date.today() - timedelta(days=offset)
+            if candidate.weekday() >= 5:
+                continue
+            try:
+                rows, meta = _nse_bhavcopy(candidate)
+                saved = _upsert_bars(rows)
+                meta.update(saved)
+                meta["trade_date"] = candidate.isoformat()
+                meta["lookback_calendar_days"] = offset
+                output["sources"].append(meta)
+                found = True
+                break
+            except Exception:
+                # Missing archive on a holiday or before EOD publication is expected.
+                continue
+        if not found:
+            output["errors"].append({"source": "NSE_BHAVCOPY", "error": "No available bhavcopy in bounded 7-day lookback."})
+            output["sources"].append({"source": "NSE_BHAVCOPY", "status": "NO_RECENT_SESSION_FOUND"})
+    # Optional feeds are fetched only from explicitly configured, HTTPS allowlisted hosts.
     for env_name, exchange, kind in [
         ("MARKETINTEL_BSE_EOD_JSON_URL", "BSE", "bars"),
         ("MARKETINTEL_NSE_FILINGS_JSON_URL", "NSE", "evidence"),
@@ -257,7 +286,7 @@ def run_ingestion():
     ]:
         url = os.getenv(env_name, "").strip()
         if not url:
-            output["sources"].append({"source": env_name, "status": "NOT_CONFIGURED"})
+            output["sources"].append({"source": env_name, "status": "NOT_CONFIGURED_OPTIONAL"})
             continue
         try:
             raw = json.loads(_fetch(url, exchange, max_bytes=MAX_BYTES))
@@ -273,10 +302,21 @@ def run_ingestion():
                     x["exchange"] = exchange
                 output["sources"].append({"source": env_name, **_ingest_evidence(records)})
         except Exception as exc:
-            output["errors"].append({"source": env_name, "error": str(exc)})
+            output["errors"].append({"source": env_name, "error": type(exc).__name__})
     output["finished_at"] = now_utc().isoformat()
-    output["status"] = "PARTIAL" if output["errors"] or any(x.get("status") == "NOT_CONFIGURED" for x in output["sources"]) else "SUCCESS"
+    blocked = any(x.get("status", "").startswith("BLOCKED") for x in output["sources"])
+    incomplete = bool(output["errors"]) or any(x.get("status") == "NO_RECENT_SESSION_FOUND" for x in output["sources"])
+    output["status"] = "BLOCKED" if blocked and not any("accepted_rows" in x or "inserted" in x for x in output["sources"]) else ("PARTIAL" if incomplete else "SUCCESS")
     output["trade_gate"] = "NO TRADE" if output["status"] != "SUCCESS" else "DATA_INGESTED_REQUIRES_EVIDENCE_VERIFICATION"
+    # Persist an auditable run receipt; never persist credentials or raw response bodies.
+    c, pg = _db()
+    try:
+        _init(c, pg)
+        q = _sql(pg, "INSERT INTO mi_ingestion_runs(run_id,started_at,finished_at,status,result_json) VALUES(?,?,?,?,?) ON CONFLICT(run_id) DO NOTHING")
+        c.execute(q, (run_id, started, output["finished_at"], output["status"], json.dumps(output, sort_keys=True)))
+        c.commit()
+    finally:
+        c.close()
     return output
 
 class NSEHistoryRequest(BaseModel):
@@ -319,7 +359,10 @@ def exchange_health():
         _init(c, pg)
         bars = c.execute("SELECT COUNT(*) AS n FROM mi_exchange_bars").fetchone()["n"]
         ev = c.execute("SELECT COUNT(*) AS n FROM mi_exchange_evidence").fetchone()["n"]
+        latest = c.execute("SELECT run_id,started_at,finished_at,status FROM mi_ingestion_runs ORDER BY finished_at DESC LIMIT 1").fetchone()
         return {"status": "implemented", "bar_rows": bars, "evidence_rows": ev,
+                "latest_ingestion_run": dict(latest) if latest else None,
+                "nse_source_rights_gate": "OPEN" if _nse_collection_permitted() else "CLOSED",
                 "database": "PostgreSQL" if pg else "SQLite_EPHEMERAL_NOT_PRODUCTION_SAFE",
                 "nse_bhavcopy": "official EOD full-bhavcopy connector",
                 "bse_feed": "authorized JSON adapter " + ("configured" if os.getenv("MARKETINTEL_BSE_EOD_JSON_URL") else "NOT_CONFIGURED"),
