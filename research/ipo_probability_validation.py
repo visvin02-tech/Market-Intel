@@ -89,10 +89,18 @@ def run_validation(rows, train_end="2024-12-31", test_start="2025-01-01"):
         priors = fit_board_priors(train, target)
         test_metrics = metrics(test, priors, target)
         train_metrics = metrics(train, fit_board_priors(train, target), target)
+        train_global_rate = (sum(positive(r, target) for r in train) + 1) / (len(train) + 2)
+        test_labels = [positive(r, target) for r in test]
+        test_metrics["train_global_prior_brier"] = (
+            sum((train_global_rate - y) ** 2 for y in test_labels) / len(test_labels)
+            if test_labels else None
+        )
+        test_metrics["train_global_prior_probability"] = train_global_rate
         # A prior-only model is accepted only if it beats the holdout prevalence baseline
         # on Brier and is reasonably calibrated. This is a deliberately conservative gate.
         passed = bool(
             test_metrics["n"] >= 200
+            and test_metrics["brier"] < test_metrics["train_global_prior_brier"]
             and test_metrics["brier"] < test_metrics["baseline_brier"]
             and test_metrics["ece_10_bins"] <= 0.05
         )
