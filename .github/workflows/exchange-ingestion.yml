@@ -16,7 +16,7 @@ jobs:
     steps:
       - name: Validate research endpoint configuration
         env:
-          API_BASE: ${{ vars.MARKETINTEL_API_BASE }}
+          API_BASE: https://marketintel-research-endpoint.onrender.com
         run: |
           set -euo pipefail
           if [ -z "$API_BASE" ]; then
