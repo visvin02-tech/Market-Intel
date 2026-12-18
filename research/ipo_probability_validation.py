@@ -52,7 +52,17 @@ def metrics(rows, probabilities, target: str, bins: int = 10):
         return {"n": 0, "accuracy": None, "brier": None, "log_loss": None, "ece": None}
     ys = [positive(r, target) for r in rows]
     ps = [min(max(probabilities.get(r["board_type"], 0.5), 1e-9), 1 - 1e-9) for r in rows]
-    accuracy = sum((p >= 0.5) == bool(y) for p, y in zip(ps, ys)) / n
+    hard = [int(p >= 0.5) for p in ps]
+    tp = sum(h == 1 and y == 1 for h, y in zip(hard, ys))
+    fp = sum(h == 1 and y == 0 for h, y in zip(hard, ys))
+    tn = sum(h == 0 and y == 0 for h, y in zip(hard, ys))
+    fn = sum(h == 0 and y == 1 for h, y in zip(hard, ys))
+    accuracy = (tp + tn) / n
+    precision = tp / (tp + fp) if tp + fp else None
+    recall = tp / (tp + fn) if tp + fn else None
+    specificity = tn / (tn + fp) if tn + fp else None
+    balanced_accuracy = ((recall or 0) + (specificity or 0)) / 2
+    f1 = (2 * precision * recall / (precision + recall)) if precision is not None and recall is not None and precision + recall else None
     brier = sum((p-y) ** 2 for p, y in zip(ps, ys)) / n
     log_loss = -sum(y * math.log(p) + (1-y) * math.log(1-p) for p, y in zip(ps, ys)) / n
     ece = 0.0
@@ -64,7 +74,11 @@ def metrics(rows, probabilities, target: str, bins: int = 10):
     baseline_brier = sum((prevalence-y) ** 2 for y in ys) / n
     return {
         "n": n, "positive_count": sum(ys), "positive_rate": prevalence,
-        "accuracy_at_0_5": accuracy, "brier": brier, "baseline_brier": baseline_brier,
+        "accuracy_at_0_5": accuracy, "precision": precision, "recall": recall,
+        "specificity": specificity, "balanced_accuracy": balanced_accuracy, "f1": f1,
+        "confusion_matrix": {"tp": tp, "fp": fp, "tn": tn, "fn": fn},
+        "predicted_positive_rate": sum(hard) / n,
+        "brier": brier, "holdout_prevalence_oracle_brier_descriptive_only": baseline_brier,
         "log_loss": log_loss, "ece_10_bins": ece,
     }
 
@@ -96,6 +110,10 @@ def run_validation(rows, train_end="2024-12-31", test_start="2025-01-01"):
             if test_labels else None
         )
         test_metrics["train_global_prior_probability"] = train_global_rate
+        test_metrics["brier_skill_vs_train_prior"] = (
+            1 - test_metrics["brier"] / test_metrics["train_global_prior_brier"]
+            if test_metrics["train_global_prior_brier"] else None
+        )
         # A prior-only model is accepted only if it beats the holdout prevalence baseline
         # on Brier and is reasonably calibrated. This is a deliberately conservative gate.
         passed = bool(
@@ -109,6 +127,7 @@ def run_validation(rows, train_end="2024-12-31", test_start="2025-01-01"):
             "fitted_board_probabilities": priors,
             "calibration_gate": "PASS" if passed else "FAIL",
             "status": "CALIBRATED_BASELINE" if passed else "NOT_CALIBRATED",
+            "interpretation": "Holdout-prevalence Brier is hindsight-only and is not a deployable benchmark; use train_global_prior_brier for the baseline comparison.",
         }
     report["overall_status"] = (
         "BASELINE_VALIDATED" if all(x["calibration_gate"] == "PASS" for x in report["targets"].values())
