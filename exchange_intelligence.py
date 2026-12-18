@@ -268,13 +268,15 @@ def run_ingestion():
                 saved = _upsert_bars(rows)
                 meta.update(saved)
                 meta["trade_date"] = candidate.isoformat()
+                meta["lookback_calendar_days"] = offset
                 output["sources"].append(meta)
                 found = True
                 break
-            except Exception as exc:
-                output["errors"].append({"source": "NSE_BHAVCOPY", "date": candidate.isoformat(),
-                                         "error": type(exc).__name__})
+            except Exception:
+                # Missing archive on a holiday or before EOD publication is expected.
+                continue
         if not found:
+            output["errors"].append({"source": "NSE_BHAVCOPY", "error": "No available bhavcopy in bounded 7-day lookback."})
             output["sources"].append({"source": "NSE_BHAVCOPY", "status": "NO_RECENT_SESSION_FOUND"})
     # Optional feeds are fetched only from explicitly configured, HTTPS allowlisted hosts.
     for env_name, exchange, kind in [
@@ -284,7 +286,7 @@ def run_ingestion():
     ]:
         url = os.getenv(env_name, "").strip()
         if not url:
-            output["sources"].append({"source": env_name, "status": "NOT_CONFIGURED"})
+            output["sources"].append({"source": env_name, "status": "NOT_CONFIGURED_OPTIONAL"})
             continue
         try:
             raw = json.loads(_fetch(url, exchange, max_bytes=MAX_BYTES))
@@ -303,7 +305,7 @@ def run_ingestion():
             output["errors"].append({"source": env_name, "error": type(exc).__name__})
     output["finished_at"] = now_utc().isoformat()
     blocked = any(x.get("status", "").startswith("BLOCKED") for x in output["sources"])
-    incomplete = bool(output["errors"]) or any(x.get("status") in {"NOT_CONFIGURED", "NO_RECENT_SESSION_FOUND"} for x in output["sources"])
+    incomplete = bool(output["errors"]) or any(x.get("status") == "NO_RECENT_SESSION_FOUND" for x in output["sources"])
     output["status"] = "BLOCKED" if blocked and not any("accepted_rows" in x or "inserted" in x for x in output["sources"]) else ("PARTIAL" if incomplete else "SUCCESS")
     output["trade_gate"] = "NO TRADE" if output["status"] != "SUCCESS" else "DATA_INGESTED_REQUIRES_EVIDENCE_VERIFICATION"
     # Persist an auditable run receipt; never persist credentials or raw response bodies.
