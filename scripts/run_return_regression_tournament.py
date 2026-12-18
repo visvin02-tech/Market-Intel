@@ -18,7 +18,7 @@ sys.path.insert(0,str(ENGINE_SOURCE))
 import forecast_api
 from run_historical_model_proof import (REPO_ID,download_dataset,select_frozen_cohort,prepare_prices,
     unadjusted_action_map,action_in_window,ist_stamp,digest_json,REFIT_BLOCK,HOLDOUT_START)
-from run_predictive_ablation_experiments import sample_symbols,build_sample_market_features,MARKET_FIELDS
+from run_predictive_ablation_experiments import sample_symbols,build_sample_market_features,MARKET_FIELDS,non_overlapping_fold_origins
 
 HORIZONS=(1,5,21)
 MODELS=("OLS","RIDGE_1","ELASTIC_NET")
@@ -116,7 +116,7 @@ def run_symbol(symbol, raw, actions, source_hash, market_features):
             train_end=fold_start-h
             if train_end<=0: continue
             train_all=ff.iloc[:train_end]
-            candidates=range(fold_start,min(fold_start+REFIT_BLOCK,last),h)
+            candidates=non_overlapping_fold_origins(fold_start,min(fold_start+REFIT_BLOCK,last),h)
             for fs,features in feature_sets.items():
                 train=train_all.dropna(subset=features+["forward_return"])
                 if len(train)<MIN_TRAIN: continue
