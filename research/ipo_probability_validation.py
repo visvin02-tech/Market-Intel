@@ -114,12 +114,11 @@ def run_validation(rows, train_end="2024-12-31", test_start="2025-01-01"):
             1 - test_metrics["brier"] / test_metrics["train_global_prior_brier"]
             if test_metrics["train_global_prior_brier"] else None
         )
-        # A prior-only model is accepted only if it beats the holdout prevalence baseline
-        # on Brier and is reasonably calibrated. This is a deliberately conservative gate.
+        # The deployable comparator is the training-period global prior.
+        # Holdout prevalence is hindsight-only and is reported for description, never as a gate.
         passed = bool(
             test_metrics["n"] >= 200
             and test_metrics["brier"] < test_metrics["train_global_prior_brier"]
-            and test_metrics["brier"] < test_metrics["holdout_prevalence_oracle_brier_descriptive_only"]
             and test_metrics["ece_10_bins"] <= 0.05
         )
         report["targets"][target] = {
