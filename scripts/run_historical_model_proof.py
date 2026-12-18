@@ -583,6 +583,11 @@ def main():
     manifest = {
         "dataset_id": REPO_ID, "dataset_revision": revision,
         "source_card": CARD_URL, "terms_url": TERMS_URL,
+        "terms_revision_date": "2026-11-26",
+        "data_use_scope": "PERSONAL_RESEARCH_ONLY",
+        "product_cleared": False,
+        "exchange_level_reuse_rights": "UNCONFIRMED",
+        "raw_data_policy": "EPHEMERAL_RUNNER_ONLY_DELETE_BEFORE_ARTIFACT_UPLOAD",
         "file_hashes": hashes,
         "downloaded_at_utc": datetime.now(timezone.utc).isoformat(),
         "raw_market_data_persisted_in_artifact": False,
