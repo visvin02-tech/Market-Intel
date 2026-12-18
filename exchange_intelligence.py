@@ -21,6 +21,10 @@ MAX_BYTES = 20_000_000
 def now_utc():
     return datetime.now(timezone.utc)
 
+def _nse_collection_permitted():
+    """Fail closed unless the operator has explicitly recorded applicable data rights."""
+    return os.getenv("MARKETINTEL_NSE_DATA_RIGHTS_APPROVED", "false").strip().lower() == "true"
+
 def _db():
     url = os.getenv("DATABASE_URL", "").strip()
     if url:
@@ -248,7 +252,7 @@ def run_ingestion():
     started = now_utc().isoformat()
     run_id = hashlib.sha256(started.encode("utf-8")).hexdigest()[:20]
     output = {"run_id": run_id, "started_at": started, "sources": [], "errors": [], "mode": "INCREMENTAL_UPSERT"}
-    if os.getenv("MARKETINTEL_NSE_DATA_RIGHTS_APPROVED", "false").strip().lower() != "true":
+    if not _nse_collection_permitted():
         output["sources"].append({"source": "NSE_BHAVCOPY", "status": "BLOCKED_SOURCE_RIGHTS",
                                   "reason": "MARKETINTEL_NSE_DATA_RIGHTS_APPROVED is not true; no NSE request was made."})
     else:
@@ -356,7 +360,7 @@ def exchange_health():
         latest = c.execute("SELECT run_id,started_at,finished_at,status FROM mi_ingestion_runs ORDER BY finished_at DESC LIMIT 1").fetchone()
         return {"status": "implemented", "bar_rows": bars, "evidence_rows": ev,
                 "latest_ingestion_run": dict(latest) if latest else None,
-                "nse_source_rights_gate": "OPEN" if os.getenv("MARKETINTEL_NSE_DATA_RIGHTS_APPROVED", "false").lower() == "true" else "CLOSED",
+                "nse_source_rights_gate": "OPEN" if _nse_collection_permitted() else "CLOSED",
                 "database": "PostgreSQL" if pg else "SQLite_EPHEMERAL_NOT_PRODUCTION_SAFE",
                 "nse_bhavcopy": "official EOD full-bhavcopy connector",
                 "bse_feed": "authorized JSON adapter " + ("configured" if os.getenv("MARKETINTEL_BSE_EOD_JSON_URL") else "NOT_CONFIGURED"),
