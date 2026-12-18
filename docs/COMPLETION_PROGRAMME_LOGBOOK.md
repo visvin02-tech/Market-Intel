@@ -1673,3 +1673,14 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Latest known ledger: 60 forecasts, 160 gate audits, 220 events, 0 settlements; prior stored audit valid, but no new audit execution.
 - Historical tournament run-41 mechanically reproducible; statistical superiority NOT PROVEN. 252-session candidate remains low-power/adverse (10 OOS, 2 folds, AUC .04, Brier .3791 vs .2788 baseline). Ablations/calibration NOT TESTED; untouched holdout BLOCKED; sectors/index and full portfolio economics NOT TESTED; external human review NOT PERFORMED; long-horizon outcomes NOT MATURED.
 - $0 / PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED / NO_TRADE. No merge, deployment, credentials, rights bypass or live execution.
+
+
+## 2026-12-19 01:40 IST — scheduled surveillance
+- Addendum: [01:40 IST surveillance](addenda/2026-12-19-0140-IST-model-proof-surveillance.md), commit `32ad121511c7f10df9f3c0e337a2d93fc4a900e9`.
+- PR #155 OPEN / UNMERGED; head inspected `e065686b58eabf67e78744ebb60e480b35835812`, base `62c1b52488922173495cfd00c9edd06d38bdc3e2`.
+- Latest available workflow evidence remains 00:49 review: 4/7 passed; three smoke workflows had empty/non-JSON response JSONDecodeError. No new workflow run evidence obtained in this check; no unchanged failed job repeated.
+- Last-known Render commits: app `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`, forecast `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`, research endpoint `1205f3dc69629eb9095812a8f9da2e5f853024ce`; not freshly inspected this run.
+- Shadow latest_run remains 2026-12-16, 60 forecasts, 160 gate audits, 220 events, zero settlements; stored audit valid. Blob SHAs latest_run `9eea92aa4c0399a0b6378390a1f0d852a0ffd668`, ledger `3852cd87733eba6c889f1b343d89709bb49e63f7`; no fresh audit execution.
+- TejHQ status URL attempted but inaccessible; no new trading date, trigger or settlement. TejHQ terms revision 2026-11-26 reconfirmed personal-use restriction, raw redistribution prohibition and no exchange licence. Keyless raw endpoints vs free-key adjusted-price endpoints reconfirmed; no key requested. RBI DBIE rights/vintage not established; no macro ingestion.
+- Statistical superiority NOT PROVEN. 252-session diagnostic adverse/LOW_POWER_NOT_PROVEN (10 OOS, 2 folds, AUC .04, Brier .379142 vs .278839 baseline, balanced accuracy .10, regression MAE .348667 vs zero baseline .291201). Ablations/calibration NOT TESTED; untouched holdout BLOCKED; sector/index and full portfolio economics NOT TESTED; external human review NOT PERFORMED; long horizons NOT MATURED.
+- $0, PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED, no merge/deploy/credentials/rights bypass/trade; NO_TRADE.
