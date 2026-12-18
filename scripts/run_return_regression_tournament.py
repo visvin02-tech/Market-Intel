@@ -7,7 +7,8 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 from sklearn.impute import SimpleImputer
-from sklearn.linear_model import LinearRegression, Ridge, ElasticNet
+from sklearn.linear_model import LinearRegression, Ridge, ElasticNet, Lasso, HuberRegressor
+from sklearn.ensemble import RandomForestRegressor, ExtraTreesRegressor, HistGradientBoostingRegressor
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -21,7 +22,7 @@ from run_historical_model_proof import (REPO_ID,download_dataset,select_frozen_c
 from run_predictive_ablation_experiments import sample_symbols,build_sample_market_features,MARKET_FIELDS,non_overlapping_fold_origins
 
 HORIZONS=(1,5,21)
-MODELS=("OLS","RIDGE_1","ELASTIC_NET")
+MODELS=("OLS","RIDGE_1","LASSO","ELASTIC_NET","HUBER","RANDOM_FOREST","EXTRA_TREES","HIST_GRADIENT_BOOSTING")
 FEATURE_SETS=("TECHNICAL_ONLY","TECHNICAL_PLUS_SAMPLE_MARKET_CONTEXT")
 MIN_TRAIN=625
 ALPHA=1.0
@@ -29,7 +30,15 @@ L1_RATIO=0.25
 
 def fit_regressor(name, train, features):
     estimators={"OLS":LinearRegression(),"RIDGE_1":Ridge(alpha=ALPHA),
-                "ELASTIC_NET":ElasticNet(alpha=0.0005,l1_ratio=L1_RATIO,max_iter=10000,random_state=17)}
+                "LASSO":Lasso(alpha=0.0005,max_iter=10000,random_state=17),
+                "ELASTIC_NET":ElasticNet(alpha=0.0005,l1_ratio=L1_RATIO,max_iter=10000,random_state=17),
+                "HUBER":HuberRegressor(epsilon=1.35,alpha=0.0001,max_iter=500),
+                "RANDOM_FOREST":RandomForestRegressor(n_estimators=120,max_depth=6,min_samples_leaf=10,
+                    max_features=0.8,n_jobs=1,random_state=17),
+                "EXTRA_TREES":ExtraTreesRegressor(n_estimators=120,max_depth=6,min_samples_leaf=10,
+                    max_features=0.8,n_jobs=1,random_state=17),
+                "HIST_GRADIENT_BOOSTING":HistGradientBoostingRegressor(max_iter=100,max_leaf_nodes=15,
+                    l2_regularization=1.0,learning_rate=0.05,random_state=17)}
     if name not in estimators: raise ValueError("unknown regression model")
     pipe=make_pipeline(SimpleImputer(strategy="median"),StandardScaler(),estimators[name])
     pipe.fit(train[features],train.forward_return.astype(float))
@@ -72,8 +81,12 @@ def score_regression_rows(rows):
         results[key]["holm_adjusted_p"]=running
     return {"status":"EXPLORATORY_REGRESSION_NOT_CONFIRMATORY","metrics":results,
       "predeclared_test_family_size":len(keys),"tested_family_size":len(keys),
+      "model_count":len(MODELS),"models_tested":list(MODELS),
       "model_specification":{"OLS":"ordinary least squares","RIDGE_1":f"Ridge alpha={ALPHA}",
-        "ELASTIC_NET":f"ElasticNet alpha=0.0005 l1_ratio={L1_RATIO}"},
+        "LASSO":"Lasso alpha=0.0005","ELASTIC_NET":f"ElasticNet alpha=0.0005 l1_ratio={L1_RATIO}",
+        "HUBER":"Huber robust regression epsilon=1.35","RANDOM_FOREST":"120 trees, max_depth=6, min_samples_leaf=10",
+        "EXTRA_TREES":"120 randomized trees, max_depth=6, min_samples_leaf=10",
+        "HIST_GRADIENT_BOOSTING":"100 iterations, 15 leaves, learning_rate=0.05"},
       "limitations":["2022+ inspected sample is exploratory, not an untouched holdout.",
        "TejHQ is private personal research only; exchange rights unconfirmed.",
        "EOD availability at next-session 08:30 IST is assumed, not source-authenticated.",
