@@ -38,6 +38,14 @@ CALIBRATION_FRACTION = 0.20
 FAMILY_SIZE = len(HORIZONS) * len(FEATURE_SETS) * len(VARIANTS) * len(BENCHMARKS)
 
 
+def non_overlapping_fold_origins(fold_start: int, fold_end: int, horizon: int) -> range:
+    """Return globally horizon-aligned origins so windows cannot overlap across refit folds."""
+    if horizon <= 0 or fold_end < fold_start:
+        raise ValueError("invalid fold bounds or horizon")
+    first = fold_start + ((-fold_start) % horizon)
+    return range(first, fold_end, horizon)
+
+
 def fit_variant_models(train: pd.DataFrame, features: list[str]):
     """Fit raw classifiers on an earlier training slice; fit Platt maps on a later calibration slice."""
     cut = int(len(train) * (1.0 - CALIBRATION_FRACTION))
@@ -131,7 +139,7 @@ def run_symbol(symbol, raw, action_map, source_hash, market_features):
                     fitted_by_set[feature_set]=(train,features,*fitted)
             if not fitted_by_set:
                 continue
-            candidates=range(fold_start,min(fold_start+REFIT_BLOCK,last_valid),horizon)
+            candidates=non_overlapping_fold_origins(fold_start,min(fold_start+REFIT_BLOCK,last_valid),horizon)
             for i in candidates:
                 origin_day=frame.date.iloc[i].date()
                 target_day=frame.date.iloc[i+horizon].date()
