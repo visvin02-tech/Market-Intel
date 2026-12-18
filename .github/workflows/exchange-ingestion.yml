@@ -1,30 +1,81 @@
-name: MarketIntel exchange evidence ingestion
+name: MarketIntel authenticated incremental data collection
 on:
   schedule:
-    - cron: "0 16 * * 1-5"
+    - cron: "0 16 * * 1-5" # 21:30 Asia/Kolkata, weekdays
   workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: marketintel-authenticated-incremental-ingestion
+  cancel-in-progress: false
 jobs:
   ingest:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Validate production configuration
+      - name: Validate authenticated research endpoint configuration
         env:
           API_TOKEN: ${{ secrets.MARKETINTEL_API_TOKEN }}
           API_BASE: ${{ vars.MARKETINTEL_API_BASE }}
         run: |
+          set -euo pipefail
           if [ -z "$API_TOKEN" ]; then
             echo "::error::MARKETINTEL_API_TOKEN repository secret is missing."
             exit 1
           fi
-          BASE="${API_BASE:-https://marketintel-v12-o4qc.onrender.com}"
-          echo "API_BASE=$BASE" >> "$GITHUB_ENV"
-      - name: Run scheduled exchange ingestion
+          if [ -z "$API_BASE" ]; then
+            echo "::error::Set MARKETINTEL_API_BASE to the explicitly approved MarketIntel endpoint. No production endpoint is assumed."
+            exit 1
+          fi
+          python - "$API_BASE" <<'PY'
+          import sys
+          from urllib.parse import urlparse
+          u = urlparse(sys.argv[1])
+          if u.scheme != "https" or not u.netloc or u.username or u.password:
+              raise SystemExit("API base must be an HTTPS URL without embedded credentials.")
+          PY
+          echo "API_BASE=$API_BASE" >> "$GITHUB_ENV"
+      - name: Verify ingestion service health
         env:
           API_TOKEN: ${{ secrets.MARKETINTEL_API_TOKEN }}
         run: |
-          curl --fail-with-body --silent --show-error --max-time 180 \
+          set -euo pipefail
+          curl --fail-with-body --silent --show-error --max-time 30 \
+            "$API_BASE/api/exchange-intelligence/health" \
+            -H "Authorization: Bearer $API_TOKEN" | tee health.json
+      - name: Collect and append latest available EOD session and configured evidence feeds
+        env:
+          API_TOKEN: ${{ secrets.MARKETINTEL_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          curl --fail-with-body --silent --show-error --max-time 240 \
             -X POST "$API_BASE/api/exchange-intelligence/ingest/run" \
             -H "Authorization: Bearer $API_TOKEN" \
             -H "Content-Type: application/json" \
             -d '{}' | tee ingestion-result.json
-          grep -q '"status":"SUCCESS"' ingestion-result.json
+          python - <<'PY'
+          import json, os
+          result = json.load(open("ingestion-result.json", encoding="utf-8"))
+          summary = [
+              "## MarketIntel data collection",
+              f"- Run: `{result.get('run_id', 'not recorded')}`",
+              f"- Status: **{result.get('status', 'UNKNOWN')}**",
+              f"- Started: {result.get('started_at', 'unknown')}",
+              f"- Finished: {result.get('finished_at', 'unknown')}",
+              f"- Trade gate: **{result.get('trade_gate', 'NO TRADE')}**",
+              "",
+              "| Source | Status | Accepted / inserted |",
+              "|---|---|---:|",
+          ]
+          for source in result.get("sources", []):
+              status = source.get("status", "PROCESSED")
+              count = source.get("accepted_rows", source.get("inserted", "—"))
+              summary.append(f"| {source.get('source', 'source')} | {status} | {count} |")
+          if result.get("errors"):
+              summary += ["", "### Collection errors"]
+              summary += [f"- {x.get('source')}: {x.get('error')}" for x in result["errors"]]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write("\n".join(summary) + "\n")
+          if result.get("status") != "SUCCESS":
+              raise SystemExit("Collection did not complete successfully; inspect the run receipt. No success is reported.")
+          PY
