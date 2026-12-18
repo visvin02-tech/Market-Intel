@@ -1661,3 +1661,15 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Main README fetched on main has blob SHA `914e418e68ecc0fff786a033f68dbbd4ed8f18e1`; this is not a commit SHA. Comparison using it as a commit returned 404. Main branch synchronization therefore NOT RESOLVED; no rebase/merge performed.
 - Historical run-41 remains mechanically reproducible but predictive superiority NOT PROVEN. Challenger ablations/calibration NOT TESTED; untouched holdout BLOCKED; sector/index and full portfolio economics NOT TESTED; external human review NOT PERFORMED; long-horizon outcomes NOT MATURED.
 - PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; $0; no deployment/merge/trading; NO_TRADE.
+
+
+## 2026-12-19 00:49 IST — hourly acceptance review
+- Addendum: [2026-12-19 00:49 IST review](addenda/2026-12-19-0049-IST-hourly-acceptance-review.md), commit `2498ddfc77cbbcad35c474add9f44664b60c451e`.
+- PR #155 OPEN / UNMERGED; reviewed head `b6e6b589d1ede5bbe2c0740c8c4504b2c0858c04`; main `62c1b52488922173495cfd00c9edd06d38bdc3e2`. Main/base equal; earlier blob-SHA confusion corrected.
+- Current-head CI: 4/7 succeeded (model-proof, IPO V2, public-source tournament, three-barrier recovery); 3 live smoke workflows failed. Logs show empty/non-JSON HTTP response JSONDecodeError in each, before semantic assertions. Infrastructure/response transport failure suspected, not proven model regression. Do not repeat unchanged runs; fix research smoke parser/diagnostics first.
+- Render live commits unchanged: app `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`; forecast `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; research endpoint `1205f3dc69629eb9095812a8f9da2e5f853024ce`. Research endpoint remains publicly ingressible (`0.0.0.0/0)); security review outstanding, no config change.
+- TejHQ current terms (2026-11-26): personal research only, raw redistribution prohibited, exchange rights unconfirmed. Keyless raw OHLCV/actions/status; free-key adjusted prices/delivery/symbol history; paid tier for expanded index/universe endpoints. No key requested. RBI DBIE downloadable time series but dataset-specific licence/vintage contract not established.
+- TejHQ status endpoint inaccessible on this web attempt; no fresh date, trigger, settlement or inference of no corporate action.
+- Latest known ledger: 60 forecasts, 160 gate audits, 220 events, 0 settlements; prior stored audit valid, but no new audit execution.
+- Historical tournament run-41 mechanically reproducible; statistical superiority NOT PROVEN. 252-session candidate remains low-power/adverse (10 OOS, 2 folds, AUC .04, Brier .3791 vs .2788 baseline). Ablations/calibration NOT TESTED; untouched holdout BLOCKED; sectors/index and full portfolio economics NOT TESTED; external human review NOT PERFORMED; long-horizon outcomes NOT MATURED.
+- $0 / PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED / NO_TRADE. No merge, deployment, credentials, rights bypass or live execution.
