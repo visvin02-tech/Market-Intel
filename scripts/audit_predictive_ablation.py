@@ -53,7 +53,22 @@ missing=sorted(REQUIRED-set(ROWS.columns))
 if missing: ERRORS.append({"error":"MISSING_COLUMNS","columns":missing})
 leaked=sorted(RAW_FIELDS.intersection(ROWS.columns))
 if leaked: ERRORS.append({"error":"RAW_MARKET_FIELDS_IN_ARTIFACT","columns":leaked})
-if ROWS.forecast_id.duplicated().any(): ERRORS.append({"error":"DUPLICATE_FORECAST_IDS"})
+# A model forecast is intentionally repeated once per paired benchmark row.
+# The forecast_id identifies the model prediction, not the benchmark comparison.
+# Validate that repeated IDs preserve every forecast-level field and have
+# distinct, recognized benchmark labels instead of rejecting the paired layout.
+FORECAST_LEVEL_FIELDS = ["symbol", "horizon", "feature_set", "variant",
+                        "forecast_origin", "feature_cutoff", "target_start",
+                        "target_end", "actual_return", "probability_up", "source_hash"]
+for forecast_id, group in ROWS.groupby("forecast_id", dropna=False):
+    if any(group[column].nunique(dropna=False) > 1 for column in FORECAST_LEVEL_FIELDS):
+        ERRORS.append({"error": "FORECAST_ID_COLLISION", "forecast_id": str(forecast_id)})
+        break
+    if group.benchmark.duplicated().any() or not set(group.benchmark.astype(str)).issubset(
+        {"ZERO_50PCT", "EXPANDING_BASE_RATE", "MOMENTUM_20"}
+    ):
+        ERRORS.append({"error": "DUPLICATE_OR_UNKNOWN_BENCHMARK_ROW", "forecast_id": str(forecast_id)})
+        break
 if ROWS.point_in_time_verified.map(lambda x:str(x).lower() in ("true","1")).any():
     ERRORS.append({"error":"UNAUTHENTICATED_EOD_TIMESTAMP_MARKED_VERIFIED"})
 if not ROWS.point_in_time_assumption.astype(str).str.contains("no publication timestamp",case=False).all():
@@ -113,7 +128,10 @@ for key,recorded in SCORE.get("metrics",{}).items():
     if boot.get("status")!=rb.get("status"): ERRORS.append({"error":"BOOTSTRAP_STATUS_MISMATCH","key":key})
     if boot.get("status")=="SCORED":
         for metric in ("date_clusters","mean_loss_improvement","bootstrap_probability_positive","p_value_one_sided","approx_two_sided_p","block_size_dates","draws"):
-            if not np.isclose(float(rb.get(metric,np.nan)),float(boot.get(metric,np.nan)),rtol=1e-8,atol=1e-10):
+            # The scorer serializes the independent core's cluster count as
+            # n_date_clusters; this auditor uses the clearer date_clusters name.
+            recorded_value = rb.get("n_date_clusters", rb.get("date_clusters", np.nan)) if metric == "date_clusters" else rb.get(metric, np.nan)
+            if not np.isclose(float(recorded_value),float(boot.get(metric,np.nan)),rtol=1e-8,atol=1e-10):
                 ERRORS.append({"error":"BOOTSTRAP_MISMATCH","key":key,"metric":metric})
         if not np.allclose(rb.get("ci95",[]),boot.get("ci95",[]),rtol=1e-8,atol=1e-10):
             ERRORS.append({"error":"BOOTSTRAP_CI_MISMATCH","key":key})
