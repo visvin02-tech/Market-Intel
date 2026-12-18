@@ -36,6 +36,18 @@ Board-specific training priors:
 
 The model predicts above 50% for both boards, so it predicts every holdout IPO as positive. Its accuracy therefore equals the holdout positive rate, not a demonstrated edge. Its Brier score is also worse than the deployable training-global-prior comparator for both targets (0.2859 vs 0.2861 for open > +5%; 0.2600 vs 0.2625 for close > 0%). It is slightly worse than the holdout-prevalence comparator as well. The training positive rate also materially overstates the holdout rate. This is direct evidence of regime shift and poor transportability.
 
+## Actual classification error benchmark
+At the 0.50 classification cutoff, both board-specific baseline probabilities are above 0.50. Therefore the model predicts every holdout IPO as positive.
+
+| Target | TP | FP | TN | FN | Precision | Recall | Specificity | Balanced accuracy |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Open > +5% | 282 | 351 | 0 | 0 | 44.55% | 100% | 0% | 50% |
+| Close > 0% | 405 | 228 | 0 | 0 | 63.98% | 100% | 0% | 50% |
+
+Thus the apparent accuracy is not skill: the model has zero ability to identify negative outcomes. The open target generates 351 false positives; the close target generates 228 false positives. F1 is 61.64% and 78.03% respectively, but those figures conceal zero specificity, so balanced accuracy and the confusion matrix are essential.
+
+Benchmark correction: the holdout-prevalence Brier (0.2858 / 0.2600) is a hindsight-only oracle because it uses the future holdout outcome rate. It must not be presented as a deployable comparator. The correct pre-decision benchmark is the training-global prior: 0.2859 for open > +5% and 0.2600 for close > 0%. The board-only model is marginally worse than these training priors (Brier skill approximately -0.066% and -0.969%). The earlier report compared against the hindsight oracle too prominently; this section corrects that interpretation.
+
 ## Conclusive status
 - Outcome dataset acquired: YES (1,515 rows; source-defined universe, not independently re-audited in this run).
 - Chronological holdout executed: YES (633 holdout IPOs).
