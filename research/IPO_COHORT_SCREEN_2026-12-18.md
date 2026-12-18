@@ -114,3 +114,13 @@ The companion test deliberately submits no analyst scores and asserts that all 1
 4. Capture timestamped official subscription category data at consistent cutoffs; never blend snapshots from different times.
 5. Complete seven factor scores with explicit claim-to-source linkage and independent review.
 6. Only after a lawful, point-in-time historical IPO dataset and chronological calibration pass can listing probabilities be evaluated. Until then, no probability or APPLY recommendation.
+
+
+## Addendum — 18 December 2026, 10:12 IST
+
+- Added tests/test_ipo_live_cohort_20261218.py to exercise all 16 candidates against the existing V1 pre-listing intake with analyst scores deliberately omitted. This is a fail-closed intake test only; it does not supply or imply actual company scores.
+- IPO Intelligence V2 CI run 50226627379 passed on code commit 621b0732554e5de33b15219f980af9451ace6ebd. The run compiled the IPO modules and completed 48 tests: 48 passed, 0 failed, 2 FastAPI deprecation warnings.
+- The first cohort test attempt exposed a test-fixture issue for Maharaja Polyfab: the engine schema requires a positive lot size, so the placeholder size of one must not be interpreted as a real capital pass. The assertion was corrected to leave lot eligibility NOT TESTABLE when the actual lot size is unknown. The rerun passed.
+- IPO pre-listing live route smoke run 50226602632 also passed. This verifies route contract/smoke behaviour, not listing-gain prediction or underwriting accuracy.
+- Current branch head after the screen update: 9ef81cf8c8b0917356ae848df709590c0edc6bb6 (screen update); test code commit: 621b0732554e5de33b15219f980af9451ace6ebd.
+- Acceptance remains: intake-gate engineering PASS; actual seven-factor underwriting NOT TESTED/INCOMPLETE for the cohort; calibrated listing-return prediction NOT PROVEN; every issue NO APPLY / NO_TRADE.
