@@ -1613,3 +1613,14 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - TejHQ docs fresh review: terms revision 2026-11-26; docs crawled 2026-12-18; keyless status/OHLCV/snapshot/actions; adjusted prices and symbol history require free key; parquet trails by over one month; broader index/universe endpoints are paid. No key requested. Rights remain PERSONAL_RESEARCH_ONLY; exchange-level rights unconfirmed.
 - Render deploys inspected: research endpoint `1205f3dc69629eb9095812a8f9da2e5f853024ce`; forecast engine `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; main app `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`. No mutation. Public ingress review remains open.
 - Acceptance: exact-head CI PASS; rights gate PASS / data collection SKIPPED; historical execution/audit PASS but superiority NOT PROVEN; challenger ablation NOT TESTED; shadow freshness BLOCKED; sector/index and portfolio economics NOT TESTED; external human review NOT PERFORMED; long horizons NOT MATURED. $0, no authorization request, no merge/deploy/trade; NO_TRADE.
+
+
+## 2026-12-18 20:39 IST — scheduled evidence review
+- Addendum commit: `7a773ce73ecf36e66609ac61def0aff89579e91e`; [dated evidence review](addenda/2026-12-18-2039-IST-scheduled-model-proof-review.md).
+- PR #155 remains open/unmerged; exact head `66a76ffd5009cf5febded2adaaeb9870e3090c09`; base/main `62c1b52488922173495cfd00c9edd06d38bdc3e2`.
+- Seven exact-head workflows passed: 50313334732, 50313335190, 50313334870, 50313334822, 50313334817, 50313335290, 50313334722. These are CI/route checks only.
+- Public-source workflow 50313334822 job 155197250361 passed its tests and rights gate, but EOD holdout collection step was SKIPPED because MARKETINTEL_NSE_DATA_RIGHTS_APPROVED=false. Status artifact 17234776427 SHA-256 `a634ba9f5de300fac519caa7103a23d074711ada97ba7677cbfeaf88285fc9b5`; no new market sample or holdout result.
+- Shadow latest_run remains 2026-12-16: 60 forecasts, 160 gate audits, 0 settlements, 220 events, prior ledger status VALID. Current TejHQ status endpoint retrieval inaccessible; no newer trading date verified and no trigger/settlement written.
+- Fresh TejHQ terms/docs review: personal research only; no exchange licence; adjusted endpoint requires a free key whereas raw OHLCV/actions/status are keyless; parquet trails API. No key requested, no new data acquired. Sources: https://tejhq.dev/data-terms (revision 2026-11-26), https://tejhq.dev/docs, https://tejhq.dev/keys, https://huggingface.co/datasets/tejhq/indian-markets/blob/main/README.md.
+- Statistical superiority NOT PROVEN; candidate ablations/calibration NOT evidenced as executed; long-horizon prospective outcomes NOT MATURED; full portfolio economics and external human review NOT TESTED / NOT PERFORMED.
+- All outputs PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; $0; no merge/deploy/authorization request/trade; NO_TRADE.
