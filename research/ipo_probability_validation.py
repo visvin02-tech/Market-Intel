@@ -119,7 +119,7 @@ def run_validation(rows, train_end="2024-12-31", test_start="2025-01-01"):
         passed = bool(
             test_metrics["n"] >= 200
             and test_metrics["brier"] < test_metrics["train_global_prior_brier"]
-            and test_metrics["brier"] < test_metrics["baseline_brier"]
+            and test_metrics["brier"] < test_metrics["holdout_prevalence_oracle_brier_descriptive_only"]
             and test_metrics["ece_10_bins"] <= 0.05
         )
         report["targets"][target] = {
