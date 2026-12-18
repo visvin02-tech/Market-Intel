@@ -25,16 +25,16 @@ Classification cutoff: p >= 0.50.
 Metrics: accuracy, Brier score, log loss and 10-bin expected calibration error (ECE). Brier is compared with a constant holdout-prevalence baseline. This baseline is not deployable unless it beats that benchmark and meets ECE <= 0.05.
 
 ### Results
-| Target | Train n | Train positive rate | Holdout n | Holdout positive rate | Holdout accuracy | Brier | Holdout-prevalence Brier | Log loss |
+| Target | Train n | Train positive rate | Holdout n | Holdout positive rate | Holdout accuracy | Brier | Train-global-prior Brier | Holdout-prevalence Brier | Log loss |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Open > +5% | 879 | 64.3% | 633 | 44.5% | 44.5% | 0.2861 | 0.2858 | 0.7681 |
-| Close > 0% | 882 | 81.2% | 633 | 64.0% | 64.0% | 0.2625 | 0.2600 | 0.7452 |
+| Open > +5% | 879 | 64.3% | 633 | 44.5% | 44.5% | 0.2861 | 0.2859 | 0.2858 | 0.7681 |
+| Close > 0% | 882 | 81.2% | 633 | 64.0% | 64.0% | 0.2625 | 0.2600 | 0.2600 | 0.7452 |
 
 Board-specific training priors:
 - Open > +5%: Main Board 63.7%; SME 64.4%.
 - Close > 0%: Main Board 75.7%; SME 83.4%.
 
-The model predicts above 50% for both boards, so it predicts every holdout IPO as positive. Its accuracy therefore equals the holdout positive rate, not a demonstrated edge. Its Brier score is slightly worse than the holdout-prevalence comparator for both targets. The training positive rate also materially overstates the holdout rate. This is direct evidence of regime shift and poor transportability.
+The model predicts above 50% for both boards, so it predicts every holdout IPO as positive. Its accuracy therefore equals the holdout positive rate, not a demonstrated edge. Its Brier score is also worse than the deployable training-global-prior comparator for both targets (0.2859 vs 0.2861 for open > +5%; 0.2600 vs 0.2625 for close > 0%). It is slightly worse than the holdout-prevalence comparator as well. The training positive rate also materially overstates the holdout rate. This is direct evidence of regime shift and poor transportability.
 
 ## Conclusive status
 - Outcome dataset acquired: YES (1,515 rows; source-defined universe, not independently re-audited in this run).
