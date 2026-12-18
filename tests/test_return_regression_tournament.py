@@ -9,7 +9,7 @@ def test_regressors_fit_and_predict_finite_values():
     x=rng.normal(size=800)
     y=0.003+0.012*x+rng.normal(scale=.004,size=800)
     frame=pd.DataFrame({"x":x,"forward_return":y})
-    for name in ("OLS","RIDGE_1","ELASTIC_NET"):
+    for name in ("OLS","RIDGE_1","LASSO","ELASTIC_NET","HUBER","RANDOM_FOREST","EXTRA_TREES","HIST_GRADIENT_BOOSTING"):
         model=fit_regressor(name,frame,["x"])
         pred=model.predict(frame[["x"]].iloc[:20])
         assert np.isfinite(pred).all()
