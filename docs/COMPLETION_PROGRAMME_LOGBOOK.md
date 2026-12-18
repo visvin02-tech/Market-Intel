@@ -1546,3 +1546,10 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - Main-branch source-refresh run 50273541524 succeeded as a workflow but skipped its adapter refresh because MARKETINTEL_API_TOKEN was missing; no secret modified. This is separate from the keyless personal shadow route.
 - Status: tournament execution PASS; independent mechanical audit PASS; predictive superiority NOT PROVEN (adverse baseline comparison); fresh shadow outcome settlement BLOCKED pending direct status and complete actions/prices; untouched holdout BLOCKED; sector/index/portfolio NOT TESTED; exchange rights UNCONFIRMED; product clearance false; external review NOT PERFORMED; all decisions NO_TRADE.
 - Full dated evidence and SHA-256 inventory: `docs/addenda/2026-12-18-1549-IST-historical-tournament-results.md`.
+
+
+## 2026-12-18 15:49 IST — Deployed 21/60-session validation defect isolated
+
+- Pinned deployed file `forecast_validation.py` at commit `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636` sets `test_size=80`, steps test origins by `horizon_bars`, and requires at least five test observations per fold. This mathematically yields fewer than five test origins at 21- and 60-session horizons, matching the shadow gate's observed 422 input rejections. The five-origin minimum is retained.
+- A separate research-only horizon-scaled test-span proposal is documented at `docs/addenda/2026-12-18-horizon-scaled-validation-patch-proposal.md`. Proposed effective span: `max(requested_test_size, 5*horizon)`, with explicit minimum-bars rejection and existing purge/non-overlap unchanged. PROPOSED ONLY; no engine code changed, no merge, no deploy. Live Render remains pinned to the original deployed commit.
+- Shadow ledger independent audit: PASS_LEDGER_INTEGRITY, 220 events, 60 forecasts, 160 gate audits, zero settlements, zero input reconstruction mismatches, ledger SHA-256 `6d1a0356ecbf2ebb5fb90e8b3f80a977a3984e5a8097fe76fab360c8927e0218`. Predictive accuracy is explicitly not certified by this audit.
