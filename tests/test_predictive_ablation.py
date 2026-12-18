@@ -1,7 +1,8 @@
 import numpy as np
 import pandas as pd
 from scripts.run_predictive_ablation_experiments import (
-    fit_variant_models, calibrated_probability, sample_symbols, VARIANTS
+    fit_variant_models, calibrated_probability, sample_symbols, VARIANTS,
+    non_overlapping_fold_origins
 )
 
 def test_sample_selection_is_deterministic_and_bounded():
@@ -71,3 +72,13 @@ def test_sample_market_context_is_leave_one_stock_out():
     assert np.isclose(a.sample_market_ret_1.iloc[-1],0.0)
     assert np.isclose(a.sample_market_breadth.iloc[-1],0.0)
     assert np.isfinite(a.sample_market_ret_20.iloc[-1])
+
+
+def test_horizon_aligned_origins_do_not_overlap_across_refit_boundaries():
+    horizon = 5
+    folds = [(100, 163), (163, 226), (226, 289)]
+    origins = [i for start, end in folds for i in non_overlapping_fold_origins(start, end, horizon)]
+    assert origins == sorted(set(origins))
+    assert all(b - a >= horizon for a, b in zip(origins, origins[1:]))
+    for origin in origins:
+        assert origin % horizon == 0
