@@ -24,7 +24,7 @@ def test_metrics_compare_against_holdout_prevalence_baseline():
     ]
     m = metrics(rows, {"Main Board": 0.5}, "open_gain_gt_5pct")
     assert m["n"] == 2
-    assert m["brier"] == m["baseline_brier"]
+    assert m["brier"] == m["holdout_prevalence_oracle_brier_descriptive_only"]
     assert m["confusion_matrix"] == {"tp": 1, "fp": 1, "tn": 0, "fn": 0}
     assert m["recall"] == 1.0
     assert m["specificity"] == 0.0
