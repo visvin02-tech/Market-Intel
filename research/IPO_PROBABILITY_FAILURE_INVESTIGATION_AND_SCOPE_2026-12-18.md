@@ -124,5 +124,11 @@ P5 — Release gate:
 - Independent reproducibility, model card, dataset licence/source register, tests, drift monitor, kill switch.
 - Research branch only until explicit user approval for merge/deploy.
 
-## 6. Immediate conclusion
+## 7. External research that expands the solution space
+A 2024 Indian IPO study (arXiv:2412.16174) assembled separate Main Board and SME cohorts, used pre-listing subscription up to the penultimate bidding day, market/macro features, issuer financials and RHP/DRHP text, and compared GLM, random forest, neural network, XGBoost, GBM and ensembles. It reports that numeric/categorical models performed better than text-embedding variants for several opening/closing direction tasks; the reported best opening AUCs were 0.903 Main Board and 0.698 SME, while best closing AUCs were 0.804 Main Board and 0.736 SME. These are study results, not MarketIntel results and not a probability-calibration proof. The study's 2023 holdout predates the later SME price-control regime and therefore cannot validate current generalisation. It does provide a testable blueprint: separate segment models, penultimate-day demand, prospectus-derived factors, macro/market context and numeric-vs-text ablation.
+Source: https://arxiv.org/abs/2412.16174
+
+The study also reinforces the need for an explicit cutoff: it uses penultimate-day subscription because subscription figures are declared after each market close and the final-day snapshot would not be available to someone deciding before the final day. MarketIntel should reproduce this as a distinct APPLICATION-TIME (penultimate-day) experiment rather than accidentally using final subscription.
+
+## 8. Immediate conclusion
 The baseline's actual classification failure is 351 false positives for the +5% opening target and 228 for positive closing return, with zero true negatives. The model is not useful for decisioning. A confirmed source of regime shift is the NSE SME pre-open price-control change; target timing, dataset population mismatch and subscription timing are further material risks. The solution is not to tune a 0.5 threshold. It is to build two point-in-time models, reconcile the data, model structural regimes, and prove out-of-time probability calibration and net decision utility.
