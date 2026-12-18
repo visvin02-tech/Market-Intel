@@ -24,7 +24,7 @@ The holdout-prevalence comparator uses future labels and is hindsight-only. It i
 NSE circular NSE/SME/62757 introduced a +90% cap on NSE Emerge SME IPO special pre-open prices effective 4 July 2024. NSE circular NSE/CMTR/69388 dated 30 July 2025 introduced a -20% floor, effective 4 August 2025. These rules change the distribution of opening returns and truncate the target, so a model trained across old and new regimes without regime features will misstate the tail and expected gain. The +90% cap and -20% floor are exchange/platform-specific; do not apply them blindly to BSE SME or Main Board.
 Official sources:
 - https://nsearchives.nseindia.com/content/circulars/CMTR69388.pdf
-- https://nsearchives.nseindia.com/content/circulars/SME62757.pdf (verify exact archive file before relying; the 2025 circular explicitly references it)
+- The 2025 official circular explicitly identifies the earlier circular as NSE/SME/62757 dated 4 July 2024; the exact 2024 archive URL is not asserted here.
 - https://www.business-standard.com/markets/ipo/sme-ipo-opening-price-to-be-capped-at-90-in-pre-open-on-listing-day-nse-124070400429_1.html
 
 ## 3. Other error hypotheses and resolution experiments
