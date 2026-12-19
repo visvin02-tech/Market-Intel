@@ -1792,3 +1792,13 @@ Outcome PARTIAL. Main internal health requests and Neon persistence inventory ar
 - TejHQ status could not be opened via web this run; no fresh trading date/action status, trigger or settlement. TejHQ terms revision 2026-11-26 confirm personal-use only, raw redistribution prohibited, no exchange licence. RBI April 2026 handbook confirms DBIE historical series, but release-vintage capture remains mandatory. No data ingested.
 - Statistical superiority NOT PROVEN; strict holdout BLOCKED; shadow freshness BLOCKED; full portfolio/sector/index tests NOT TESTED; external human review NOT PERFORMED; 126/252 outcomes NOT MATURED. $0; PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; NO_TRADE.
 - Next: investigate forecast-service upstream 502 and safe non-JSON response handling on research branch; bounded reruns only after actual changes; retry TejHQ status/action feed. No merge, deployment, authorization request, rights bypass or trading.
+
+
+## 2026-12-19 14:45 IST — hourly model-proof control-loop
+
+- Dated evidence addendum: [2026-12-19 14:45 IST](addenda/2026-12-19-1445-IST-model-proof-surveillance.md).
+- PR #155 exact head `7daef77993b922291110b395b1db7002d6173d5d` is OPEN/UNMERGED; all seven exact-head pull_request workflows passed (runs 50463749903, 50463750054, 50463750031, 50463750024, 50463749899, 50463749933, 50463749908). Historical tournament collection/strict holdout was skipped by `MARKETINTEL_NSE_DATA_RIGHTS_APPROVED=false`; 816-byte rights-gate artifact SHA-256 `bf1101b1013ca205c942f6bf73d3b6eeccbffffbd7b8c3eb49b39029e1e5bdce`.
+- Render latest listed LIVE commits: research endpoint `1205f3dc69629eb9095812a8f9da2e5f853024ce`; forecast engine `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; main `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`. No deploy triggered.
+- Shadow latest_run remains 2026-12-16: 60 forecasts, 160 gate audits, 220 events, 0 settlements, stored audit VALID. TejHQ status endpoint inaccessible through web retrieval; freshness/action status BLOCKED, no trigger or settlement. No fresh independent ledger audit performed.
+- TejHQ terms revision 2026-11-26 reconfirm personal-research-only use, raw redistribution prohibition and no exchange licence; RBI DBIE identified as a possible macro source subject to series-level vintage capture. All results PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED.
+- Statistical superiority NOT PROVEN; strict holdout BLOCKED; portfolio economics and sector/index NOT TESTED; external human review NOT PERFORMED; long-horizon outcomes NOT MATURED. No merge/deploy/credentials/spend/trade. Every decision NO_TRADE.
