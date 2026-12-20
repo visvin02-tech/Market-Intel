@@ -1,6 +1,6 @@
 import unittest
 from datetime import datetime, timedelta, timezone
-from orderblock_intelligence import Candle, ScanRequest, MarketMapRequest, MarketMapItem, _strength, _liquidity, analyse, market_map
+from orderblock_intelligence import Candle, ScanRequest, MarketMapRequest, MarketMapItem, _strength, _liquidity, _zones, analyse, market_map
 
 def bars(rows):
     base=datetime(2026,1,1,tzinfo=timezone.utc)
@@ -52,6 +52,26 @@ class OrderBlockResearchTests(unittest.TestCase):
         self.assertEqual(out["breadth"]["declining"],1)
         self.assertEqual(out["sector_leadership"][0]["sector"],"Banks")
         self.assertEqual(out["decision"],"NO_TRADE")
+
+    def test_demand_zone_requires_displacement_and_swing_break(self):
+        rows=[(100,100.2,99.8,100) for _ in range(19)]
+        rows.append((100.1,100.2,99.8,99.9))
+        rows.append((100.1,102.0,100.1,101.8))
+        rows.extend([(101.8,101.95,101.4,101.7) for _ in range(9)])
+        zones=_zones(bars(rows))
+        demand=next(x for x in zones if x["direction"]=="DEMAND")
+        self.assertEqual(demand["status"],"FRESH")
+        self.assertTrue(demand["lookahead_free_at_formation"])
+
+    def test_demand_zone_invalidates_on_close_through_far_edge(self):
+        rows=[(100,100.2,99.8,100) for _ in range(19)]
+        rows.append((100.1,100.2,99.8,99.9))
+        rows.append((100.1,102.0,100.1,101.8))
+        rows.extend([(101.8,101.95,101.4,101.7) for _ in range(8)])
+        rows.append((101.0,101.1,99.5,99.7))
+        zones=_zones(bars(rows))
+        demand=next(x for x in zones if x["direction"]=="DEMAND")
+        self.assertEqual(demand["status"],"INVALIDATED")
 
     def test_incomplete_candle_rejected(self):
         with self.assertRaises(ValueError):
