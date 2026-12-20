@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import roc_auc_score
+from sklearn.metrics import (roc_auc_score, balanced_accuracy_score,\n                            matthews_corrcoef, precision_score, recall_score)
 
 HORIZONS = (1, 5, 21, 60, 126, 252)
 CANDIDATES = (
@@ -97,12 +97,59 @@ def probability_diagnostics(actual_up, probability):
     }
 
 
+
+def directional_diagnostics(actual_up, probability):
+    """Explicit direction metrics; no eligible pairs means N/A, never 0%."""
+    y = np.asarray(actual_up, dtype=int)
+    p = np.asarray(probability, dtype=float)
+    n = int(len(y))
+    if n == 0:
+        return {
+            "directional_accuracy_percent": None,
+            "correct_direction_calls": 0,
+            "eligible_forecasts": 0,
+            "balanced_accuracy_percent": None,
+            "precision_up_percent": None,
+            "recall_up_percent": None,
+            "precision_down_percent": None,
+            "recall_down_percent": None,
+            "mcc": None,
+        }
+    predicted = (p >= 0.5).astype(int)
+    correct = int(np.sum(predicted == y))
+    both_classes = len(np.unique(y)) == 2
+    return {
+        "directional_accuracy_percent": 100.0 * correct / n,
+        "correct_direction_calls": correct,
+        "eligible_forecasts": n,
+        "balanced_accuracy_percent": (
+            100.0 * float(balanced_accuracy_score(y, predicted))
+            if both_classes else None
+        ),
+        "precision_up_percent": 100.0 * float(precision_score(y, predicted, pos_label=1, zero_division=0)),
+        "recall_up_percent": 100.0 * float(recall_score(y, predicted, pos_label=1, zero_division=0)),
+        "precision_down_percent": 100.0 * float(precision_score(y, predicted, pos_label=0, zero_division=0)),
+        "recall_down_percent": 100.0 * float(recall_score(y, predicted, pos_label=0, zero_division=0)),
+        "mcc": float(matthews_corrcoef(y, predicted)) if both_classes else None,
+    }
+
+
 def build_scorecard(events):
-    forecasts = {
+    all_forecasts = {
         e.get("forecast_id"): e for e in events
         if e.get("event_type") == "FORECAST"
-        and isinstance(e.get("candidate_probabilities"), dict)
     }
+    forecasts = {
+        fid: e for fid, e in all_forecasts.items()
+        if isinstance(e.get("candidate_probabilities"), dict)
+    }
+    all_forecasts_by_horizon = {}
+    candidate_forecasts_by_horizon = {}
+    for event in all_forecasts.values():
+        horizon = int(event.get("horizon_sessions", -1))
+        all_forecasts_by_horizon[horizon] = all_forecasts_by_horizon.get(horizon, 0) + 1
+        if isinstance(event.get("candidate_probabilities"), dict):
+            candidate_forecasts_by_horizon[horizon] = candidate_forecasts_by_horizon.get(horizon, 0) + 1
     settlements = {
         e.get("forecast_id"): e for e in events
         if e.get("event_type") == "SETTLEMENT"
@@ -156,7 +203,17 @@ def build_scorecard(events):
             bootstrap = date_block_bootstrap(differences, block_size)
             candidate_brier = float(model_loss.mean())
             benchmark_brier = float(base_loss.mean())
+            direction = directional_diagnostics(y, p)
+            correct_by_date = [
+                float(np.mean((p >= 0.5)[np.asarray([r["date"] for r in group]) == day]
+                              == y[np.asarray([r["date"] for r in group]) == day]))
+                for day in dates
+            ]
+            accuracy_bootstrap = date_block_bootstrap(correct_by_date, block_size)
             result = {
+                **direction,
+                "directional_accuracy_ci95": accuracy_bootstrap.get("ci95"),
+                "directional_accuracy_ci_status": accuracy_bootstrap["status"],
                 "status": bootstrap["status"],
                 "n_forecasts": len(group),
                 "date_clusters": len(dates),
@@ -175,9 +232,29 @@ def build_scorecard(events):
             result = {
                 "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS",
                 "n_forecasts": 0, "date_clusters": 0,
+                **directional_diagnostics([], []),
+                "directional_accuracy_ci95": None,
+                "directional_accuracy_ci_status": "NOT_TESTED_NO_MATURED_FORECASTS",
+                "candidate_brier": None, "benchmark_brier": None, "brier_skill": None,
+                "mean_loss_improvement": None,
+                "candidate_diagnostics": None, "benchmark_diagnostics": None,
+                "bootstrap": {"status": "NOT_TESTED_NO_MATURED_FORECASTS", "date_clusters": 0},
                 "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
             }
             p_values.append(1.0)
+        total_forecasts = all_forecasts_by_horizon.get(horizon, 0)
+        candidate_total = candidate_forecasts_by_horizon.get(horizon, 0)
+        matured = len(group)
+        result.update({
+            "total_forecast_events": total_forecasts,
+            "candidate_probability_forecasts": candidate_total,
+            "matured_candidate_forecasts": matured,
+            "unmatured_or_excluded_candidate_forecasts": max(0, candidate_total - matured),
+            "candidate_probability_abstentions": max(0, total_forecasts - candidate_total),
+            "maturity_coverage_percent": (
+                100.0 * matured / candidate_total if candidate_total else None
+            ),
+        })
         results[f"{horizon}:{candidate}:{benchmark}"] = result
 
     adjusted = holm_adjust(p_values)
