@@ -1,8 +1,8 @@
 {
-  "completed_at_utc": "2026-12-20T12:21:21.575818+00:00",
+  "completed_at_utc": "2026-12-20T12:23:02.783588+00:00",
   "fetch_errors": {},
   "forecast_engine_commit": "5ec59e3fe2bdebb43c0f015242fbcf5c701e5636",
-  "gate_audits_appended": 0,
+  "gate_audits_appended": 60,
   "horizons_sessions": [
     1,
     5,
@@ -14,14 +14,14 @@
   "latest_trading_date": "2026-12-18",
   "ledger_audit": {
     "errors": [],
-    "events": 290,
+    "events": 350,
     "forecasts": 120,
-    "gate_audits": 160,
+    "gate_audits": 220,
     "settlements": 10,
     "status": "VALID"
   },
   "model_code_hash": "e3cc61fac8c25cf5aefafe627fac4264a184f936838271a4c87a6ebda64816d4",
-  "new_events_appended": 70,
+  "new_events_appended": 60,
   "note": "Ungated diagnostic probabilities are for shadow scoring only; official engine gate output is recorded separately. Every decision remains NO_TRADE.",
   "raw_market_data_persisted": false,
   "source": "TejHQ keyless EOD API",
