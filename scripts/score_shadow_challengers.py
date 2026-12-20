@@ -11,6 +11,8 @@ import json
 from pathlib import Path
 
 import numpy as np
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import roc_auc_score
 
 HORIZONS = (1, 5, 21, 60, 126, 252)
 CANDIDATES = (
@@ -59,6 +61,39 @@ def date_block_bootstrap(date_differences, block_size, draws=DRAWS, seed=2026122
         "block_size_dates": int(block_size),
         "draws": draws,
         "method": "NULL_CENTRED_CIRCULAR_DATE_BLOCK_BOOTSTRAP_PLUS_ONE",
+    }
+
+
+
+def probability_diagnostics(actual_up, probability):
+    y = np.asarray(actual_up, dtype=float)
+    p = np.asarray(probability, dtype=float)
+    eps = 1e-9
+    clipped = np.clip(p, eps, 1-eps)
+    log_loss = float(-np.mean(y*np.log(clipped) + (1-y)*np.log(1-clipped)))
+    auc = float(roc_auc_score(y, p)) if len(np.unique(y)) == 2 else None
+    bins = []
+    for lower in np.arange(0.0, 1.0, 0.1):
+        mask = (p >= lower) & (p < lower + 0.1)
+        if mask.any():
+            bins.append({
+                "lower": float(lower), "count": int(mask.sum()),
+                "mean_probability": float(p[mask].mean()),
+                "observed_frequency": float(y[mask].mean()),
+            })
+    ece = (float(sum(b["count"] * abs(b["mean_probability"] - b["observed_frequency"])
+                     for b in bins) / len(y)) if len(y) else None)
+    logits = np.log(clipped / (1-clipped))
+    if len(np.unique(y)) == 2:
+        calibration = LogisticRegression(C=1e6, max_iter=1000).fit(logits.reshape(-1, 1), y)
+        intercept = float(calibration.intercept_[0])
+        slope = float(calibration.coef_[0, 0])
+    else:
+        intercept, slope = None, None
+    return {
+        "log_loss": log_loss, "roc_auc": auc, "ece_10_bins": ece,
+        "calibration_intercept": intercept, "calibration_slope": slope,
+        "calibration_bins": bins,
     }
 
 
@@ -130,6 +165,8 @@ def build_scorecard(events):
                 "brier_skill": (1 - candidate_brier / benchmark_brier)
                     if benchmark_brier > 0 else None,
                 "mean_loss_improvement": float(np.mean(base_loss - model_loss)),
+                "candidate_diagnostics": probability_diagnostics(y, p),
+                "benchmark_diagnostics": probability_diagnostics(y, base),
                 "bootstrap": bootstrap,
                 "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
             }
