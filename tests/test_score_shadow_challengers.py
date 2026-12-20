@@ -1,4 +1,4 @@
-from scripts.score_shadow_challengers import build_scorecard, date_block_bootstrap, holm_adjust
+from scripts.score_shadow_challengers import build_scorecard, date_block_bootstrap, holm_adjust, probability_diagnostics
 
 
 def test_holm_adjustment_is_monotonic_in_sorted_order():
@@ -44,3 +44,11 @@ def test_candidate_scorecard_pairs_forecasts_with_matured_settlements():
     assert group["date_clusters"] == 35
     assert group["brier_skill"] > 0
     assert group["acceptance"] == "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN"
+
+
+def test_probability_diagnostics_report_discrimination_and_calibration():
+    result = probability_diagnostics([0, 1, 0, 1], [0.1, 0.9, 0.2, 0.8])
+    assert result["roc_auc"] == 1.0
+    assert result["log_loss"] > 0
+    assert result["ece_10_bins"] is not None
+    assert result["calibration_slope"] is not None
