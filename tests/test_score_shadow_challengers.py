@@ -1,0 +1,46 @@
+from score_shadow_challengers import build_scorecard, date_block_bootstrap, holm_adjust
+
+
+def test_holm_adjustment_is_monotonic_in_sorted_order():
+    adjusted = holm_adjust([0.01, 0.04, 0.03, 0.20])
+    assert adjusted == [0.04, 0.09, 0.09, 0.20]
+
+
+def test_low_date_count_never_passes():
+    result = date_block_bootstrap([0.1] * 12, block_size=3)
+    assert result["status"] == "LOW_POWER_NOT_PROVEN"
+
+
+def test_no_matured_candidate_forecasts_remains_not_proven():
+    score = build_scorecard([])
+    assert score["status"] == "NOT_PROVEN_NO_MATURED_CANDIDATE_FORECASTS"
+    assert score["predeclared_family_size"] == 48
+    assert score["trading_authorized"] is False
+
+
+def test_candidate_scorecard_pairs_forecasts_with_matured_settlements():
+    events = []
+    for i in range(35):
+        fid = f"f{i}"
+        y = 1.0 if i % 2 == 0 else 0.0
+        p = 0.9 if y else 0.1
+        events.append({
+            "event_type": "FORECAST", "forecast_id": fid, "horizon_sessions": 1,
+            "forecast_origin_date": f"2026-01-{i+1:02d}",
+            "candidate_training_positive_rate": 0.5,
+            "candidate_probabilities": {
+                "unweighted_logistic": p, "balanced_logistic": p,
+                "balanced_prior_corrected": p, "hist_gradient_boosting": p,
+            },
+        })
+        events.append({
+            "event_type": "SETTLEMENT", "forecast_id": fid,
+            "settlement_status": "MATURED_PRICE_RETURN",
+            "actual_return": 0.01 if y else -0.01,
+        })
+    score = build_scorecard(events)
+    group = score["results"]["1:unweighted_logistic:ZERO_RETURN_50PCT"]
+    assert group["n_forecasts"] == 35
+    assert group["date_clusters"] == 35
+    assert group["brier_skill"] > 0
+    assert group["acceptance"] == "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN"
