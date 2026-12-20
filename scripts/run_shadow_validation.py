@@ -32,6 +32,7 @@ ENGINE_SOURCE = Path(os.getenv("FORECAST_ENGINE_SOURCE", "/tmp/forecast_engine_s
 sys.path.insert(0, str(ENGINE_SOURCE))
 try:
     import forecast_api
+from probability_challengers import fit_probability_candidates, predict_probability_candidates
 except Exception as exc:  # fail closed; do not silently substitute another model
     forecast_api = None
     ENGINE_IMPORT_ERROR = str(exc)
@@ -132,7 +133,7 @@ class TejClient:
 
 
 def model_code_identity():
-    paths = [ENGINE_SOURCE / "forecast_api.py", ENGINE_SOURCE / "forecast_validation.py"]
+    paths = [ENGINE_SOURCE / "forecast_api.py", ENGINE_SOURCE / "forecast_validation.py", ROOT / "probability_challengers.py"]
     missing = [str(p) for p in paths if not p.exists()]
     if missing:
         raise RuntimeError(f"Pinned forecast engine source missing: {missing}")
@@ -181,6 +182,8 @@ def diagnostic_forecast(frame, horizon):
     )
     clf.fit(train[features], train.target_up)
     reg.fit(train[features], train.target)
+    candidate_models = fit_probability_candidates(train[features], train.target_up.to_numpy())
+    candidate_probabilities = predict_probability_candidates(candidate_models, latest[features])
     classes = list(clf.classes_)
     if 1 not in classes:
         return None
@@ -189,7 +192,11 @@ def diagnostic_forecast(frame, horizon):
     if not np.isfinite(p) or not np.isfinite(predicted_return) or not 0 <= p <= 1:
         return None
     return {"probability_up": p, "predicted_return": predicted_return,
-            "training_rows": int(len(train))}
+            "training_rows": int(len(train)),
+            "candidate_probabilities": {name: float(values[0])
+                                        for name, values in candidate_probabilities.items()},
+            "candidate_training_positive_rate": float(candidate_models["training_positive_rate"]),
+            "candidate_family_version": "probability_challengers_v1"}
 
 
 def official_engine_gate(frame, horizon):
@@ -294,6 +301,9 @@ def forecast_event(symbol, frame, horizon, model_hash, model_hashes, latest_stat
         "shadow_probability_up": diagnostic["probability_up"],
         "shadow_predicted_return": diagnostic["predicted_return"],
         "training_rows": diagnostic["training_rows"],
+        "candidate_probabilities": diagnostic["candidate_probabilities"],
+        "candidate_training_positive_rate": diagnostic["candidate_training_positive_rate"],
+        "candidate_family_version": diagnostic["candidate_family_version"],
         "official_engine_gate": gate,
         "decision": "NO_TRADE",
         "eligibility": "SHADOW_ONLY_NOT_AUTHORIZED_FOR_TRADING",
