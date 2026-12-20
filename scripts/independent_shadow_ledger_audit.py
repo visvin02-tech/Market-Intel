@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import math
 import json
 import re
 from pathlib import Path
@@ -71,6 +72,31 @@ def main():
                 errors.append({"index": i, "error": "ENGINE_COMMIT_MISMATCH"})
             if not HEX64.match(str(event.get("source_data_hash", ""))):
                 errors.append({"index": i, "error": "INVALID_INPUT_HISTORY_HASH"})
+            candidate_probabilities = event.get("candidate_probabilities")
+            if candidate_probabilities is not None:
+                required_candidates = {
+                    "unweighted_logistic", "balanced_logistic",
+                    "balanced_prior_corrected", "hist_gradient_boosting",
+                }
+                if not isinstance(candidate_probabilities, dict) or not required_candidates.issubset(candidate_probabilities):
+                    errors.append({"index": i, "error": "CANDIDATE_PROBABILITY_SET_INCOMPLETE"})
+                else:
+                    for candidate_name in sorted(required_candidates):
+                        try:
+                            candidate_probability = float(candidate_probabilities[candidate_name])
+                            if not math.isfinite(candidate_probability) or not 0 <= candidate_probability <= 1:
+                                raise ValueError("candidate probability outside [0,1]")
+                        except (TypeError, ValueError):
+                            errors.append({"index": i, "error": "INVALID_CANDIDATE_PROBABILITY",
+                                           "candidate": candidate_name})
+                try:
+                    candidate_prior = float(event.get("candidate_training_positive_rate"))
+                    if not math.isfinite(candidate_prior) or not 0 < candidate_prior < 1:
+                        raise ValueError("training prior outside (0,1)")
+                except (TypeError, ValueError):
+                    errors.append({"index": i, "error": "INVALID_CANDIDATE_TRAINING_PRIOR"})
+                if event.get("candidate_family_version") != "probability_challengers_v1":
+                    errors.append({"index": i, "error": "CANDIDATE_FAMILY_VERSION_MISSING"})
         elif kind == "SETTLEMENT":
             fid = event.get("forecast_id")
             if fid not in forecasts:
