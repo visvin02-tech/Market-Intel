@@ -17,7 +17,7 @@
 ## Deliberate gaps / blockers
 - No authorized intraday data feed is configured or inferred. This endpoint accepts explicitly supplied completed candles only; it is not a live scanner.
 - `PERSONAL_RESEARCH_ONLY` is permitted only for the user's private research and does not grant product, multi-user or redistribution rights.
-- Sector breadth / relative strength still requires a complete, timestamped universe plus sector mapping. No such data is fabricated by this module.
+- Added a timestamped market-map endpoint for advancing/declining breadth, sector average move, sector breadth, volume ratio and explicit universe coverage. It accepts supplied snapshots only; no live feed or complete F&O universe is configured. Relative-strength comparisons and point-in-time sector mapping still require validated universe data.
 - Multi-timeframe confluence must be evaluated only from independently closed 5m/15m/daily bars aligned to a common as-of time; not yet included in this first implementation.
 - Predictive edge is unproven. The module has unit tests, not a completed walk-forward tournament. It must not influence trade decisions.
 - No proprietary benchmark data, login, scraping, paid feature, broker connection, or execution is used.
