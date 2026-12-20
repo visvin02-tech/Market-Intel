@@ -1,6 +1,6 @@
 import unittest
 from datetime import datetime, timedelta, timezone
-from orderblock_intelligence import Candle, ScanRequest, _strength, _liquidity, analyse
+from orderblock_intelligence import Candle, ScanRequest, MarketMapRequest, MarketMapItem, _strength, _liquidity, analyse, market_map
 
 def bars(rows):
     base=datetime(2026,1,1,tzinfo=timezone.utc)
@@ -37,6 +37,21 @@ class OrderBlockResearchTests(unittest.TestCase):
         out=analyse(req)
         self.assertEqual(out["decision"],"NO_TRADE")
         self.assertFalse(out["orders_placed"])
+
+    def test_market_map_breadth_and_sector_leadership(self):
+        req=MarketMapRequest(as_of=datetime.now(timezone.utc).isoformat(),
+            source_observed_at=datetime.now(timezone.utc).isoformat(),
+            source_name="fixture",source_class="USER_SUPPLIED",
+            rights_status="PERSONAL_RESEARCH_ONLY",expected_universe_count=3,
+            items=[
+                MarketMapItem(symbol="AAA",sector="Banks",change_from_open_pct=1.2,volume_ratio=1.5),
+                MarketMapItem(symbol="BBB",sector="Banks",change_from_open_pct=.4,volume_ratio=1.1),
+                MarketMapItem(symbol="CCC",sector="IT",change_from_open_pct=-.8,volume_ratio=.9)])
+        out=market_map(req)
+        self.assertEqual(out["breadth"]["advancing"],2)
+        self.assertEqual(out["breadth"]["declining"],1)
+        self.assertEqual(out["sector_leadership"][0]["sector"],"Banks")
+        self.assertEqual(out["decision"],"NO_TRADE")
 
     def test_incomplete_candle_rejected(self):
         with self.assertRaises(ValueError):
