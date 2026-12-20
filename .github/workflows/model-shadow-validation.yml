@@ -7,6 +7,10 @@ on:
     paths:
       - "shadow_validation.py"
       - "scripts/run_shadow_validation.py"
+      - "scripts/score_shadow_challengers.py"
+      - "probability_challengers.py"
+      - "tests/test_probability_challengers.py"
+      - "tests/test_score_shadow_challengers.py"
       - "scripts/independent_shadow_ledger_audit.py"
       - ".github/workflows/model-shadow-validation.yml"
       - "data/shadow/trigger.txt"
@@ -51,8 +55,14 @@ jobs:
       - name: Test append-only shadow ledger
         run: python -m pytest -q tests/test_shadow_validation.py
 
+      - name: Test leakage-aware challenger and matured-only scoring
+        run: python -m pytest -q tests/test_probability_challengers.py tests/test_score_shadow_challengers.py
+
       - name: Run frozen prospective shadow predictions and settle matured outcomes
         run: PYTHONPATH="$FORECAST_ENGINE_SOURCE" python scripts/run_shadow_validation.py
+
+      - name: Score matured challenger forecasts without promoting any model
+        run: python scripts/score_shadow_challengers.py --ledger data/shadow/shadow_predictions.jsonl --out data/shadow/challenger_scorecard.json
 
       - name: Independently audit shadow ledger integrity
         run: python scripts/independent_shadow_ledger_audit.py --ledger data/shadow/shadow_predictions.jsonl --out data/shadow/independent_audit.json
@@ -63,7 +73,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/shadow/shadow_predictions.jsonl data/shadow/latest_run.json data/shadow/independent_audit.json
+          git add data/shadow/shadow_predictions.jsonl data/shadow/latest_run.json data/shadow/independent_audit.json data/shadow/challenger_scorecard.json
           if git diff --cached --quiet; then
             echo "No new forecast or settlement events."
           else
@@ -81,5 +91,6 @@ jobs:
           path: |
             data/shadow/latest_run.json
             data/shadow/independent_audit.json
+            data/shadow/challenger_scorecard.json
           if-no-files-found: warn
           retention-days: 30
