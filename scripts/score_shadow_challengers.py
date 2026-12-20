@@ -12,7 +12,8 @@ from pathlib import Path
 
 import numpy as np
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import (roc_auc_score, balanced_accuracy_score,\n                            matthews_corrcoef, precision_score, recall_score)
+from sklearn.metrics import (roc_auc_score, balanced_accuracy_score,
+                            matthews_corrcoef, precision_score, recall_score)
 
 HORIZONS = (1, 5, 21, 60, 126, 252)
 CANDIDATES = (
