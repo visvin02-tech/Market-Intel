@@ -1,4 +1,4 @@
-from score_shadow_challengers import build_scorecard, date_block_bootstrap, holm_adjust
+from scripts.score_shadow_challengers import build_scorecard, date_block_bootstrap, holm_adjust
 
 
 def test_holm_adjustment_is_monotonic_in_sorted_order():
