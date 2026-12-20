@@ -16,6 +16,13 @@ def test_no_matured_candidate_forecasts_remains_not_proven():
     assert score["status"] == "NOT_PROVEN_NO_MATURED_CANDIDATE_FORECASTS"
     assert score["predeclared_family_size"] == 48
     assert score["trading_authorized"] is False
+    cell = score["results"]["1:unweighted_logistic:ZERO_RETURN_50PCT"]
+    assert cell["directional_accuracy_percent"] is None
+    assert cell["correct_direction_calls"] == 0
+    assert cell["eligible_forecasts"] == 0
+    assert cell["candidate_probability_forecasts"] == 0
+    assert cell["maturity_coverage_percent"] is None
+    assert cell["directional_accuracy_ci_status"] == "NOT_TESTED_NO_MATURED_FORECASTS"
 
 
 def test_candidate_scorecard_pairs_forecasts_with_matured_settlements():
@@ -43,6 +50,11 @@ def test_candidate_scorecard_pairs_forecasts_with_matured_settlements():
     assert group["n_forecasts"] == 35
     assert group["date_clusters"] == 35
     assert group["brier_skill"] > 0
+    assert group["directional_accuracy_percent"] == 100.0
+    assert group["correct_direction_calls"] == 35
+    assert group["eligible_forecasts"] == 35
+    assert group["balanced_accuracy_percent"] == 100.0
+    assert group["maturity_coverage_percent"] == 100.0
     assert group["acceptance"] == "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN"
 
 
