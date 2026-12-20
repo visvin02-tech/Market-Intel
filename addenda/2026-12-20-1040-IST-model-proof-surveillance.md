@@ -1,0 +1,15 @@
+# MarketIntel MODEL-PROOF surveillance — 20 December 2026, 10:40 IST
+
+PR #155 is OPEN/UNMERGED at head 92b36c553d768598d13cc596bd472e2ba9f92194, base 62c1b52488922173495cfd00c9edd06d38bdc3e2.
+
+Six exact-head workflows passed: 50579817984 (historical tournament bounded checks), 50579817968 (model-proof tests), 50579817961 (forecast smoke), 50579817960 (IPO V2), 50579817986 (IPO prelisting), 50579818004 (three-barrier). Production acceptance run 50579817953 failed at job 156070272618, step “Verify current Render deployment and fail-closed production routes”. The job summary does not expose the precise assertion or route. Do not rerun unchanged; inspect full step logs before retry.
+
+Historical tournament run 50579817984 succeeded as a workflow but skipped actual collection/strict 2025–2026 holdout after source-rights check. MARKETINTEL_NSE_DATA_RIGHTS_APPROVED=false remains. Artifact is a gate record, not a scorecard. No rights bypass or raw data access.
+
+Shadow latest_run.json records latest date 2026-12-16; 60 forecasts; 160 gate audits; 220 events; zero settlements; ledger VALID; raw_market_data_persisted=false. Model hash ee4264a1408e5ae48f538e8806bc786e3817bd78ff6e6ace808ef1c4a91315f7; deployed engine pin 5ec59e3fe2bdebb43c0f015242fbcf5c701e5636. Trigger remains initial-shadow-run-2026-12-16. Direct status endpoint retrieval failed through web route; no newer date/action state inferred, no trigger or settlement.
+
+Render: research endpoint deploy dep-dcidhitbedkc73ego4q0 LIVE at 1205f3dc69629eb9095812a8f9da2e5f853024ce; forecast engine deploy dep-dce26ogn74is738pe56g LIVE at 5ec59e3fe2bdebb43c0f015242fbcf5c701e5636; main app deploy dep-dcfrpi6gekts73e5vq40 LIVE at 8cb3cd113dd94df99a8ac8cf12649f8c6135974d. No deployment/configuration change.
+
+Fresh TejHQ README: https://huggingface.co/datasets/tejhq/indian-markets/blob/main/README.md; terms: https://tejhq.dev/data-terms (revision 2026-11-26). Public parquet is month-lagged; adjusted-price API requires a free key. No key requested. Terms restrict personal use, prohibit raw redistribution and state TejHQ has no NSE/BSE/NSE Indices licence; exchange rights unconfirmed. The 18 Dec bulk-download announcement describes current whole-parquet route as Retail/Pro paid access and is excluded: https://tejhq.dev/blog/bulk-parquet-downloads. No raw data downloaded.
+
+Acceptance: engineering 6/7 exact-head PASS; production acceptance FAIL pending root-cause isolation. Historical holdout BLOCKED; predictive superiority NOT PROVEN; shadow integrity VALID (integrity only); freshness/action feed BLOCKED; portfolio and sector/index NOT TESTED; 126/252 NOT MATURED; external human review NOT PERFORMED. All results PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED. $0; no merge, deployment, rights bypass or investment execution; NO_TRADE.
