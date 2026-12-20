@@ -168,6 +168,68 @@ def analyse(req: ScanRequest):
         ]
     }
 
+
+class MarketMapItem(BaseModel):
+    symbol: str = Field(min_length=1, max_length=32)
+    sector: str = Field(min_length=2, max_length=80)
+    change_from_open_pct: float = Field(ge=-100, le=100)
+    volume_ratio: float = Field(ge=0, le=1000)
+
+class MarketMapRequest(BaseModel):
+    as_of: str
+    source_observed_at: str
+    source_name: str = Field(min_length=2, max_length=120)
+    source_class: Literal["EXCHANGE", "BROKER", "AUTHORIZED_PROVIDER", "USER_SUPPLIED"]
+    rights_status: Literal["PERSONAL_RESEARCH_ONLY", "PRODUCT_CLEARED", "UNKNOWN"] = "UNKNOWN"
+    expected_universe_count: int = Field(default=0, ge=0, le=1000)
+    items: list[MarketMapItem] = Field(min_length=1, max_length=500)
+
+    @model_validator(mode="after")
+    def unique_symbols(self):
+        symbols=[x.symbol.strip().upper() for x in self.items]
+        if len(symbols)!=len(set(symbols)):
+            raise ValueError("Market map must contain one row per symbol.")
+        return self
+
+@router.post("/market-map")
+def market_map(req: MarketMapRequest):
+    observed=datetime.fromisoformat(req.source_observed_at.replace("Z","+00:00"))
+    age=(datetime.now(timezone.utc)-observed.astimezone(timezone.utc)).total_seconds()/60
+    advancing=sum(1 for x in req.items if x.change_from_open_pct>0.05)
+    declining=sum(1 for x in req.items if x.change_from_open_pct < -0.05)
+    unchanged=len(req.items)-advancing-declining
+    groups={}
+    for x in req.items:
+        groups.setdefault(x.sector.strip(),[]).append(x)
+    sectors=[]
+    for name, rows in groups.items():
+        avg=sum(x.change_from_open_pct for x in rows)/len(rows)
+        breadth=sum(1 for x in rows if x.change_from_open_pct>0.05)/len(rows)*100
+        volume=sum(x.volume_ratio for x in rows)/len(rows)
+        sectors.append({"sector":name,"average_change_from_open_pct":round(avg,4),
+                        "advancing_breadth_pct":round(breadth,2),
+                        "average_volume_ratio":round(volume,3),"stock_count":len(rows)})
+    sectors.sort(key=lambda x:x["average_change_from_open_pct"],reverse=True)
+    rights_ok=req.rights_status in ("PERSONAL_RESEARCH_ONLY","PRODUCT_CLEARED")
+    fresh=-5 <= age <= 5
+    coverage=(len(req.items)/req.expected_universe_count) if req.expected_universe_count else None
+    return {
+        "as_of":req.as_of,"universe_count":len(req.items),
+        "coverage_ratio":round(min(coverage,1.0),4) if coverage is not None else None,
+        "coverage_status":"COMPLETE" if coverage is not None and coverage>=1 else "PARTIAL" if coverage is not None else "UNKNOWN",
+        "breadth":{"advancing":advancing,"declining":declining,"unchanged":unchanged,
+                   "advance_decline_ratio":round(advancing/declining,3) if declining else None,
+                   "advancing_pct":round(advancing/len(req.items)*100,2),
+                   "declining_pct":round(declining/len(req.items)*100,2)},
+        "sector_leadership":sectors,
+        "provenance":{"source_name":req.source_name,"source_class":req.source_class,
+                      "source_observed_at":req.source_observed_at,"age_minutes":round(age,2),
+                      "freshness_gate":"PASS" if fresh else "BLOCKED",
+                      "rights_status":req.rights_status,"rights_gate":"PASS" if rights_ok else "BLOCKED"},
+        "research_status":"RESEARCH_ONLY","decision":"NO_TRADE","orders_placed":False,
+        "note":"Descriptive breadth and sector leadership only; no predictive inference."
+    }
+
 @router.get("/health")
 def health():
     return {"status":"ready","engine":"candle-derived order blocks, liquidity, dual benchmark strength",
