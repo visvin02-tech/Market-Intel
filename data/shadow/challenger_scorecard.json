@@ -1,0 +1,395 @@
+{
+  "acceptance_limit": "No candidate can be promoted without a predeclared development-only power plan and a fresh confirmatory holdout.",
+  "candidate_forecasts_with_matured_settlements": 0,
+  "predeclared_family_size": 48,
+  "primary_metrics": "Brier loss; positive benchmark-minus-candidate improvement is better",
+  "results": {
+    "126:balanced_logistic:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "126:balanced_logistic:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "126:balanced_prior_corrected:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "126:balanced_prior_corrected:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "126:hist_gradient_boosting:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "126:hist_gradient_boosting:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "126:unweighted_logistic:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "126:unweighted_logistic:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "1:balanced_logistic:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "1:balanced_logistic:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "1:balanced_prior_corrected:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "1:balanced_prior_corrected:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "1:hist_gradient_boosting:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "1:hist_gradient_boosting:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "1:unweighted_logistic:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "1:unweighted_logistic:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "21:balanced_logistic:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "21:balanced_logistic:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "21:balanced_prior_corrected:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "21:balanced_prior_corrected:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "21:hist_gradient_boosting:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "21:hist_gradient_boosting:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "21:unweighted_logistic:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "21:unweighted_logistic:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "252:balanced_logistic:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "252:balanced_logistic:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "252:balanced_prior_corrected:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "252:balanced_prior_corrected:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "252:hist_gradient_boosting:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "252:hist_gradient_boosting:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "252:unweighted_logistic:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "252:unweighted_logistic:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "5:balanced_logistic:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "5:balanced_logistic:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "5:balanced_prior_corrected:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "5:balanced_prior_corrected:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "5:hist_gradient_boosting:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "5:hist_gradient_boosting:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "5:unweighted_logistic:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "5:unweighted_logistic:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "60:balanced_logistic:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "60:balanced_logistic:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "60:balanced_prior_corrected:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "60:balanced_prior_corrected:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "60:hist_gradient_boosting:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "60:hist_gradient_boosting:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "60:unweighted_logistic:EXPANDING_TRAINING_BASE_RATE": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    },
+    "60:unweighted_logistic:ZERO_RETURN_50PCT": {
+      "acceptance": "NOT_PROVEN_NO_PREDECLARED_POWER_PLAN",
+      "date_clusters": 0,
+      "holm_adjusted_p": 1.0,
+      "n_forecasts": 0,
+      "screening_signal": false,
+      "status": "NOT_TESTED_NO_MATURED_CANDIDATE_FORECASTS"
+    }
+  },
+  "status": "NOT_PROVEN_NO_MATURED_CANDIDATE_FORECASTS",
+  "trading_authorized": false,
+  "unique_forecast_origins": 0
+}

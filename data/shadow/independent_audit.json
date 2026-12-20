@@ -1,14 +1,14 @@
 {
   "audit_type": "INDEPENDENT_SHADOW_LEDGER_INTEGRITY_RECOMPUTATION",
   "errors": [],
-  "events": 220,
+  "events": 290,
   "external_human_review": "NOT_PERFORMED",
-  "forecasts": 60,
+  "forecasts": 120,
   "gate_audits": 160,
   "input_reconstruction_mismatches": 0,
-  "ledger_sha256": "6d1a0356ecbf2ebb5fb90e8b3f80a977a3984e5a8097fe76fab360c8927e0218",
+  "ledger_sha256": "2a8d53715366442411af77b91e9201c58f36a5b3865cc774848af297f37fc072",
   "predictive_accuracy": "NOT_CERTIFIED_BY_THIS_AUDIT",
-  "settlements": 0,
+  "settlements": 10,
   "status": "PASS_LEDGER_INTEGRITY",
   "trading_authorized": false
 }
