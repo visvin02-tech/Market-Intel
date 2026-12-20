@@ -25,10 +25,9 @@ from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
-from probability_challengers import fit_probability_candidates, predict_probability_candidates
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from probability_challengers import fit_probability_candidates, predict_probability_candidates
 ENGINE_SOURCE = Path(os.getenv("FORECAST_ENGINE_SOURCE", "/tmp/forecast_engine_src"))
 sys.path.insert(0, str(ENGINE_SOURCE))
 try:
