@@ -90,6 +90,27 @@ def _ece(y,p,bins=10):
         m=(p>=edges[i])&(p<(edges[i+1]) if i<bins-1 else p<=edges[i+1])
         if m.any(): err+=m.sum()/len(y)*abs(float(y[m].mean())-float(p[m].mean()))
     return float(err)
+def _fit_calibrated_classifier(train, test, feature_cols):
+    """Chronological holdout Platt calibration; no calibration rows enter base-model fit."""
+    from sklearn.linear_model import LogisticRegression
+    n=len(train)
+    split=int(np.floor(n*0.80))
+    fit=train.iloc[:split]
+    calibration=train.iloc[split:]
+    if len(fit)<150 or len(calibration)<30 or calibration.target_up.nunique()<2 or fit.target_up.nunique()<2:
+        raise ValueError("Insufficient chronological calibration sample or class diversity; probability output is withheld.")
+    base=make_pipeline(SimpleImputer(strategy="median"),StandardScaler(),
+        LogisticRegression(max_iter=2000,class_weight="balanced",random_state=17))
+    base.fit(fit[feature_cols],fit.target_up)
+    cal_score=base.decision_function(calibration[feature_cols]).reshape(-1,1)
+    calibrator=LogisticRegression(max_iter=1000,C=1.0,random_state=17)
+    calibrator.fit(cal_score,calibration.target_up)
+    test_score=base.decision_function(test[feature_cols]).reshape(-1,1)
+    probs=calibrator.predict_proba(test_score)[:,list(calibrator.classes_).index(1)]
+    return probs, {"method":"chronological_holdout_platt","base_fit_n":len(fit),
+        "calibration_n":len(calibration),"calibration_class_counts":calibration.target_up.value_counts().to_dict(),
+        "base_model":"balanced_logistic_regression","calibrator":"unweighted_logistic_regression_on_decision_score"}
+
 def evaluate_walk_forward(req):
     minimum=req.min_train_size+req.n_splits*req.test_size+req.horizon_bars
     if len(req.bars)<minimum: raise ValueError(f"Need at least {minimum} bars for this walk-forward design.")
@@ -103,10 +124,9 @@ def evaluate_walk_forward(req):
         train=f.iloc[:start-req.horizon_bars].dropna(subset=feature_cols+["forward_return"])
         test=f.iloc[list(range(start,end,req.horizon_bars))].dropna(subset=feature_cols+["forward_return"])
         if len(train)<200 or train.target_up.nunique()<2 or len(test)<5: raise ValueError(f"Fold {k+1} has insufficient train/test observations or target classes.")
-        clf=make_pipeline(SimpleImputer(strategy="median"),StandardScaler(),LogisticRegression(max_iter=2000,class_weight="balanced",random_state=17))
+        probs, calibration_info = _fit_calibrated_classifier(train,test,feature_cols)
         reg=make_pipeline(SimpleImputer(strategy="median"),StandardScaler(),Ridge(alpha=10.0))
-        clf.fit(train[feature_cols],train.target_up); reg.fit(train[feature_cols],train.forward_return)
-        probs=clf.predict_proba(test[feature_cols])[:,list(clf.classes_).index(1)]; pred=reg.predict(test[feature_cols])
+        reg.fit(train[feature_cols],train.forward_return); pred=reg.predict(test[feature_cols])
         base=float(train.target_up.mean()); vc=float(train.volatility_20.quantile(.67))
         for j,(_,r) in enumerate(test.iterrows()):
             rows.append({"actual_return":float(r.forward_return),"actual_up":int(r.target_up),"p":float(probs[j]),"pred":float(pred[j]),"base":base,"regime":"HIGH" if float(r.volatility_20)>=vc else "NORMAL"})
@@ -128,7 +148,7 @@ def evaluate_walk_forward(req):
     passed=all(checks.values())
     return {"status":"EVALUATED","validation_decision":"PASS_RESEARCH_BENCHMARKS" if passed else "FAIL_OR_INCONCLUSIVE","eligible_for_live_trading":False,"data_provenance":"USER_SUPPLIED_NOT_INDEPENDENTLY_AUTHENTICATED","data_source_declared":req.data_source,"factor_features_used":factor_features,"factor_catalog_fields_missing":[x for x in FACTOR_FIELDS if x not in factor_features],"factor_features_used":factor_features,"factor_catalog_fields_missing":[x for x in FACTOR_FIELDS if x not in factor_features],
       "observations":{"bars":len(df),"oos_forecasts":len(rows),"folds":len(folds)},
-      "design":{"method":"expanding_window_walk_forward","horizon_bars":req.horizon_bars,"forecast_step_and_label_gap":req.horizon_bars,"round_trip_cost_bps":req.transaction_cost_bps,"features":feature_cols,"technical_features":FEATURES,"point_in_time_factor_features":factor_features,"classification":"LogisticRegression with fold-local preprocessing","return_regression":"Ridge with fold-local preprocessing","baselines":["expanding positive-rate classifier","zero-return regression","buy-and-hold on identical origins"]},
+      "design":{"method":"expanding_window_walk_forward","horizon_bars":req.horizon_bars,"forecast_step_and_label_gap":req.horizon_bars,"round_trip_cost_bps":req.transaction_cost_bps,"features":feature_cols,"technical_features":FEATURES,"point_in_time_factor_features":factor_features,"classification":"balanced logistic regression plus chronological holdout Platt calibration (calibration rows excluded from base-model fit)","return_regression":"Ridge with fold-local preprocessing","probability_calibration":"fold-local chronological Platt; calibration sample is the final 20% of each training fold", "baselines":["expanding positive-rate classifier","zero-return regression","buy-and-hold on identical origins"]},
       "classification_metrics":{"accuracy":float(accuracy_score(y,cls)),"balanced_accuracy":float(balanced_accuracy_score(y,cls)),"precision":float(precision_score(y,cls,zero_division=0)),"recall":float(recall_score(y,cls,zero_division=0)),"f1":float(f1_score(y,cls,zero_division=0)),"roc_auc":auc,"brier":brier,"baseline_brier":bb,"brier_skill":float(1-brier/bb) if bb>0 else None,"log_loss":float(log_loss(y,np.clip(p,1e-6,1-1e-6),labels=[0,1])),"ece_10_bins":_ece(y,p)},
       "return_regression_metrics":{"mae":mae,"rmse":float(np.sqrt(mean_squared_error(a,q))),"r2":float(1-np.sum((a-q)**2)/max(np.sum((a-a.mean())**2),1e-15)),"skill_vs_zero":skill,"zero_baseline_mae":zero,"mean_residual":float(residual.mean()),"residual_lag1_autocorrelation":lag},
       "strategy_diagnostic":{"type":"long_only_thresholded","trades":int(active.sum()),"win_rate_after_cost":float((a[active]>cost).mean()) if active.any() else None,"compounded_strategy_return":sr,"compounded_buy_hold_same_origins":br,"max_drawdown":dd},
