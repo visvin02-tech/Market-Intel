@@ -21,4 +21,4 @@ jobs:
           pip install -r requirements.txt pytest
       - name: Run IPO regression suite
         run: |
-          pytest -q test_ipo_orchestration.py test_ipo_financial_analysis.py test_ipo_filing_ingestion.py test_ipo_subscription_ingestion.py
+          pytest -q test_ipo_orchestration.py test_ipo_financial_analysis.py test_ipo_filing_ingestion.py test_ipo_subscription_ingestion.py test_ipo_local_document_underwriting.py
