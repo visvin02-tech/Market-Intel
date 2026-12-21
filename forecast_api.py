@@ -132,7 +132,8 @@ def technical(req:TechnicalRequest):
             "net_strategy_return":validation["strategy_diagnostic"]["compounded_strategy_return"],
             "buy_hold_return":validation["strategy_diagnostic"]["compounded_buy_hold_same_origins"],
         },
-        "data_provenance":"CALLER_SUPPLIED_NOT_INDEPENDENTLY_AUTHENTICATED",\n        "probability_calibration":calibration_info,
+        "data_provenance":"CALLER_SUPPLIED_NOT_INDEPENDENTLY_AUTHENTICATED",
+        "probability_calibration":calibration_info,
         "eligible_for_live_trading":False,
         "warning":"Calibration corrects probability reliability only; it does not create directional skill. Inputs remain unauthenticated and output is not authorized for trading.",
     }
