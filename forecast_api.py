@@ -30,7 +30,7 @@ async def enforce_internal_forecast_access(request: Request, call_next):
     if not is_trusted_caller(client_host, networks):
         return JSONResponse(status_code=403, content={"code": "FORECAST_INTERNAL_CALLER_REQUIRED"})
     return await call_next(request)
-from forecast_validation import router as validation_router, ValidationRequest, evaluate_walk_forward
+from forecast_validation import router as validation_router, ValidationRequest, evaluate_walk_forward, _fit_calibrated_classifier
 app.include_router(validation_router)
 FEATURES=["ret_1","ret_5","ret_20","ma_20_gap","ma_50_gap","rsi_14","volatility_20","volume_z_20","atr_proxy"]
 
@@ -107,13 +107,16 @@ def technical(req:TechnicalRequest):
             "eligible_for_live_trading":False,
             "action":"NO_TRADE",
         }
-    x=features(df); x["target"]=(x.close.shift(-req.horizon_bars)/x.close-1>0).astype(int)
-    train=x.iloc[:-req.horizon_bars].dropna(subset=FEATURES+["target"])
+    x=features(df); x["target_up"]=(x.close.shift(-req.horizon_bars)/x.close-1>0).astype(int)
+    train=x.iloc[:-req.horizon_bars].dropna(subset=FEATURES+["target_up"])
     latest=x.dropna(subset=FEATURES).tail(1)
-    if len(train)<250 or train.target.nunique()<2 or latest.empty:
+    if len(train)<250 or train.target_up.nunique()<2 or latest.empty:
         return {"status":"ABSTAIN","reason":"Insufficient history or target classes","observations":len(train),"action":"NO_TRADE"}
-    model=make_pipeline(SimpleImputer(strategy="median"),StandardScaler(),LogisticRegression(max_iter=1500,class_weight="balanced"))
-    model.fit(train[FEATURES],train.target); p=float(model.predict_proba(latest[FEATURES])[0,1])
+    try:
+        calibrated, calibration_info = _fit_calibrated_classifier(train,latest,FEATURES)
+    except ValueError as exc:
+        return {"status":"ABSTAIN","reason":str(exc),"observations":len(train),"action":"NO_TRADE"}
+    p=float(calibrated[0])
     return {
         "status":"MODEL_OUTPUT_NOT_INVESTMENT_ADVICE",
         "horizon_bars":req.horizon_bars,
@@ -130,8 +133,9 @@ def technical(req:TechnicalRequest):
             "buy_hold_return":validation["strategy_diagnostic"]["compounded_buy_hold_same_origins"],
         },
         "data_provenance":"CALLER_SUPPLIED_NOT_INDEPENDENTLY_AUTHENTICATED",
+        "probability_calibration":calibration_info,
         "eligible_for_live_trading":False,
-        "warning":"A research benchmark pass is not proof of future profitability, probability calibration, or authorization to trade.",
+        "warning":"Calibration corrects probability reliability only; it does not create directional skill. Inputs remain unauthenticated and output is not authorized for trading.",
     }
 
 @app.post("/forecast/scenarios")

@@ -3,7 +3,7 @@ from unittest.mock import patch
 import forecast_api
 import numpy as np
 import pandas as pd
-from forecast_validation import ValidationRequest,evaluate_walk_forward,_validate_input,_features,_attach_factors
+from forecast_validation import ValidationRequest,evaluate_walk_forward,_validate_input,_features,_attach_factors,_fit_calibrated_classifier
 
 def make_bars(n=900,seed=21):
     rng=np.random.default_rng(seed); shock=rng.normal(.0004,.012,n); ret=np.zeros(n)
@@ -19,6 +19,19 @@ class Tests(unittest.TestCase):
         self.assertEqual(r["status"],"EVALUATED"); self.assertEqual(r["observations"]["folds"],4)
         self.assertIn("roc_auc",r["classification_metrics"]); self.assertIn("mae",r["return_regression_metrics"])
         self.assertFalse(r["eligible_for_live_trading"])
+    def test_fold_local_platt_calibration_uses_chronological_holdout(self):
+        bars=make_bars(900)
+        frame=_features(_validate_input(bars))
+        frame["target_up"]=(frame.close.shift(-5)/frame.close-1>0).astype(int)
+        train=frame.iloc[:-5].dropna(subset=["ret_1","ret_5","ret_20","ma_20_gap","ma_50_gap","rsi_14","volatility_20","volume_z_20","atr_proxy","target_up"])
+        test=train.tail(20)
+        probs,info=_fit_calibrated_classifier(train.iloc[:-20],test,
+            ["ret_1","ret_5","ret_20","ma_20_gap","ma_50_gap","rsi_14","volatility_20","volume_z_20","atr_proxy"])
+        self.assertEqual(info["method"],"chronological_holdout_platt")
+        self.assertGreaterEqual(info["calibration_n"],30)
+        self.assertTrue(np.isfinite(probs).all())
+        self.assertTrue(((probs>=0)&(probs<=1)).all())
+
     def test_point_in_time_factor_join_never_uses_future_publication(self):
         bars=make_bars(40)
         frame=_features(_validate_input(bars))
