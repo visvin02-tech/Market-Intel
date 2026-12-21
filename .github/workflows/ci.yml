@@ -45,7 +45,7 @@ jobs:
         if: always()
         shell: bash
         run: |
-          if [ "${{ steps.install.outcome }}" = "success" ] && [ "${{ steps.primary.outcome }}" = "success" ]; then
+          if [ "${{ steps.install.conclusion }}" = "success" ] && [ "${{ steps.primary.conclusion }}" = "success" ]; then
             echo "passed=true" >> "$GITHUB_OUTPUT"
           else
             echo "passed=false" >> "$GITHUB_OUTPUT"
@@ -86,7 +86,7 @@ jobs:
           exit 1
       - name: Alternate validation with isolated source path and focused suite
         id: alternate
-        if: steps.install.outcome == 'success'
+        if: steps.install.conclusion == 'success'
         continue-on-error: true
         run: |
           mkdir -p barrier-results
@@ -104,7 +104,7 @@ jobs:
         if: always()
         shell: bash
         run: |
-          if [ "${{ steps.install.outcome }}" = "success" ] && [ "${{ steps.alternate.outcome }}" = "success" ]; then
+          if [ "${{ steps.install.conclusion }}" = "success" ] && [ "${{ steps.alternate.conclusion }}" = "success" ]; then
             echo "passed=true" >> "$GITHUB_OUTPUT"
           else
             echo "passed=false" >> "$GITHUB_OUTPUT"
@@ -142,7 +142,7 @@ jobs:
           exit $?
       - name: Final independent diagnosis and full verification
         id: verify
-        if: steps.repair.outcome == 'success'
+        if: steps.repair.conclusion == 'success'
         continue-on-error: true
         shell: bash
         run: |
@@ -158,7 +158,7 @@ jobs:
         if: always()
         shell: bash
         run: |
-          if [ "${{ steps.repair.outcome }}" = "success" ] && [ "${{ steps.verify.outcome }}" = "success" ]; then
+          if [ "${{ steps.repair.conclusion }}" = "success" ] && [ "${{ steps.verify.conclusion }}" = "success" ]; then
             echo "passed=true" >> "$GITHUB_OUTPUT"
           else
             echo "passed=false" >> "$GITHUB_OUTPUT"
