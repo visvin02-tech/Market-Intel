@@ -53,11 +53,9 @@ def test_verified_material_adverse_finding_escalates():
     ))
     assert out["classification"] == "AVOID_OR_ESCALATE"
 
-def test_future_or_unverified_document_cannot_be_verified():
+def test_future_document_cannot_be_verified():
     with pytest.raises(ValidationError):
-        evidence("valuation", status="VERIFIED").model_copy(update={
-            "document_date": "2999-01-01T00:00:00+00:00"
-        }).model_validate if False else Evidence(
+        Evidence(
             factor="valuation", document_type="RHP", document_name="Issuer RHP",
             document_date="2999-01-01T00:00:00+00:00", page=1,
             excerpt="Relevant disclosure and financial information on this page.",
