@@ -130,7 +130,7 @@ def evaluate_walk_forward(req):
         base=float(train.target_up.mean()); vc=float(train.volatility_20.quantile(.67))
         for j,(_,r) in enumerate(test.iterrows()):
             rows.append({"actual_return":float(r.forward_return),"actual_up":int(r.target_up),"p":float(probs[j]),"pred":float(pred[j]),"base":base,"regime":"HIGH" if float(r.volatility_20)>=vc else "NORMAL"})
-        folds.append({"fold":k+1,"train_n":len(train),"test_n":len(test),"train_end":train.timestamp.iloc[-1].isoformat(),"test_start":test.timestamp.iloc[0].isoformat(),"test_end":test.timestamp.iloc[-1].isoformat()})
+        folds.append({"fold":k+1,"train_n":len(train),"test_n":len(test),"train_end":train.timestamp.iloc[-1].isoformat(),"test_start":test.timestamp.iloc[0].isoformat(),"test_end":test.timestamp.iloc[-1].isoformat(),"calibration":calibration_info})
     y=np.array([r["actual_up"] for r in rows]); p=np.array([r["p"] for r in rows]); bp=np.array([r["base"] for r in rows])
     a=np.array([r["actual_return"] for r in rows]); q=np.array([r["pred"] for r in rows]); cls=(p>=.5).astype(int)
     auc=float(roc_auc_score(y,p)) if len(np.unique(y))==2 else None
