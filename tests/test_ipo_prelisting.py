@@ -27,6 +27,9 @@ def payload(**updates):
 def test_prelisting_apply_does_not_require_live_market_data_or_qib():
     result = assess_prelisting(PreListingRequest(**payload()))
     assert result["recommendation"] == "APPLY"
+    assert result["score_type"] == "UNDERWRITING_SCORE_NOT_PROBABILITY"
+    assert result["listing_gain_probability"] is None
+    assert result["probability_status"].startswith("NOT_CALIBRATED")
     assert result["policy"]["live_market_price_required"] is False
     assert result["subscription"]["provided"] is False
 

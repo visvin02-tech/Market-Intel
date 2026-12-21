@@ -1,0 +1,96 @@
+name: MarketIntel prospective shadow validation
+
+on:
+  push:
+    branches:
+      - research/model-proof-framework-2026-12-16
+    paths:
+      - "shadow_validation.py"
+      - "scripts/run_shadow_validation.py"
+      - "scripts/score_shadow_challengers.py"
+      - "probability_challengers.py"
+      - "tests/test_probability_challengers.py"
+      - "tests/test_score_shadow_challengers.py"
+      - "scripts/independent_shadow_ledger_audit.py"
+      - ".github/workflows/model-shadow-validation.yml"
+      - "data/shadow/trigger.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: marketintel-private-shadow
+  cancel-in-progress: false
+
+jobs:
+  shadow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FORECAST_ENGINE_COMMIT: 5ec59e3fe2bdebb43c0f015242fbcf5c701e5636
+      FORECAST_ENGINE_SOURCE: /tmp/forecast_engine_src
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+
+      - name: Fetch exact deployed forecast-engine source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$FORECAST_ENGINE_COMMIT"
+          actual="$(git rev-parse FETCH_HEAD)"
+          test "$actual" = "$FORECAST_ENGINE_COMMIT"
+          mkdir -p "$FORECAST_ENGINE_SOURCE"
+          git show "$actual:forecast_api.py" > "$FORECAST_ENGINE_SOURCE/forecast_api.py"
+          git show "$actual:forecast_validation.py" > "$FORECAST_ENGINE_SOURCE/forecast_validation.py"
+          echo "Pinned engine commit: $actual"
+
+      - name: Install free open-source runtime dependencies
+        run: python -m pip install numpy pandas scikit-learn fastapi pydantic requests pytest
+
+      - name: Test append-only shadow ledger
+        run: python -m pytest -q tests/test_shadow_validation.py
+
+      - name: Test leakage-aware challenger and matured-only scoring
+        run: python -m pytest -q tests/test_probability_challengers.py tests/test_score_shadow_challengers.py
+
+      - name: Run frozen prospective shadow predictions and settle matured outcomes
+        run: PYTHONPATH="$FORECAST_ENGINE_SOURCE" python scripts/run_shadow_validation.py
+
+      - name: Score matured challenger forecasts without promoting any model
+        run: python scripts/score_shadow_challengers.py --ledger data/shadow/shadow_predictions.jsonl --out data/shadow/challenger_scorecard.json
+
+      - name: Independently audit shadow ledger integrity
+        run: python scripts/independent_shadow_ledger_audit.py --ledger data/shadow/shadow_predictions.jsonl --out data/shadow/independent_audit.json
+
+      - name: Persist derived shadow ledger only
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/shadow/shadow_predictions.jsonl data/shadow/latest_run.json data/shadow/independent_audit.json data/shadow/challenger_scorecard.json
+          if git diff --cached --quiet; then
+            echo "No new forecast or settlement events."
+          else
+            git commit -m "shadow: append immutable forecast and settlement events"
+            git fetch --no-tags origin "${GITHUB_REF_NAME}"
+            git rebase "origin/${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Publish run status (derived metadata only)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marketintel-shadow-status-${{ github.run_id }}
+          path: |
+            data/shadow/latest_run.json
+            data/shadow/independent_audit.json
+            data/shadow/challenger_scorecard.json
+          if-no-files-found: warn
+          retention-days: 30

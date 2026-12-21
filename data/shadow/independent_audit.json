@@ -1,0 +1,14 @@
+{
+  "audit_type": "INDEPENDENT_SHADOW_LEDGER_INTEGRITY_RECOMPUTATION",
+  "errors": [],
+  "events": 350,
+  "external_human_review": "NOT_PERFORMED",
+  "forecasts": 120,
+  "gate_audits": 220,
+  "input_reconstruction_mismatches": 0,
+  "ledger_sha256": "c6ff76218345da3a4b1bd6dcf6d568c6b2d95c459ae095a255b8d616dd38c12f",
+  "predictive_accuracy": "NOT_CERTIFIED_BY_THIS_AUDIT",
+  "settlements": 10,
+  "status": "PASS_LEDGER_INTEGRITY",
+  "trading_authorized": false
+}
