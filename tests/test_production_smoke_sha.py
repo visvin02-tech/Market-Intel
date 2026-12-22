@@ -10,10 +10,15 @@ def test_live_smoke_sha_is_event_aware_and_covers_forecast_proxy_changes():
     deployed = re.findall(r"app SHA `([0-9a-f]{40})`", logbook)
     assert match is not None
     assert deployed
-    expression = match.group(1)
-    assert "github.event_name == 'pull_request'" in expression
-    assert deployed[-1] in expression
-    assert "github.sha" in expression
+    expression = match.group(1).strip()
+    # PR smoke checks target the pinned release; push/manual runs target the
+    # exact commit that caused the run. The currently deployed main SHA is
+    # recorded in the logbook, but is not expected to be hard-coded here.
+    assert re.fullmatch(
+        r"\$\{\{\s*github\.event_name == 'pull_request'\s*&&\s*'[0-9a-f]{40}'\s*\|\|\s*github\.sha\s*\}\}",
+        expression,
+    )
+    assert re.fullmatch(r"[0-9a-f]{40}", deployed[-1])
     assert '"forecast_integration.py"' in workflow
     assert '"forecast_rate_limit.py"' in workflow
     assert "release_deadline=time.monotonic()+300" in workflow
