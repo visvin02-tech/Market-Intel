@@ -2479,3 +2479,8 @@ PASS: PR #168 exact-head CI; PR #169 two forecast CI workflows; Render live comm
 - Historical tournament: workflow file on main still has push trigger limited to `research/model-proof-framework-2026-12-16`; no historical tournament run or derived scorecard was found in this run. Main workflow activation remains BLOCKED pending PR #170 review. The top-50 monthly scenario matrix, January–June to July strict forward test, regime strata, date-cluster bootstrap/Holm inference, and chronological portfolio economics remain NOT TESTED.
 - Acceptance: recovery full-suite FAIL; shadow ledger structural integrity PASS; prospective accuracy NOT TESTED (0 matured candidate outcomes); historical predictive superiority NOT PROVEN; 126/252-session maturity NOT PROVEN; external human review NOT PERFORMED. All decisions NO_TRADE. PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED. No spending, restricted data access, secrets, authorization changes, merge, deployment, or execution.
 - Next action: PR #171 exact-head CI must prove the corrected test contract without weakening runtime SHA/ancestry checks; then approved workflow activation and actual rights-compliant historical tournament. Preserve minimum sample requirements and keep long-horizon cells blocked until matured.
+
+
+## Hourly surveillance addendum — 2026-12-23 15:40 IST
+
+Detailed current-run evidence, exact PR heads/check runs, Render deploy identities, stale-SHA live-smoke diagnosis, shadow ledger state, TejHQ status limitation and acceptance disposition: [2026-12-23 15:40 IST surveillance addendum](addenda/2026-12-23-1540-IST-model-proof-surveillance.md). No merge, deployment, data-rights change, spend or investment execution. Predictive accuracy remains NOT TESTED / NOT PROVEN; all decisions NO_TRADE.
