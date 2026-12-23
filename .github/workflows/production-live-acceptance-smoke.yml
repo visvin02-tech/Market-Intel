@@ -29,7 +29,7 @@ jobs:
       - name: Verify current Render deployment and fail-closed production routes
         env:
           MARKETINTEL_BASE_URL: https://marketintel-v12-o4qc.onrender.com
-          EXPECTED_APP_SHA: ${{ github.event_name == 'pull_request' && '8cb3cd113dd94df99a8ac8cf12649f8c6135974d' || github.sha }}
+          EXPECTED_APP_SHA: ${{ github.event_name == 'pull_request' && '934af443d0e3ccb8f1d91471351f53c76b9bcfa5' || github.sha }}
         run: |
           python - <<'PY'
           import json, os, time, urllib.error, urllib.request
