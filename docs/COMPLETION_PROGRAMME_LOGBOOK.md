@@ -2489,3 +2489,8 @@ Detailed current-run evidence, exact PR heads/check runs, Render deploy identiti
 ## Hourly surveillance addendum — 2026-12-23 16:43 IST
 
 Detailed current-run evidence, CI/release state, shadow ledger/scorecard, TejHQ rights/freshness limitation and acceptance matrix: [2026-12-23 16:43 IST surveillance addendum](addenda/2026-12-23-1643-IST-model-proof-surveillance.md). No merge, deployment, rights change, spend or investment execution. Predictive accuracy remains NOT TESTED / NOT PROVEN; opening-gap accuracy BLOCKED / NOT TESTED; all decisions NO_TRADE.
+
+
+## Hourly surveillance addendum — 2026-12-23 17:40 IST
+
+Detailed current-run evidence, exact failing recovery run, live Render deployment identities, shadow scorecard, TejHQ rights/freshness and opening-gap source limitations: [2026-12-23 17:40 IST surveillance addendum](addenda/2026-12-23-1740-IST-model-proof-surveillance.md). No merge, deployment, data-rights change, spend or investment execution. Predictive accuracy remains NOT TESTED / NOT PROVEN; opening-gap accuracy BLOCKED / NOT TESTED; all decisions NO_TRADE.
