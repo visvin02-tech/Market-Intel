@@ -2494,3 +2494,8 @@ Detailed current-run evidence, PR and workflow states, Render deployment identit
 ## Hourly surveillance addendum — 2026-12-24 20:45 IST
 
 Detailed current-run evidence, exact main SHA, PR #155 merged status, workflow refresh step status, Render deploy identities, shadow/scorecard maturity, TejHQ retrieval and rights gates, and opening-direction evidence: [2026-12-24 20:45 IST surveillance addendum](addenda/2026-12-24-2045-IST-model-proof-surveillance.md). No merge, deployment, rights change, spending, or live execution. Predictive acceptance remains NOT PROVEN; all decisions NO_TRADE.
+
+
+## Hourly surveillance addendum — 2026-12-25 00:46 IST
+
+Detailed current-run evidence, exact main and research branch SHAs, PR #155 merged state, both workflow definitions and activation limitation, latest Actions health-monitor run, read-only Render service/deploy identities, shadow and challenger blob hashes, TejHQ docs/terms and status retrieval limitation, and full acceptance matrix: [2026-12-25 00:46 IST surveillance addendum](addenda/2026-12-25-0046-IST-model-proof-surveillance.md). No dispatch, trigger write, merge, deployment, credentials, rights change, spending, or live execution. Predictive acceptance remains NOT PROVEN; all decisions NO_TRADE.
