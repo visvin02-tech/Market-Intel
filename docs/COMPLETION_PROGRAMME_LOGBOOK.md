@@ -2484,3 +2484,8 @@ PASS: PR #168 exact-head CI; PR #169 two forecast CI workflows; Render live comm
 ## Hourly surveillance addendum — 2026-12-23 15:40 IST
 
 Detailed current-run evidence, exact PR heads/check runs, Render deploy identities, stale-SHA live-smoke diagnosis, shadow ledger state, TejHQ status limitation and acceptance disposition: [2026-12-23 15:40 IST surveillance addendum](addenda/2026-12-23-1540-IST-model-proof-surveillance.md). No merge, deployment, data-rights change, spend or investment execution. Predictive accuracy remains NOT TESTED / NOT PROVEN; all decisions NO_TRADE.
+
+
+## Hourly surveillance addendum — 2026-12-24 19:41 IST
+
+Detailed evidence: [2026-12-24 19:41 IST surveillance addendum](addenda/2026-12-24-1941-IST-model-proof-surveillance.md). PR #180 exact-head read-only production acceptance and all recovery barriers passed; forecast-service smoke was cancelled. No merge, deployment, trigger update, rights change, spending, or execution. Predictive acceptance remains NOT PROVEN; all decisions NO_TRADE.
