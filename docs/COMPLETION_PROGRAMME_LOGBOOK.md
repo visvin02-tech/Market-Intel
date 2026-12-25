@@ -2589,3 +2589,16 @@ Source refresh run `51815829248` succeeded but its adapter refresh step was SKIP
 One-session diagnostic remains 60.0% (6/10), PRELIMINARY/LOW POWER, one target-date cluster; official engine gates abstained. Historical/scenario/opening-gap tests remain NOT TESTED; long-horizon maturity BLOCKED/NOT PROVEN; external human review NOT PERFORMED. Detailed evidence and next actions: [22:47 IST audit addendum](addenda/2026-12-25-2247-IST-model-proof-hourly-audit.md).
 
 Status: ledger integrity PASS; forecast superiority NOT PROVEN; rights-gated historical validation BLOCKED; no market data, raw files, authorization, spend, merge, deployment or execution. Every decision NO_TRADE.
+
+
+## Hourly execution audit — 2026-12-25 23:44 IST
+
+Main HEAD at inspection: `9eed1945ac4aacafe0e515b09f8e206b14b6de8f`. PR #155 remains closed/merged at `731d98fdc8abfc8931c1b5adb33c666826143126`; PR #171 remains open/draft at `4c59c94715e1b5981806d35b65bbd9084b0e6bfe`. A fresh Render deployment SHA could not be read from the connected service response; the previously verified engine pin remains `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`, with no deployment action.
+
+Latest source-refresh run `51825694742` and health monitor `51825553237` succeeded. Recovery run `51820767669` again had three successful barrier jobs (`160206945513`, `160207202144`, `160207528323`) and failed aggregator `160207924480` at `Consolidate outcome`; root issue remains output propagation. No unchanged retry.
+
+Shadow ledger remains blob `b0acedac7f0824c503040211e39ae280da1e946a`, 350 events (120 forecasts, 220 gate audits, 10 settlements). Independent audit blob `8344710f20407a649c412d50df4c778adeada987` passes with 0 errors and 0 reconstruction mismatches; ledger SHA-256 `c6ff76218345da3a4b1bd6dcf6d568c6b2d95c459ae095a255b8d616dd38c12f`. latest_run blob `aab983901ed5c4088eb8d8d913a0fb9ad6e5b30e` remains dated 20 Dec 20:18Z, source trading date 18 Dec, no new events. No new settlements or trigger. One-session diagnostic remains 60.0% (6/10), PRELIMINARY/LOW POWER; official gates abstained; candidate outcomes 0/48.
+
+TejHQ public terms `https://tejhq.dev/data-terms` (2026-11-26) continue to state no exchange data licence and no raw redistribution. API docs `https://tejhq.dev/docs` (checked 25 Dec) classify keyless OHLCV/snapshot/actions separately from adjusted-price free-key endpoints. No key or API call used. Historical tournament remains BLOCKED pending a reviewed default-deny rights guard; no raw market data fetched. Scenario and opening-gap tests remain NOT TESTED; long horizons remain BLOCKED/NOT PROVEN; external human review NOT PERFORMED. Details: [23:44 IST audit addendum](addenda/2026-12-25-2344-IST-model-proof-hourly-audit.md).
+
+Status: ledger integrity PASS; predictive superiority NOT PROVEN; data rights/source freshness unresolved; no raw data, restricted/paid data, credentials, authorization, spending, merge, deployment or execution. Every decision NO_TRADE.
