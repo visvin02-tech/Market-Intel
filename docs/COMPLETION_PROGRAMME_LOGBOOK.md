@@ -2662,3 +2662,18 @@ Acceptance: stored ledger structural integrity PASS (carried forward); PR #171 t
 
 ## Correction — 2026-12-26 03:47 IST audit metadata
 The 03:47 IST record above contains a transcription error in the stated main logbook HEAD. The correct inspected main HEAD before the 03:47 documentation append was `414192602f40a6127473f72b08213808ff1d8f5a` (not the mistyped value in that record). The subsequent logbook update commit is `34badf7158310bbb23603fab7b8c5452ac615d2b`; the dated addendum commit is `cbcf8d05aae46e5b3a3c9264cf5b7cd9b4391690`. This correction is append-only; no prior entry was rewritten.
+
+
+## Hourly execution audit — 2026-12-26 04:48 IST
+
+Fresh public checks: TejHQ terms (revision 2026-11-26) and API documentation were reviewed. TejHQ confirms no exchange licence; the data terms are personal-use only and prohibit raw-data redistribution. Keyless API scope includes OHLCV, snapshots and corporate actions; adjusted prices/symbol history require a free key. No key was requested. Fresh web search and direct open of `https://api.tejhq.dev/v1/status` did not return status JSON. Source trading date/action state is BLOCKED; no corporate-action absence inferred and no trigger written.
+
+GitHub: main HEAD last evidenced in the logbook is `414192602f40a6127473f72b08213808ff1d8f5a`. Latest associated push run `51842119200` failed. Barrier jobs `160275054798`, `160275371713`, `160275711223` each completed at job level but wrote `passed=false`; aggregator `160276011418` failed with b1/b2/b3 false. Barrier 1/2 artifacts were not created (empty `barrier-results/`); barrier 3 artifact `17869713444` exists with ZIP SHA-256 `f06ef3611180a66633e2eb62f557f1baa310fcc5bc85f151509387a8e040f3ea`. Do not rerun unchanged. PR #171 and #180 plus docs PRs #183/#184 remain open in the current search; exact PR #171 head was not re-fetched and is NOT RE-VERIFIED.
+
+Render: main app live deploy `dep-dckcbg56e07s73fj0r9g` at `934af443d0e3ccb8f1d91471351f53c76b9bcfa5`; forecast engine live deploy `dep-dce26ogn74is738pe56g` at pinned `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; research endpoint last evidenced at `1205f3dc69629eb9095812a8f9da2e5f853024ce`. No secrets/environment values read.
+
+Shadow: latest_run blob `aab983901ed5c4088eb8d8d913a0fb9ad6e5b30e` remains source date 18 Dec 2026, completed 20 Dec 20:18:54Z, 10 symbols, 350 events, zero new events. No settlement or ledger update. Stored ledger SHA-256 `c6ff76218345da3a4b1bd6dcf6d568c6b2d95c459ae095a255b8d616dd38c12f` and stored structural audit remain carried-forward, not rerun. Prior one-session directional accuracy remains 60.0% (6/10), PRELIMINARY/LOW POWER, one date cluster; not a new result. Candidate metrics are user-supplied/unauthenticated and not accepted evidence.
+
+Acceptance: ledger integrity PASS (carried forward only); main recovery CI FAIL; TejHQ freshness BLOCKED; historical tournament BLOCKED pending a verified default-deny exchange-rights guard; scenario and opening-gap tests NOT TESTED; predictive superiority NOT PROVEN; 21/60/126/252-session maturity BLOCKED/NOT PROVEN; external human review NOT PERFORMED. Engine fold-size defect unchanged. Detailed record: [04:48 IST addendum](addenda/2026-12-26-0448-IST-model-proof-hourly-audit.md).
+
+No raw data, credentials, spending, source trigger, workflow dispatch, merge, deployment or execution. PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED. Every decision remains NO_TRADE.
