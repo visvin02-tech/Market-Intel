@@ -2530,3 +2530,8 @@ PR #155 is verified CLOSED/MERGED (merge commit `731d98fdc8abfc8931c1b5adb33c666
 ## Hourly surveillance addendum — 2026-12-25 06:43 IST
 
 Detailed current-run evidence, exact PR heads and workflow results, main recovery failure diagnosis, Render live deploy SHAs, shadow ledger and scorecard hashes, rights-gated historical run, TejHQ terms/status retrieval, and Christmas market-closure disposition: [2026-12-25 06:43 IST surveillance addendum](addenda/2026-12-25-0643-IST-model-proof-surveillance.md). No merge, deployment, workflow dispatch, data trigger, rights change, credentials, spending or live execution. Prospective accuracy remains NOT TESTED (zero matured eligible forecasts); historical predictive superiority remains NOT PROVEN; all decisions NO_TRADE.
+
+
+## Hourly surveillance addendum — 2026-12-25 07:43 IST
+
+Detailed current-run evidence, exact PR heads and Actions runs, barrier-output and stale-SHA failure diagnosis, freshly verified Render live deploy identities, shadow/scorecard hashes and maturity, TejHQ documentation/terms and status retrieval, and official NSE Christmas closure: [2026-12-25 07:43 IST surveillance addendum](addenda/2026-12-25-0743-IST-model-proof-surveillance.md). No data trigger, settlement, merge, deployment, credential request, rights change, spend or investment execution. Prospective accuracy NOT TESTED; historical tournament BLOCKED; 126/252-session maturity NOT PROVEN; external human review NOT PERFORMED. All decisions NO_TRADE; PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED.
