@@ -37,3 +37,7 @@
 - NOT PROVEN: predictive superiority and 21/60/126/252-session prospective maturity. External human review NOT PERFORMED.
 - Next actions: fix stale SHA assertion only on isolated research branch and require fresh exact-head CI; preserve rights gate; retry status/action feed on next hourly run; on 28-Dec use only verified pre-open forecasts and authorized available data. No weakened thresholds or holdout tuning.
 
+
+
+## Append-only correction — Render main application inventory
+A subsequent same-run Render deploy-list read for service `srv-dc7rcbvlk1mc73fk1j1g` confirms the main application live deploy `dep-dckcbg56e07s73fj0r9g` remains at exact commit `934af443d0e3ccb8f1d91471351f53c76b9bcfa5` (deployment updatedAt `2026-12-26T00:46:29.228768Z`). This supersedes the earlier sentence saying the main app deployment was not re-listed; no secrets or environment values were accessed and no deployment was triggered.
