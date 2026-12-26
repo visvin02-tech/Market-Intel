@@ -2848,3 +2848,15 @@ See [20:40 IST dated addendum](addenda/2026-12-26-2040-IST-model-proof-hourly-au
 - Main/research shadow files match: latest_run blob `aab983901ed5c4088eb8d8d913a0fb9ad6e5b30e`; ledger blob `b0acedac7f0824c503040211e39ae280da1e946a`; stored audit blob `8344710f20407a649c412d50df4c778adeada987`; trigger blob `7ec4fd2981cb4b8ebe0c358272a8da156a6cc970`. Stored audit's ledger SHA-256 is `c6ff76218345da3a4b1bd6dcf6d568c6b2d95c459ae095a255b8d616dd38c12f`; not recomputed this turn.
 - All outputs PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED. $0 spend; no credentials, raw bars, merge, deployment, trigger, DB mutation or execution. Every decision NO_TRADE.
 - Next action: repair the stale SHA contract separately; retry source status/actions; only trigger once on a newer verified trading date; perform independent scorecard and scenario recomputation; keep long horizons NOT PROVEN.
+
+
+## 2026-12-27 02:47 IST — hourly model-proof audit
+- Addendum: [2026-12-27-0247-IST-model-proof-hourly-audit.md](addenda/2026-12-27-0247-IST-model-proof-hourly-audit.md).
+- Addendum commit: `f724320107d946455ce9c71e057f6218172c3e64`; main logbook prior blob SHA: `9c9e95865f6c302350c9252c7c0dc7439f8be294`.
+- PASS: latest main Render deploy `dep-dckcbg56e07s73fj0r9g` is LIVE at `934af443d0e3ccb8f1d91471351f53c76b9bcfa5`; pinned forecast engine `dep-dce26ogn74is738pe56g` is LIVE at `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`. Correct prior stale-deploy wording: older main deploy `dep-dcf31mq9lscs73fjcr10` is deactivated/superseded, not the current main deployment.
+- FAIL: recovery run `51995255565`; barriers 1–3 each expose `passed=false`; final aggregator fails. Diagnostic artifact SHA-256 `c3dbf0d61be3c81649f636dcff50930615e32794e536f56a59ba16e4a0f524e5`. No unchanged retry.
+- BLOCKED: latest TejHQ status retrieval returned Internal Error; latest recorded trading date remains 2026-12-18. No trigger or settlement. Workflow YAML paths guessed under `.github/workflows/` returned 404; exact triggers not freshly inspected.
+- Shadow ledger: 350 events (120 forecasts, 220 gate audits, 10 settlements), latest event 2026-12-20T12:23:02.691089Z; ledger blob `b0acedac7f0824c503040211e39ae280da1e946a`; latest_run blob `aab983901ed5c4088eb8d8d913a0fb9ad6e5b30e`. Stored audit says VALID/0 errors but was not rerun this turn.
+- 148 nested candidate-validation records: audit-record-weighted directional accuracy 49.67/49.58/47.67/47.00/52.00/40.00% for 1/5/21/60/126/252 sessions. Mean Brier skill is negative at all six horizons (-0.0460/-0.0987/-0.1207/-0.0917/-0.0415/-0.0675). These are overlapping, non-independent per-symbol audit summaries, not pooled accuracy; LOW_POWER_NOT_PROVEN and source provenance not independently authenticated. Prospective accuracy remains NOT CALCULABLE.
+- NOT TESTED: fresh independent ledger/metric recomputation, tournament, scenario matrix, opening-gap scoring, date-cluster bootstrap, Holm inference and full portfolio simulation. External human review NOT PERFORMED.
+- PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; $0 spend; no credentials, raw bars, merge, deployment, DB mutation or execution. Every decision NO_TRADE.
