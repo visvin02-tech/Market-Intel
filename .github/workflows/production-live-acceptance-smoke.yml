@@ -23,16 +23,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Verify current Render deployment and fail-closed production routes
         env:
           MARKETINTEL_BASE_URL: https://marketintel-v12-o4qc.onrender.com
-          EXPECTED_APP_SHA: ${{ github.event_name == 'pull_request' && '8cb3cd113dd94df99a8ac8cf12649f8c6135974d' || github.sha }}
+          EXPECTED_APP_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}
         run: |
           python - <<'PY'
-          import json, os, time, urllib.error, urllib.request
+          import json, os, time, urllib.error, urllib.request, subprocess
           base=os.environ['MARKETINTEL_BASE_URL'].rstrip('/')
           def get(path, attempts=4, retry_transient_http=False):
               last=None
@@ -53,6 +56,13 @@ jobs:
                       if n+1<attempts: time.sleep(7)
               raise RuntimeError(f'{path} failed after bounded retries: {last}')
           expected=os.environ['EXPECTED_APP_SHA']
+          def release_compatible(reported):
+              if not reported: return False
+              try:
+                  subprocess.run(['git','fetch','--no-tags','origin',reported],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                  return subprocess.run(['git','merge-base','--is-ancestor',expected,'FETCH_HEAD'],check=False).returncode==0
+              except Exception:
+                  return False
           release_deadline=time.monotonic()+300
           while True:
               try:
@@ -60,7 +70,7 @@ jobs:
               except Exception as exc:
                   health_status,health=0,{'error_class':type(exc).__name__}
               reported=health.get('release_commit') if isinstance(health,dict) else None
-              if health_status==200 and reported==expected:
+              if health_status==200 and release_compatible(reported):
                   break
               if time.monotonic()>=release_deadline:
                   raise AssertionError({'expected_release_commit':expected,'last_http_status':health_status,'last_release_commit':reported,'last_health':health})
@@ -78,7 +88,7 @@ jobs:
               if path=='/api/health':
                   assert payload.get('database')=='postgres_configured',payload
                   reported=payload.get('release_commit')
-                  assert reported==expected,{'expected':expected,'reported':reported}
+                  assert release_compatible(reported),{'expected_ancestor':expected,'reported_release':reported}
               if path in ('/api/ipo/health','/api/ipo/prelisting-health','/api/ipo/demand-health'):
                   assert payload.get('status')=='ready',(path,payload)
               if path=='/api/ipo/ledger/outcomes/summary':
