@@ -2871,3 +2871,10 @@ See [20:40 IST dated addendum](addenda/2026-12-26-2040-IST-model-proof-hourly-au
 - Historical candidate counterexample: AXISBANK 252-session diagnostic, 10 OOS forecasts, directional/balanced accuracy 10%, ROC-AUC 0.04, Brier 0.3791 vs base-rate 0.2788, Brier skill -0.3597, LOW_POWER_NOT_PROVEN, source provenance not independently authenticated. This is not prospective evidence or accepted portfolio economics.
 - NOT TESTED: fresh independent ledger/metric recomputation, historical tournament, scenario matrix, opening-gap scoring (Sunday), bootstrap/Holm inference and full portfolio simulation. Prospective eligible accuracy remains NOT CALCULABLE; long-horizon maturity NOT PROVEN; external human review NOT PERFORMED.
 - All results PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED. No raw bars, secrets, credentials, paid services, dispatch, merge, deployment, DB mutation or execution. $0 spend; every decision NO_TRADE.
+
+
+## 2026-12-27 03:42 IST — workflow trigger supplement
+- Supplement: [2026-12-27-0342-workflow-trigger-supplement.md](addenda/2026-12-27-0342-workflow-trigger-supplement.md), commit `e27c0702c42dc7269d64c6c35e484e9fd94b02f2`.
+- Freshly inspected workflow blobs: shadow `c6b884c724d925b1f1fd7d61c485e54c66908e1c`; historical `21fd280a12bd1c1b7d35b9b4e8b1acaba9643dc4`.
+- Both push filters include only `research/model-proof-framework-2026-12-16`, not `main`; both have `workflow_dispatch`. Shadow trigger path includes `data/shadow/trigger.txt`, but a main-branch push will not trigger it under current branch filters.
+- PASS: workflow trigger definitions inspected. BLOCKED: main-branch automatic trigger coverage. NOT TESTED: manual workflow dispatch. No dispatch, synthetic push, trigger edit, merge or deployment.
