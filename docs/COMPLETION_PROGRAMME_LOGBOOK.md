@@ -2878,3 +2878,13 @@ See [20:40 IST dated addendum](addenda/2026-12-26-2040-IST-model-proof-hourly-au
 - Freshly inspected workflow blobs: shadow `c6b884c724d925b1f1fd7d61c485e54c66908e1c`; historical `21fd280a12bd1c1b7d35b9b4e8b1acaba9643dc4`.
 - Both push filters include only `research/model-proof-framework-2026-12-16`, not `main`; both have `workflow_dispatch`. Shadow trigger path includes `data/shadow/trigger.txt`, but a main-branch push will not trigger it under current branch filters.
 - PASS: workflow trigger definitions inspected. BLOCKED: main-branch automatic trigger coverage. NOT TESTED: manual workflow dispatch. No dispatch, synthetic push, trigger edit, merge or deployment.
+
+
+## 2026-12-27 04:48 IST — hourly model-proof audit
+- Addendum: [2026-12-27-0448-IST-model-proof-hourly-audit.md](addenda/2026-12-27-0448-IST-model-proof-hourly-audit.md); SHA-256 `877601ef5b10b75ffb135a59e7834ddfaca7b494d5bf34941219debf5b05872b`; addendum commit `d5a9e11bbac93f73a395de4ca67cebb455ebce12`.
+- Main HEAD before this append: `68e742c061b7cbc39b37945e7120f0b27c341c14`; main logbook blob before append: `97f53bd3ee0919360df74e45fe69c8ce06b92e88`.
+- PASS: PR #155 is merged (merge commit `731d98fdc8abfc8931c1b5adb33c666826143126`); exact live Render engine commit `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; current shadow/historical workflow definitions inspected.
+- BLOCKED: PR #170 remains open/draft; both main workflow push filters still omit main. TejHQ status URL returned Internal Error and runtime DNS lookup failed; latest source date remains 2026-12-18. No trigger, settlement or action-free inference.
+- FAIL: recovery workflow run `52016443384`; barrier 3 summary compile=0/import=0/tests=1/API=0. Artifact `17938653595`, SHA-256 `3f1cf650583ad10e9df330d40a2bad48ddd866d9bc47674b12ccdc2ebf9dba45`. Exact failing assertion requires inspection of artifact `final-tests.log`; no retry.
+- NOT TESTED: fresh independent ledger recomputation, historical tournament, scenario matrix, opening-gap score, bootstrap/Holm, full portfolio simulation, manual dispatch and external human review. AXISBANK 252-session counterexample remains 10% directional accuracy over 10 OOS forecasts, LOW_POWER_NOT_PROVEN.
+- Research-only, not product-cleared; no spending, credentials, raw data persistence, merge, deployment, DB change or execution. Every decision NO_TRADE. Next: inspect artifact failure; repair in reviewed branch; resolve workflow branch coverage through approved PR; retry source status on next run.
