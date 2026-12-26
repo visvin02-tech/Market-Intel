@@ -2695,3 +2695,8 @@ NSE official holiday calendar confirms 25-Dec Christmas and 26-Dec Saturday; mar
 
 ## Append-only correction — 2026-12-26 06:40 IST
 A subsequent same-run Render deploy-list read confirms the main application live deploy `dep-dckcbg56e07s73fj0r9g` remains at exact commit `934af443d0e3ccb8f1d91471351f53c76b9bcfa5` (updatedAt `2026-12-26T00:46:29.228768Z`). This corrects the earlier 06:40 addendum statement that the main app was not re-listed. No secrets/environment values accessed; no deployment triggered.
+
+
+## Hourly execution audit — 2026-12-26 09:47 IST
+
+See [09:47 IST dated addendum](addenda/2026-12-26-0947-IST-model-proof-hourly-audit.md), created in the same run. Forecast-engine deployment identity PASS; main application deployment identity PASS. Shadow latest-run remains 18 Dec source date, 350 ledger events and 10 recorded settlements; no new events or settlements. Stored ledger structural audit is carried forward, not freshly recomputed. TejHQ status endpoint inaccessible; no new date or action absence inferred. Saturday/weekend means no opening-gap observation; next scheduled session is 28 Dec. PR #170 is open/draft and proposes enabling main-branch workflow triggers; not merged or deployed. Predictive superiority NOT PROVEN; historical tournament BLOCKED by rights evidence; scenario and opening-gap tests NOT TESTED; long-horizon maturity NOT PROVEN; external human review NOT PERFORMED. $0, PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED, NO_TRADE.
