@@ -50,3 +50,7 @@ Read-only audit of GitHub, Render deployment metadata, shadow metadata and curre
 5. On 28 Dec publish the actual derived evidence pack and acceptance matrix. Do not imply full acceptance if any gate remains open.
 
 Residual risks: exchange-level reuse rights unconfirmed; no current source date; one-cluster prospective accuracy sample; candidate maturity zero; historical/scenario/opening-gap tests not established; long-horizon outcomes not mature; no external human review. $0 spend; no restricted/chargeable data; no authorization request; no merge/deploy; no live execution; NO_TRADE.
+
+
+## Opening-gap check — 2026-12-26
+The official NSE 2026 equity holiday calendar lists Christmas on Friday 25 December; 26 December is Saturday and regular NSE equity trading is not scheduled. The exchange's 2026 holiday page is https://www.nseindia.in/resources/exchange-communication-holidays/ (retrieved 2026-12-26). No index or individual-stock opening gap exists to score today; mark this date NOT APPLICABLE / NOT TESTED, not zero-gap or 100% accuracy. The next scheduled regular session is Monday 28 December 2026. No pre-open prediction was created or modified for an opening that did not occur.
