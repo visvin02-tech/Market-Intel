@@ -3,6 +3,7 @@ name: MarketIntel prospective shadow validation
 on:
   push:
     branches:
+      - main
       - research/model-proof-framework-2026-12-16
     paths:
       - "shadow_validation.py"

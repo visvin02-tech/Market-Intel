@@ -3,6 +3,7 @@ name: MarketIntel historical model-proof tournament
 on:
   push:
     branches:
+      - main
       - research/model-proof-framework-2026-12-16
     paths:
       - "scripts/run_historical_model_proof.py"
