@@ -1,0 +1,26 @@
+# MarketIntel MODEL-PROOF hourly audit — 2026-12-27 02:47 IST
+
+## Evidence checked
+
+- Repository: [visvin02-tech/Market-Intel](https://github.com/visvin02-tech/Market-Intel), default branch `main`. Main logbook fetched at blob SHA `9c9e95865f6c302350c9252c7c0dc7439f8be294`. Research branch `research/model-proof-framework-2026-12-16` remains present; PR #155 remains merged at `731d98fdc8abfc8931c1b5adb33c666826143126` per prior verified record. No merge or deployment was performed.
+- GitHub recovery workflow [run 51995255565](https://github.com/visvin02-tech/Market-Intel/actions/runs/51995255565), head SHA `e980a4423ca99f1d5a725072bc90e8c520edda28`: barriers 1–3 jobs show job conclusion success, but their diagnostic outputs remain `passed=false`; final aggregator failed. Final-job log explicitly prints Barrier 1/2/3 false. Artifact `marketintel-barrier-3-diagnostics-51995255565`, SHA-256 `c3dbf0d61be3c81649f636dcff50930615e32794e536f56a59ba16e4a0f524e5`. No rerun because no source fix was applied.
+- Render main service `srv-dc7rcbvlk1mc73fk1j1g`: latest deployment is `dep-dckcbg56e07s73fj0r9g`, LIVE, commit `934af443d0e3ccb8f1d91471351f53c76b9bcfa5`, deploy ended 2026-12-21 06:23:50Z. Earlier deployment `dep-dcf31mq9lscs73fjcr10` is DEACTIVATED because superseded; do not describe it as current. Forecast service `srv-dcai65p7lnhs73bkr7ng` remains LIVE on `dep-dce26ogn74is738pe56g`, exact pinned commit `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`. Both services remain Free; no environment values/secrets accessed.
+- Shadow `latest_run.json` blob SHA `aab983901ed5c4088eb8d8d913a0fb9ad6e5b30e`: completed 2026-12-20T20:18:54Z, latest trading date 2026-12-18, 10 symbols, no new events, 0 gate audits appended, source rights personal-use only/exchange rights unconfirmed. Ledger blob SHA `b0acedac7f0824c503040211e39ae280da1e946a`: 350 JSONL lines; 120 FORECAST, 220 GATE_AUDIT, 10 SETTLEMENT. Latest ledger event timestamp 2026-12-20T12:23:02.691089Z. All ten recorded settlements refer to target date 2026-12-17. Stored latest_run audit says VALID/0 errors; this audit was not rerun independently in this turn.
+- Candidate-validation nested records parsed from ledger: 148 candidate-validation records. Audit-record-weighted descriptive directional accuracy / mean Brier / mean Brier skill: 1-session 49.67% / 0.2619 / -0.0460 (30 records); 5-session 49.58% / 0.2764 / -0.0987 (30); 21-session 47.67% / 0.2819 / -0.1207 (30); 60-session 47.00% / 0.2758 / -0.0917 (20); 126-session 52.00% / 0.2738 / -0.0415 (20); 252-session 40.00% / 0.3188 / -0.0675 (18). These are repeated per-symbol/audit summaries, not pooled unique forecast accuracy; their OOS observations overlap and cannot be summed as independent. All six average Brier skills are negative. LOW_POWER_NOT_PROVEN; provenance is declared user-supplied/not independently authenticated. Prospective scorecard remains previously recorded 0 matured eligible / 48 comparison family; prospective accuracy NOT CALCULABLE.
+- TejHQ public status endpoint `https://api.tejhq.dev/v1/status` was attempted via web retrieval and returned Internal Error. No current trading date or corporate-action absence inferred. Current public docs show keyless status as a system endpoint and free-key/paid endpoint separation; no key requested or used. Terms remain `https://tejhq.dev/data-terms`; use strictly personal research only.
+- Workflow YAML path guesses under `.github/workflows/` returned 404; trigger configuration was not freshly verified this turn. Do not repeat prior claims as fresh evidence.
+
+## Acceptance
+
+- PASS: latest Render main and pinned forecast deployment identities confirmed; ledger inventory and latest_run metadata fetched; main logbook exists and was read.
+- FAIL: recovery acceptance aggregator; all three barriers report false. Earlier root-cause detail about the stale SHA assertion is carried forward, not re-established from this run's final-job log alone.
+- BLOCKED: fresh TejHQ date/action feed; no new shadow trigger/settlement; exact workflow trigger-file inspection.
+- NOT TESTED: fresh independent ledger audit, independent predictive metric recomputation, historical tournament execution, month-by-month scenario matrix, opening-gap scoring, date-cluster bootstrap, Holm inference, full portfolio simulation.
+- NOT PROVEN: predictive superiority and 126/252-session prospective maturity.
+- NOT PERFORMED: external independent human review. Computational structural audit is not human certification.
+
+## Safety and next action
+
+No raw bars persisted or redistributed; no secret/credential accessed; no paid resource; no workflow dispatch/branch-push workaround; no merge, deployment, database mutation, authorization request, broker order or investment execution. Every decision remains NO_TRADE. Next: inspect exact workflow paths from repository tree before changing triggers; fix the recovery SHA test only in a reviewed research patch; retry source status/action feed; preserve long-horizon NOT PROVEN. Residual risks: data rights, stale source date, unverified historical provenance, negative Brier skill, small samples and missing scenario/portfolio evidence.
+
+Classification: PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED.
