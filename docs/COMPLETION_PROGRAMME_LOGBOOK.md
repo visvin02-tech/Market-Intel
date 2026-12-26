@@ -2767,3 +2767,8 @@ See dated addendum addenda/2026-12-26-1147-IST-model-proof-hourly-audit.md for s
 5. Obtain exact dataset revision and supported dispatch before historical personal-research tournament; never bypass rights gate.
 6. Keep opening-gap test separate and only use pre-open frozen forecasts.
 
+
+
+## 2026-12-26 15:49 IST — hourly model-proof audit
+
+See dated addendum `docs/addenda/2026-12-26-1549-IST-model-proof-hourly-audit.md`. This append records read-only inspection of PRs #155/#185/#180, main workflow run 51920033589 and aggregator job 160525700356, successful health-monitor run 51933485018, Render deployment dep-dce26ogn74is738pe56g, shadow metadata dated 2026-12-20, challenger scorecard with zero matured eligible forecasts, and the TejHQ status endpoint retrieval failure. The aggregator log shows all three barrier inputs false despite successful job conclusions; the precise producer/consumer wiring defect remains to be isolated. Source freshness, new shadow settlement and historical tournament remain BLOCKED; scenario/opening tests NOT TESTED; predictive superiority and long-horizon maturity NOT PROVEN. No merge, deployment, secret access, raw-data persistence, authorization request, spending or execution. PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; every decision NO_TRADE.
