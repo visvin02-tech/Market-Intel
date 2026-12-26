@@ -2695,3 +2695,24 @@ NSE official holiday calendar confirms 25-Dec Christmas and 26-Dec Saturday; mar
 
 ## Append-only correction — 2026-12-26 06:40 IST
 A subsequent same-run Render deploy-list read confirms the main application live deploy `dep-dckcbg56e07s73fj0r9g` remains at exact commit `934af443d0e3ccb8f1d91471351f53c76b9bcfa5` (updatedAt `2026-12-26T00:46:29.228768Z`). This corrects the earlier 06:40 addendum statement that the main app was not re-listed. No secrets/environment values accessed; no deployment triggered.
+
+
+## Hourly execution audit — 2026-12-26 07:40 IST
+
+See [07:40 IST dated addendum](addenda/2026-12-26-0740-IST-model-proof-hourly-audit.md), committed on isolated documentation branch `docs/model-proof-2026-12-26-0740` (addendum commit `d3df0ff90bf7fcbde870fad173d944ea7c88ce68`). Main branch was not changed because the Render main application is configured autoDeploy=commit.
+
+Fresh GitHub connector inspection: main HEAD `45ab6ec087d323efa8843261483fdc87c8636c54`. PR #155 is CLOSED/MERGED at head `68a65bb20c65750968db17ce7167c6ce9492a539`. PR #171 remains OPEN/DRAFT at exact head `4c59c94715e1b5981806d35b65bbd9084b0e6bfe`; its test now validates the event-aware expected-SHA expression and its prior three-barrier run `50962099202` passed, but its live acceptance run `50962099184` failed against stale expected SHA `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`. PR #180 remains OPEN/DRAFT at exact head `f896017cd07908c72d65212ac94428538fd7e341`; its workflow pins current main app SHA `934af443d0e3ccb8f1d91471351f53c76b9bcfa5`; three-barrier CI `51450468428` PASS and live read-only acceptance `51450468491` PASS on that draft branch. Its isolated forecast-service smoke `51450468333` was CANCELLED. No PR was merged.
+
+Latest main recovery run `51875689622` at main HEAD `45ab6ec087d323efa8843261483fdc87c8636c54` failed at aggregator `160363944509`; barrier jobs `160363026665`, `160363275570`, `160363586969` have job-level SUCCESS. Diagnostic artifact `17884185436` SHA-256 `6f83698fed71a01e09edddf2c5776611fd58ed181bbdf74c56ca4eaca4b380ad`. Main test blob `bee127085a3097b100237a0684a3dd2e8637f2cd` still asserts the deployed SHA occurs in the workflow expression. No unchanged retry.
+
+Render current live deployment identities: main app `dep-dckcbg56e07s73fj0r9g` commit `934af443d0e3ccb8f1d91471351f53c76b9bcfa5`; forecast engine `dep-dce26ogn74is738pe56g` commit `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; research endpoint `dep-dcidhitbedkc73ego4q0` commit `1205f3dc69629eb9095812a8f9da2e5f853024ce`. No secrets/environment values read.
+
+Shadow source remains `2026-12-18` in latest_run.json (completed `2026-12-20T20:18:54.038604Z`), 350 events, 120 forecasts, 220 gate audits, 10 settlements, zero new events. Stored audit blob `8344710f20407a649c412d50df4c778adeada987` records PASS_LEDGER_INTEGRITY, zero errors/mismatches, ledger SHA-256 `c6ff76218345da3a4b1bd6dcf6d568c6b2d95c459ae095a255b8d616dd38c12f`; this is carried forward, not freshly rerun. Candidate scorecard blob `579bdfa624cecb070b95f1cb8b6fd1e4b2af4263` has 0 matured candidate settlements across 48 comparisons; candidate accuracy and Brier are NOT TESTED. Prior one-session diagnostic remains 60.0% (6/10), PRELIMINARY/LOW POWER, one date cluster, equal to the always-down baseline; no new settlement or predictive improvement.
+
+TejHQ status URL could not be retrieved; no newer date inferred, no trigger written, and no corporate-action absence inferred. TejHQ terms revision 2026-11-26 and API docs reviewed: personal use only; no exchange licence; MIT covers code, not data; adjusted prices require a free key; no key requested. Historical tournament remains BLOCKED pending a verified default-deny exchange-rights gate. Scenario and opening-gap tests NOT TESTED; 21/60/126/252-session maturity BLOCKED/NOT PROVEN; external human review NOT PERFORMED.
+
+Acceptance: PR #180 draft CI + live read-only acceptance PASS on draft only; main recovery FAIL; deployment identities PASS; stored ledger audit PASS (carried forward); predictive superiority NOT PROVEN; candidate comparison NOT TESTED (0/48 matured); historical tournament BLOCKED; scenarios/opening gap NOT TESTED; long horizons BLOCKED/NOT PROVEN. $0; PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; no raw data, credentials, spending, merge, deployment, trigger or execution. Every decision remains NO_TRADE.
+
+
+## Append-only correction — 2026-12-26 07:40 IST
+The official NSE 2026 equity holiday calendar confirms 25 December (Friday) as Christmas; 26 December is Saturday, with no regular equity session. Therefore the opening-gap check for 26 December is NOT APPLICABLE / NOT TESTED, not a zero-gap observation. Next regular session is 28 December. Source: https://www.nseindia.com/resources/exchange-communication-holidays/ (official NSE calendar retrieved 2026-12-26). This correction is also appended to the 07:40 IST addendum. No prices inferred and no forecast was created or revised.
