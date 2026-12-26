@@ -2799,3 +2799,14 @@ See [20:40 IST dated addendum](addenda/2026-12-26-2040-IST-model-proof-hourly-au
 - Prospective scorecard remains 0 matured eligible forecasts / 48 comparisons; directional accuracy NOT CALCULABLE, not 0%. Latest recorded source date 2026-12-18; no new date or action status verified, no trigger or settlement.
 - Historical tournament and scenario register NOT TESTED; opening-gap NOT TESTED; 126/252 maturity NOT PROVEN; external human review NOT PERFORMED.
 - Next action: retry keyless source status/actions only; if source advances, trigger once using current blob SHA. Keep all research personal-only, do not request credentials, merge or deploy. Preserve $0 spend and NO_TRADE.
+
+
+## 2026-12-26 22:47 IST — hourly model-proof audit
+- Addendum: [2026-12-26-2247-IST-model-proof-hourly-audit.md](addenda/2026-12-26-2247-IST-model-proof-hourly-audit.md).
+- Main logbook blob before append: `97e42b7b98cad44dfca58669675e0258ab0c4ce2`; addendum commit: `1156133e27d0b7804869b004f4b681b860df598e`.
+- PASS: Render forecast engine remains LIVE at pinned SHA `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; stored shadow structural audit remains valid (350 events, zero errors); exact workflow and job logs inspected; dated addendum committed.
+- FAIL: recovery run 51974506137 has three barrier jobs with false outputs and a failed final aggregator. Barrier 1: 221 passed, 1 failed; stale SHA assertion in tests/test_production_smoke_sha.py. Aggregator correctly rejects false values; do not weaken it.
+- BLOCKED: TejHQ status endpoint inaccessible; latest recorded trading date remains 2026-12-18; no trigger or settlement. PR #170 remains draft and main workflow push filters still omit main. No historical tournament dispatch.
+- Candidate diagnostic counterexample: AXISBANK 252-session historical candidate record has 10 OOS forecasts, directional/balanced accuracy 10%, ROC-AUC 0.04, Brier skill -0.3597; LOW_POWER_NOT_PROVEN and USER_SUPPLIED_NOT_INDEPENDENTLY_AUTHENTICATED. This is not prospective evidence or acceptance.
+- Prospective challenger remains 0 matured eligible forecasts / 48 comparisons; directional accuracy NOT CALCULABLE. Monthly scenario, opening-gap, independent candidate recomputation, date-cluster bootstrap and Holm inference NOT TESTED. Long horizons NOT PROVEN; external human review NOT PERFORMED.
+- All outputs remain PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED. No raw bars, secrets, credentials, paid services, merge, deployment, trigger, DB mutation or live execution. Every decision NO_TRADE.
