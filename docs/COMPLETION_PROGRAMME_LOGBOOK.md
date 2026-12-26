@@ -2860,3 +2860,14 @@ See [20:40 IST dated addendum](addenda/2026-12-26-2040-IST-model-proof-hourly-au
 - 148 nested candidate-validation records: audit-record-weighted directional accuracy 49.67/49.58/47.67/47.00/52.00/40.00% for 1/5/21/60/126/252 sessions. Mean Brier skill is negative at all six horizons (-0.0460/-0.0987/-0.1207/-0.0917/-0.0415/-0.0675). These are overlapping, non-independent per-symbol audit summaries, not pooled accuracy; LOW_POWER_NOT_PROVEN and source provenance not independently authenticated. Prospective accuracy remains NOT CALCULABLE.
 - NOT TESTED: fresh independent ledger/metric recomputation, tournament, scenario matrix, opening-gap scoring, date-cluster bootstrap, Holm inference and full portfolio simulation. External human review NOT PERFORMED.
 - PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; $0 spend; no credentials, raw bars, merge, deployment, DB mutation or execution. Every decision NO_TRADE.
+
+
+## 2026-12-27 03:42 IST — hourly model-proof audit
+- Addendum: [2026-12-27-0342-IST-model-proof-hourly-audit.md](addenda/2026-12-27-0342-IST-model-proof-hourly-audit.md).
+- Main HEAD before this documentation append: `e460d2fe0d60b8591ed02adfb1c410a1c6e833c3`; addendum commit: `538b26a454524117d4ac76e7c249b9047bb88ca0`.
+- PASS: Render forecast engine LIVE at exact pinned commit `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; current main branch and PR #171 head inspected; latest_run, shadow ledger and trigger fetched.
+- FAIL: recovery workflow 52010009414 (run #1193). Barriers 1/2 each 221 passed, 1 failed at stale SHA test; barrier 3 compile/import/API passed, tests failed. Final aggregator rejected all three false outputs. Diagnostic artifact 17936017841, SHA-256 `52d3125c845904efdacfa2282562265c9ab12ef4c3cdefd285ac0852885c80d7`. No unchanged retry.
+- BLOCKED: TejHQ status endpoint retrieval returned internal error; latest recorded trading date remains 2026-12-18; no action absence inferred, no trigger or settlement. Ledger remains 350 events, latest_run completed 2026-12-20T20:18:54Z; stored structural status VALID/0 errors was not independently rerun this turn.
+- Historical candidate counterexample: AXISBANK 252-session diagnostic, 10 OOS forecasts, directional/balanced accuracy 10%, ROC-AUC 0.04, Brier 0.3791 vs base-rate 0.2788, Brier skill -0.3597, LOW_POWER_NOT_PROVEN, source provenance not independently authenticated. This is not prospective evidence or accepted portfolio economics.
+- NOT TESTED: fresh independent ledger/metric recomputation, historical tournament, scenario matrix, opening-gap scoring (Sunday), bootstrap/Holm inference and full portfolio simulation. Prospective eligible accuracy remains NOT CALCULABLE; long-horizon maturity NOT PROVEN; external human review NOT PERFORMED.
+- All results PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED. No raw bars, secrets, credentials, paid services, dispatch, merge, deployment, DB mutation or execution. $0 spend; every decision NO_TRADE.
