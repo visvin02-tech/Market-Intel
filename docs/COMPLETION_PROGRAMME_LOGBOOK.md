@@ -2916,3 +2916,10 @@ See [20:40 IST dated addendum](addenda/2026-12-26-2040-IST-model-proof-hourly-au
 - BLOCKED: TejHQ status endpoint could not be retrieved through the current web route; latest source date remains unverified. No trigger, settlement or action inference. Sunday opening gap NOT TESTED.
 - NOT TESTED: fresh independent ledger recomputation, historical tournament, full symbol x horizon x month scenario matrix, date-cluster bootstrap/Holm, full portfolio simulation and external human review. Long-horizon prospective outcomes remain NOT PROVEN.
 - Next: inspect PR #186 checks and PR #187 checks; do not merge without approval; retry source status and only trigger once for a verified new trading date. All outputs PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; $0 spend, no authorization, raw bars, merge, deploy or execution; every decision NO_TRADE.
+
+
+## 2026-12-27 06:46 IST — CI follow-up
+- Addendum: [2026-12-27-0646-IST-model-proof-hourly-audit.md](addenda/2026-12-27-0646-IST-model-proof-hourly-audit.md); SHA-256 `53214d4f79125d5da7c77975d535767470b5b36d127c627a08492d102dbbe6a6`; addendum commit `cf23a006832b8e80fcb39c80a24e1dfa43e67dc5`.
+- Recovery run `52036636965`: Barrier 1 PASS; Barrier 2 IN_PROGRESS at inspection; final status pending. Production smoke run `52036636967` IN_PROGRESS.
+- FAIL: isolated forecast service smoke run `52036636962`, job `160895524670`, failed while parsing non-JSON response from `/health`; exact HTTP status/content type was not captured because the helper calls json.loads on HTTPError body. This is a smoke-diagnostic defect/unknown response, not proof of service outage. No unchanged retry.
+- Next: await active recovery and production smoke jobs; if forecast endpoint issue persists, patch response diagnostics on a separate reviewed branch. No deployment or merge.
