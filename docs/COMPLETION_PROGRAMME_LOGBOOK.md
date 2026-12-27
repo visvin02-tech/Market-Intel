@@ -3094,7 +3094,7 @@ See [20:40 IST dated addendum](addenda/2026-12-26-2040-IST-model-proof-hourly-au
 
 ## Hourly control-loop record — 2026-12-28 04:45 IST
 
-- Addendum: [2026-12-28-0445-IST-model-proof-hourly-audit.md](addenda/2026-12-28-0445-IST-model-proof-hourly-audit.md); SHA-256 `10d2497f40172b86a6bd94dd8500015156f9f7bc040fba9dc49b88bb0e15de07`; created in commit `25e4cca712b2d970ef4ecf795b98ca6b7dd2ccf4`.
+- Addendum: [2026-12-28-0445-IST-model-proof-hourly-audit.md](addenda/2026-12-28-0445-IST-model-proof-hourly-audit.md); SHA-256 `547dda9ec712a2c176d458d9cd59c184ead31adbbd9223c2f6f721bcd3d0f259`; created in commit `25e4cca712b2d970ef4ecf795b98ca6b7dd2ccf4`.
 - Main HEAD inspected: `3b2311ad6fe03d27cb9a8752dddfc7d8d018f91f`. PR #155 remains CLOSED/MERGED at `731d98fdc8abfc8931c1b5adb33c666826143126`; research branch remains present. Workflow definition blobs and Render deploy identities are recorded in the addendum.
 - Recovery run `52173054109`: three barrier jobs SUCCESS; final aggregator FAIL. Test result 221 passed / 1 failed due stale expected SHA fixture `8cb3cd113dd94df99a8ac8cf12649f8c6135974d` versus live main app SHA `934af443d0e3ccb8f1d91471351f53c76b9bcfa5`. No unchanged rerun.
 - Historical tournament run `50740896972`: bounded tests PASS; actual strict holdout collection SKIPPED by the unchanged rights gate. Artifact `17412341941` (816 bytes), SHA-256 `43dbef0c29a3c42c8b2991f65f46d1d454c8c1f64deebf4e14186e7fb903f9dd`, is gate evidence only.
