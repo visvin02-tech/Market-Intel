@@ -3103,3 +3103,12 @@ See [20:40 IST dated addendum](addenda/2026-12-26-2040-IST-model-proof-hourly-au
 - PASS: Render deployment identities, PR #155 merge/branch identity, workflow definitions, bounded historical tests, recorded ledger structure. FAIL: recovery final aggregation and deployed 21/60 fold-size adequacy. BLOCKED: historical holdout rights gate and source/action freshness. NOT TESTED: opening gaps, scenario matrix, sector/index validation, full portfolio simulation and fresh historical recomputation. NOT PROVEN: candidate accuracy/superiority, 100%, 126/252 maturity. External human review NOT PERFORMED.
 - Next: repair stale fixture only on isolated reviewed branch; retry source status; trigger once only after a directly verified newer trading date; keep all rights gates unchanged. Residual risks include stale ledger, no matured candidate outcomes, incomplete scenario strata, deployed fold defect and public ingress exposure.
 - Safety: $0; no authorization request, restricted/chargeable data, raw bars, merge/deploy, secrets/DB/security change or execution. PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; NO_TRADE.
+
+
+## 2026-12-28 04:45 IST — final-day MODEL-PROOF evidence pack
+
+- Evidence pack: [marketintel-model-proof-evidence-pack-2026-12-28.md](../evidence/marketintel-model-proof-evidence-pack-2026-12-28.md); SHA-256 `30da1f38d94e438d17c9f7677945cbe4fa58dbcb00d787b6c50f2d97d5fdd373`; created in commit `967ee99cbc9089d83af32f11f20312277d353852`.
+- Supporting hourly audit: [04:45 IST addendum](../addenda/2026-12-28-0445-IST-model-proof-hourly-audit.md), verified SHA-256 `547dda9ec712a2c176d458d9cd59c184ead31adbbd9223c2f6f721bcd3d0f259`.
+- Evidence pack conclusion: PARTIAL / NOT ACCEPTED; no 100% claim. Candidate directional accuracy N/A (0/0 matured eligible calls); isolated AXISBANK 252-session diagnostic 10% (1/10), PRELIMINARY / LOW POWER and adverse. Historical holdout collection remains rights-gated; scenario matrix, opening-gap score, full portfolio economics, independent historical recomputation and external human review remain open.
+- Exact run references, SHA-256 artifacts, deployment pins, rights limitations and acceptance matrix are in the pack. No raw bars or source data were copied into the pack.
+- Safety: $0; no authorization request, restricted/chargeable access, merge/deploy, secret/DB/security mutation or execution. PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; NO_TRADE.
