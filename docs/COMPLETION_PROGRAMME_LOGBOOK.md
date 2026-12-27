@@ -2923,3 +2923,15 @@ See [20:40 IST dated addendum](addenda/2026-12-26-2040-IST-model-proof-hourly-au
 - Recovery run `52036636965`: Barrier 1 PASS; Barrier 2 IN_PROGRESS at inspection; final status pending. Production smoke run `52036636967` IN_PROGRESS.
 - FAIL: isolated forecast service smoke run `52036636962`, job `160895524670`, failed while parsing non-JSON response from `/health`; exact HTTP status/content type was not captured because the helper calls json.loads on HTTPError body. This is a smoke-diagnostic defect/unknown response, not proof of service outage. No unchanged retry.
 - Next: await active recovery and production smoke jobs; if forecast endpoint issue persists, patch response diagnostics on a separate reviewed branch. No deployment or merge.
+
+
+## 2026-12-27 07:48 IST — hourly model-proof audit
+- Addendum: [2026-12-27-0748-IST-model-proof-hourly-audit.md](addenda/2026-12-27-0748-IST-model-proof-hourly-audit.md); created in commit `19d79bb09b5f043ea490f9f523823279ad60c5f2`. GitHub blob SHA-256 was not computed; do not substitute the Git blob SHA-1 for SHA-256.
+- PR #186 head `da232c342f72bdd32cafc7d2782e27ca191b9664`: recovery run `52036636965` (1204) PASS all barriers and aggregator; live production acceptance `52036636967` PASS; isolated forecast smoke `52036636962` FAIL (non-JSON /health response parser issue).
+- PR #187 head `0c05dc78559a98a9f754cbdd6abb116d4c1069cf`: isolated forecast smoke `52036657616` PASS; live production acceptance `52036657663` FAIL; recovery `52036657632` aggregator FAIL because Barrier 2 validation still asserts stale expected release SHA `8cb3cd...` rather than live `934af443...`.
+- Main recovery run `52036785838` (1209): Barriers 1/2/3 PASS, final aggregator FAIL. No merge/deploy performed.
+- Render main app deploy `dep-dckcbg56e07s73fj0r9g`, SHA `934af443d0e3ccb8f1d91471351f53c76b9bcfa5`; forecast engine deploy `dep-dce26ogn74is738pe56g`, pinned SHA `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`.
+- Main workflow files still push only on research branch; manual dispatch present. TejHQ latest_run remains 2026-12-20T20:18:54.038604Z / trading_date 2026-12-18. No source status payload retrieved; no trigger or action inference.
+- PASS (stored evidence): independent ledger audit 350 events, 0 errors, 0 input mismatches, ledger SHA-256 `c6ff76218345da3a4b1bd6dcf6d568c6b2d95c459ae095a255b8d616dd38c12f`. Challenger scorecard: 0 matured candidates, 0 eligible, 0 origins, 0% maturity coverage, directional accuracy null/NOT CALCULABLE; bootstrap NOT TESTED; family size 48.
+- BLOCKED: main workflow triggers; TejHQ status/action freshness. NOT TESTED: historical tournament, scenario matrix, fresh independent audit, opening-gap score (Sunday), full portfolio simulation, external human review. Predictive superiority and long-horizon maturity NOT PROVEN.
+- Next: reconcile #186/#187 on common base for review; bounded tests after integration; retry TejHQ status; only trigger on a verified new source trading date. All outputs PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; $0 spend; no credentials, rights bypass, merge, deploy, raw bars or execution; every decision NO_TRADE.
