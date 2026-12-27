@@ -2961,3 +2961,11 @@ See [20:40 IST dated addendum](addenda/2026-12-26-2040-IST-model-proof-hourly-au
 - PASS: #186 branch recovery and production smoke; stored ledger structural audit; documentation addendum creation. FAIL: main aggregator and #187 recovery/production smoke. BLOCKED: PR integration and current source status/action feed. NOT TESTED: historical tournament, monthly scenario matrix, opening-gap scoring, independent predictive recomputation, full portfolio simulation, external human review. NOT PROVEN: predictive superiority and long-horizon maturity.
 - Residual risk: stale source/ledger, no prospective accuracy denominator with newly matured outcomes, CI main remains red, research workflow trigger filters not verified fresh in this run.
 - Safety: $0 spend; no restricted data, credentials, raw bars, merge, deployment, database mutation, or execution. PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; NO_TRADE.
+
+
+## Hourly control-loop record — 2026-12-27 10:41 IST
+- Addendum: [2026-12-27-1041-IST-model-proof-hourly-audit.md](addenda/2026-12-27-1041-IST-model-proof-hourly-audit.md); created in commit `957bbe1d8358b9cc188f713c9d46cd17c6eccbd8`.
+- Current Render deployment identities and exact failing CI job logs inspected; see addendum for run/job IDs and diagnoses.
+- Stored shadow snapshot remains dated 2026-12-20 (latest trading date 2026-12-18): 350 events / 120 forecasts / 220 gate audits / 10 settlements, zero structural errors, no new events. Candidate predictive accuracy remains NOT CALCULABLE; no current source date inferred.
+- PASS: Render deployment identity retrieval, repository evidence retrieval, append-only addendum creation. FAIL: PR #186 forecast public-contract smoke; PR #187 recovery aggregator and production smoke. BLOCKED: current TejHQ status/action feed, fresh shadow run, workflow integration. NOT TESTED: historical tournament, scenario matrix, Sunday opening-gap check, independent predictive recomputation, external human review. NOT PROVEN: predictive superiority and long-horizon maturity.
+- Safety: $0 spend; no credentials, restricted data, raw bars, trigger update, workflow dispatch, merge, deployment, or execution. PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; NO_TRADE.
