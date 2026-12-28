@@ -149,3 +149,16 @@ This update supersedes the operational freshness snapshot in the earlier 04:45 s
 - TejHQ status remains unavailable in this run (web retrieval error and direct runtime DNS failure); source trading date and action state UNKNOWN/BLOCKED. No shadow trigger was changed. `latest_run.json` still records 2026-12-18, completed 2026-12-20T20:18:54.038604Z, 350 events, and a recorded VALID structural audit; no fresh ledger recomputation or accuracy claim.
 - Addendum: [16:44 IST audit](../addenda/2026-12-28-1644-IST-model-proof-hourly-audit.md). Main logbook append commit: `efe00c18184972a7be3cabbb30667635209d6569`; addendum commit: `77895922c01a359de87eb8c1e65d40f224bfe926`.
 - Acceptance remains **PARTIAL / NOT ACCEPTED**. Prospective eligible matured calls 0/0 (accuracy N/A); strict historical holdout BLOCKED; scenario/opening-gap and independent historical recomputation NOT TESTED; long-horizon maturity NOT PROVEN; external human review NOT PERFORMED. All results PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; all decisions NO_TRADE; $0 spend.
+
+
+## Final-day update — 2026-12-28 22:46 IST
+
+This update records the latest repository/workflow check and does not upgrade any blocked, failed, untested or unproven model gate.
+
+- Latest surveillance: [22:46 IST addendum](../docs/addenda/2026-12-28-2246-IST-model-proof-hourly-audit.md), commit `b3ef9a8eaeaac2b22207d8c9db6b5f743b1108ec`.
+- Main HEAD observed: `07578819a12d54b7216c207e858f8d706ccc1445`; research branch head `3beb34a3f48d3d7a56c6074643cba7d8cff4fa94`; PR #155 confirmed merged at `731d98fdc8abfc8931c1b5adb33c666826143126`.
+- Recovery run [52334081307](https://github.com/visvin02-tech/Market-Intel/actions/runs/52334081307): three barrier jobs completed but exported false; final aggregation failed. Barrier 3 diagnostic artifact [18066980697](https://github.com/visvin02-tech/Market-Intel/actions/runs/52334081307/artifacts/18066980697), SHA-256 `802196200b3523c13050eefd3693b751ad7c85ecdba1b247941b06d2e2cf5eb8`. Its contents were not decoded in this run; exact root cause is NOT VERIFIED. No unchanged rerun.
+- Forecast engine remains live on `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; main app remains live on `934af443d0e3ccb8f1d91471351f53c76b9bcfa5`.
+- Shadow metadata remains source date 2026-12-18, completed 2026-12-20T20:18:54.038604Z, 350 events and 0 new events. Candidate matured eligible calls remain 0/0; directional accuracy N/A and maturity coverage 0%. Recorded structural ledger audit was not freshly replayed.
+- TejHQ status/action feed remains inaccessible; no newer trading date verified, trigger unchanged and no shadow run dispatched. Opening-gap accuracy BLOCKED / NOT TESTED. Historical strict holdout remains rights-gated; complete scenario matrix, independent historical recomputation and full portfolio economics remain NOT TESTED. 126/252 maturity and predictive superiority remain NOT PROVEN; external human review NOT PERFORMED.
+- Acceptance remains **PARTIAL / NOT ACCEPTED**. No 100% accuracy, product clearance or trading-readiness claim. All data use remains PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; every decision NO_TRADE; $0 spend.
