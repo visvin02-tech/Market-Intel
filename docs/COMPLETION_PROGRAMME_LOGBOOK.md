@@ -3181,3 +3181,10 @@ See [20:40 IST dated addendum](addenda/2026-12-26-2040-IST-model-proof-hourly-au
 - Acceptance: PASS — Render deploy identities and documentation append. PASS (recorded only) — shadow ledger structural integrity. FAIL — recovery final acceptance and deployed 21/60 fold adequacy. BLOCKED — historical strict holdout and source/action freshness. NOT TESTED — opening gaps, scenario matrix, independent historical recomputation, full portfolio simulation and fresh route smoke. NOT PROVEN — prospective accuracy, predictive superiority, 100%, long-horizon maturity.
 - Outcome: PARTIAL / NOT ACCEPTED. $0; no additional authorization request, restricted/chargeable source, raw bars, merge/deploy, secrets/DB/security mutation or execution. PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; NO_TRADE.
 - Next: repair stale SHA contract on an isolated reviewed branch and require exact-head tests; retry source/action freshness on next scheduled run; trigger only on a verified newer trading date. Residual risks remain no matured denominator, rights gate, source/action staleness, scenario gaps, fold defect and no human review.
+
+
+## Evidence-pack publication confirmation — 2026-12-28 14:46 IST
+
+- Appended the 14:46 IST final-day delta and acceptance status to [the 28 Dec evidence pack](../evidence/marketintel-model-proof-evidence-pack-2026-12-28.md).
+- Evidence-pack update commit: `cf38ca9dbdca359f4cc8873a6b9bec3a1a9c4bec`; resulting blob SHA: `3dd6df96e4445b3a20dd9bb683b8e43bedfcb0f4`.
+- This publication records PARTIAL / NOT ACCEPTED and preserves the exact blockers; it does not convert any blocked, failed, not-tested or not-proven gate to PASS.
