@@ -3188,3 +3188,16 @@ See [20:40 IST dated addendum](addenda/2026-12-26-2040-IST-model-proof-hourly-au
 - Appended the 14:46 IST final-day delta and acceptance status to [the 28 Dec evidence pack](../evidence/marketintel-model-proof-evidence-pack-2026-12-28.md).
 - Evidence-pack update commit: `cf38ca9dbdca359f4cc8873a6b9bec3a1a9c4bec`; resulting blob SHA: `3dd6df96e4445b3a20dd9bb683b8e43bedfcb0f4`.
 - This publication records PARTIAL / NOT ACCEPTED and preserves the exact blockers; it does not convert any blocked, failed, not-tested or not-proven gate to PASS.
+
+
+## Hourly control-loop record — 2026-12-28 15:48 IST / 10:18 UTC
+
+- Addendum: [2026-12-28 15:48 IST audit](../addenda/2026-12-28-1548-IST-model-proof-hourly-audit.md); addendum commit `041f39f4f505d39a71d71fa16a03803b4110f2e4`.
+- Main HEAD observed before this append: `3f1c5c0a59e2c240746bf036ce8c3004963fdaba`; PR #155 remains merged at `731d98fdc8abfc8931c1b5adb33c666826143126`; research branch last observed at `68a65bb20c65750968db17ce7167c6ce9492a539`.
+- Recovery run [52264473747](https://github.com/visvin02-tech/Market-Intel/actions/runs/52264473747): all three barrier jobs completed, but each reported a false validation output; final aggregation failed. No unchanged rerun. Stale-SHA recovery defect remains unresolved.
+- Render forecast service LIVE at `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; main app LIVE at `934af443d0e3ccb8f1d91471351f53c76b9bcfa5`. No deployment or configuration/secret change.
+- Shadow latest_run remains at source date `2026-12-18`, completed `2026-12-20T20:18:54.038604Z`; 350 events, 0 new events, 0 new gate audits. Recorded structural status VALID; not a fresh accuracy recomputation. Candidate matured directional accuracy N/A (0/0), not 0%.
+- TejHQ status/action feed retrieval remained inaccessible; current date/action state unknown; trigger unchanged and no dispatch. Historical strict holdout remains rights-gated.
+- PASS: PR and deployment identities; recorded shadow structural integrity. FAIL: recovery final acceptance and deployed 21/60 fold adequacy. BLOCKED: historical strict holdout and source/action freshness. NOT TESTED: opening gaps, scenario matrix, sector/index strata, independent historical recomputation and full portfolio economics. NOT PROVEN: prospective accuracy, predictive superiority, 126/252 maturity and 100%. External human review NOT PERFORMED.
+- Overall PARTIAL / NOT ACCEPTED. $0; no authorization request, restricted data, raw bars, merge/deploy, secret/DB/security mutation or investment execution. PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; NO_TRADE.
+- Next: repair stale-SHA contract in an isolated reviewed change and require exact-head CI; retry source status/actions and trigger only after a newer trading date is directly verified. Residual risks: no matured denominator, rights gate, stale source/action date, untested scenarios/opening gaps, fold defect, no external review.
