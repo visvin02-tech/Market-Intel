@@ -3251,3 +3251,8 @@ See [20:40 IST dated addendum](addenda/2026-12-26-2040-IST-model-proof-hourly-au
 - PASS: PR/deployment identities and source-terms review. FAIL: recovery final aggregation. BLOCKED: source/action freshness and historical strict holdout. NOT TESTED: fresh ledger replay, opening gaps, full scenario matrix, independent historical recomputation and full portfolio economics. NOT PROVEN: prospective accuracy/superiority, long-horizon maturity and 100%. External human review NOT PERFORMED.
 - Overall **PARTIAL / NOT ACCEPTED**. No 100% accuracy or trading-readiness claim. $0; PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; NO_TRADE; no rights bypass, merge/deploy, secrets/DB/security mutation or execution.
 - Next: decode the current barrier diagnostic artifact before a targeted repair; retry source/action status; trigger only on a verified newer source date. Residual risks remain rights, no matured denominator, scenario gaps, fold defect and no human review.
+
+
+## 2026-12-28 22:47 IST — evidence-pack synchronization
+- Appended the 22:46 IST run delta to [the 28 Dec evidence pack](../evidence/marketintel-model-proof-evidence-pack-2026-12-28.md); evidence-pack commit `39d5e772c0a75608b72632b1a5ad74c57c98d0ec`, resulting blob `6000c7fbd1ff7eb74104fcc40012e51fefef5d78`.
+- This is a documentation synchronization only. No model metric, acceptance gate, source-rights status, or deployment status was changed.
