@@ -118,3 +118,15 @@ The available evidence supports implementation identity, the recorded shadow led
 Earliest honest completion path: repair the stale smoke fixture on an isolated reviewed branch; obtain only genuinely permitted source coverage without changing rights gates; verify source/action timestamps; then accumulate frozen prospective settlements and execute the predeclared scenario/benchmark/statistical tests. Long-horizon acceptance must wait for actual maturity. No deployment or product clearance follows automatically.
 
 **Safety invariant:** $0 spend; no additional NSE authorization request; no restricted/chargeable data; no raw bars in artifacts/repository; no merge/deploy without approval; no secrets/DB/security changes; no live execution. `PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED`; `NO_TRADE`.
+
+
+## Final-day update — 2026-12-28 14:46 IST
+
+This update supersedes the operational freshness snapshot in the earlier 04:45 section where the two differ. It does not upgrade any blocked or unproven model gate.
+
+- Latest surveillance addendum: [14:46 IST audit](../addenda/2026-12-28-1446-IST-model-proof-hourly-audit.md).
+- Latest recovery workflow inspected: [run 52230170115](https://github.com/visvin02-tech/Market-Intel/actions/runs/52230170115), workflow ID 437936760, main SHA `0ad68879fd4be7ca4e97cb397db4df7e4fdeb59b`. All three recovery barriers reproduced one stale deployed-SHA assertion; 221 tests passed and 1 failed. The expected SHA in the workflow is `8cb3cd113dd94df99a8ac8cf12649f8c6135974d`, while the live main app is `934af443d0e3ccb8f1d91471351f53c76b9bcfa5`. No unchanged rerun or fixture weakening was performed. Diagnostic artifact SHA-256: `ad5dcba9c02baf3e914c34ed371faeca07002da56da78d5686d3146a14f20a10`.
+- Render forecast engine remains LIVE at `5ec59e3fe2bdebb43c0f015242fbcf5c701e5636`; main app remains LIVE at `934af443d0e3ccb8f1d91471351f53c76b9bcfa5`. No fresh route-level smoke was completed.
+- Shadow metadata remains at source date 2026-12-18 and last completion 2026-12-20T20:18:54.038604Z; 350 recorded events, no new events. Candidate matured eligible calls remain 0/0, so directional accuracy is N/A and maturity coverage 0%. The recorded ledger hash audit was not freshly recomputed during this update.
+- TejHQ current status/action feed remains unverified through the available retrieval route; no new trigger or shadow run was dispatched. Strict historical holdout remains rights-gated. Opening-gap, complete scenario matrix, independent historical recomputation and full portfolio economics remain NOT TESTED. 21/60 deployed fold adequacy remains a FAIL/DEFECT; 126/252 maturity remains NOT PROVEN; external human review remains NOT PERFORMED.
+- Updated acceptance decision: **PARTIAL / NOT ACCEPTED**. No 100% accuracy, predictive superiority, product clearance or trading-readiness claim. All research remains PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; all decisions NO_TRADE. $0 spend; no authorization request, restricted data, raw-bar retention, merge/deploy, secret/DB/security change or execution.
