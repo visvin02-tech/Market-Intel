@@ -3234,3 +3234,8 @@ See [20:40 IST dated addendum](addenda/2026-12-26-2040-IST-model-proof-hourly-au
 - TejHQ status endpoint inaccessible; source date/actions UNKNOWN/BLOCKED; no trigger update. Opening-gap, monthly scenario and independent historical recomputation NOT TESTED. External human review NOT PERFORMED.
 - Status: PASS (deployment identity inspection, rights gate respected, bounded historical tests); FAIL (recovery final aggregation); BLOCKED (source/action freshness and historical holdout); NOT TESTED (opening/scenario/fresh independent recomputation); NOT PROVEN (forecast accuracy and long-horizon maturity). Overall **PARTIAL / NOT ACCEPTED**.
 - Next action: reviewed research-only SHA contract correction; retry source/action status; trigger only on verified newer date. Residual risks remain rights, maturity, scenario coverage, sample power, fold adequacy and no human review. $0; PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; NO_TRADE.
+
+
+## 2026-12-28 21:42 IST — addendum reference reconciliation
+- Append-only correction to the 21:41 entry: the GitHub create-file response returned commit `63afc956e94d02f23daad116a586b6f6c42e2f5e` but did not return a content blob SHA. A subsequent fetch confirms the addendum blob SHA is `b9b997fb69079f991ad9be94d7c6302b889738ac` at https://github.com/visvin02-tech/Market-Intel/blob/main/docs/addenda/2026-12-28-2141-IST-model-proof-hourly-audit.md.
+- No earlier logbook entry was rewritten. The 21:41 addendum remains the evidence record; this entry corrects only its initially unavailable blob identifier.
