@@ -3168,3 +3168,15 @@ See [20:40 IST dated addendum](addenda/2026-12-26-2040-IST-model-proof-hourly-au
 - PASS: merged PR identity, deployment identity, recorded shadow ledger structural integrity. FAIL: recovery acceptance, adverse 252-session diagnostic, deployed 21/60 fold adequacy. BLOCKED: historical strict holdout rights, current source/action freshness. NOT TESTED: opening gap, scenario matrix, sector/index strata, full portfolio simulation. NOT PROVEN: candidate accuracy, predictive superiority, 126/252 maturity, 100%. External human review NOT PERFORMED.
 - Overall PARTIAL / NOT ACCEPTED. $0; no authorization request, paid/restricted source, raw bars, merge/deploy, secrets/DB/security mutation or investment execution. PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; NO_TRADE.
 - Next: diagnose latest recovery run logs before any rerun; retry source status/action feed and trigger only on verified newer trading date; keep rights and sample gates unchanged. Residual risks remain as in addendum.
+
+
+## Hourly control-loop record — 2026-12-28 13:41 IST / 08:11 UTC
+
+- Addendum: [2026-12-28 13:41 IST audit](../addenda/2026-12-28-1341-IST-model-proof-hourly-audit.md). Isolated CI repair branch: `research/fix-live-smoke-expected-app-sha-2026-12-28`; patch commit `01bf2f0ddd8d90c1102e02250a6bbedc5ad58c53`.
+- Fresh recovery workflow `52237752530`: all three barrier jobs ran successfully but each validation flag was false; final aggregation failed. Downloaded diagnostic artifact SHA-256 `679bf156e97296f19b4fa7b6afa91d7819209ce9c29ec06635bda0d3b91a78d2`; contained 221 passed / 1 failed. Exact failing test asserts stale PR expected app SHA `8cb3cd11...` instead of live/logbook SHA `934af443...`.
+- Isolated branch changes only the workflow's PR expected-app-SHA literal to verified live SHA. Patch CI was not yet visible at record time: PENDING / NOT TESTED. No merge or deployment.
+- Render engine/app remain LIVE at `5ec59e3f...` / `934af443...`. PR #155 remains merged.
+- Shadow: source date 2026-12-18; 350 events; recorded structural audit VALID; candidate eligible matured denominator 0; accuracy N/A (0/0). 252-session AXISBANK diagnostic remains 10% (1/10), LOW_POWER and adverse versus baseline.
+- BLOCKED: historical strict holdout and current TejHQ source/action freshness. NOT TESTED: scenario matrix, opening-gap, sector/index and full portfolio simulation. NOT PROVEN: candidate accuracy and 126/252 maturity. External human review NOT PERFORMED.
+- Overall PARTIAL / NOT ACCEPTED; $0; PERSONAL_RESEARCH_ONLY / NOT PRODUCT-CLEARED; NO_TRADE. No production mutation or rights bypass.
+- Next: verify branch CI before proposing review; keep all statistical and rights gates unchanged. Residual risk: source rights/freshness, no matured candidate denominator, incomplete scenarios, 21/60 deployed fold defect and no human review.
